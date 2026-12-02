@@ -1,0 +1,85 @@
+name: S01 stateless deploy
+run-name: S01 ${{ inputs.profile }} / ${{ inputs.expected_marker != '' && 'verify' || 'seed' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Aspire environment to deploy
+        type: choice
+        options:
+          - dev
+          - prod
+        required: true
+      expected_marker:
+        description: Run ID of the seed deployment for a redeploy check
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: s01-${{ inputs.profile }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: spike-01-${{ inputs.profile }}
+    env:
+      Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}
+      Azure__ResourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+      Azure__Location: ${{ vars.AZURE_LOCATION }}
+      Parameters__marker: ${{ inputs.expected_marker != '' && 'verify' || github.run_id }}
+      EXPECTED_MARKER: ${{ inputs.expected_marker != '' && inputs.expected_marker || github.run_id }}
+      SPIKE_PROFILE: ${{ inputs.profile }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.100
+      - name: Install Aspire 17
+        run: |
+          curl -fsSL https://aspire.dev/install.sh | bash -s -- --version 17.0.0
+          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy from a fresh runner
+        run: |
+          test ! -d "$HOME/.aspire/deployments"
+          echo "Aspire deployment cache absent before run $GITHUB_RUN_ID"
+          aspire --version
+          aspire deploy --non-interactive --environment "$SPIKE_PROFILE" \
+            --apphost spikes/S01-stateless-deploy/AppHost/S01.AppHost.csproj
+      - name: Verify SQL marker and record resource identities
+        run: |
+          app=$(az containerapp list --resource-group "$Azure__ResourceGroup" --output json |
+            jq -er --arg prefix "s01-$SPIKE_PROFILE-api" \
+              '[.[] | select(.name | startswith($prefix))] | if length == 1 then .[0] else error("Expected one spike API") end')
+          fqdn=$(jq -er '.properties.configuration.ingress.fqdn' <<<"$app")
+          for attempt in {1..30}; do
+            if response=$(curl --silent --show-error --fail --max-time 15 "https://$fqdn/") &&
+              jq -e --arg environment "$SPIKE_PROFILE" --arg configured "$Parameters__marker" \
+                --arg expected "$EXPECTED_MARKER" \
+                '.environment == $environment and .configuredMarker == $configured and .marker == $expected' <<<"$response"; then
+              jq . <<<"$response"
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "The deployed API did not return the expected SQL marker"
+              exit 1
+            fi
+            sleep 5
+          done
+          sql_server=$(az sql server list --resource-group "$Azure__ResourceGroup" --query '[0].name' -o tsv)
+          az sql db show --resource-group "$Azure__ResourceGroup" --server "$sql_server" --name spike-db \
+            --query '{id:id,creationDate:creationDate,sku:sku.name}' -o json
+          az resource list --resource-group "$Azure__ResourceGroup" --query 'sort_by(@, &id)[].id' -o json
