@@ -44,6 +44,8 @@ The pre-deploy role check passed in both shapes. The AppHost grants five roles, 
 
 ## Proposed design changes (needs user approval)
 
+**All four approved (2026-12-02)** and applied to `design-environments.md` (NSG rule table, deployment-script storage, the IP allow rule mechanism, the internal environment DNS zone) and `design-template.md` (teardown deletes the environment directly). A list of dev IPs is still unproven: the template build must test one rule per entry.
+
 1. In `design-environments.md`, list the NSG rules explicitly, per subnet and port, instead of "NSGs on every subnet, same rules". Note that Aspire's shorthand can't take `*` as a port.
 2. In the network section, add the SQL deployment script's storage account (file private endpoint, `privatelink.file.core.windows.net`, shared-key access required) and its Storage File Data Privileged Contributor role.
 3. In the Compute section, implement the dev IP allow rules with `PublishAsAzureContainerApp`, one rule per entry in `Parameters__dev_allowed_ips`. A Bicep loop over a split string still needs proving in the template. The fallback is one Aspire parameter per IP.

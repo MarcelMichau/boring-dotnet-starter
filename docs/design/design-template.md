@@ -83,7 +83,7 @@ Authenticated as the person running it (`DefaultAzureCredential`: Azure CLI, Vis
 Libraries: Azure.Identity, Azure.ResourceManager (+ Resources, ManagedServiceIdentities, Authorization), Microsoft.Graph, System.CommandLine — all Microsoft. GitHub steps shell out to `gh`.
 
 ### `teardown.cs` — what it removes, per environment
-Run after `aspire destroy`. Deletes the environment's Entra app registrations by `uniqueName` (resource group deletion leaves them behind) and purges them from the directory recycle bin, so the names can be reused (S04). Then removes the deploy identity's resource group and the GitHub environment variables that bootstrap set.
+Run after `aspire destroy`. Deletes the environment's Entra app registrations by `uniqueName` (resource group deletion leaves them behind) and purges them from the directory recycle bin, so the names can be reused (S04). Then deletes the Container Apps environment directly and waits until it is gone: during resource group deletion the environment sits in `ScheduledForDelete` and holds the VNet, and only a direct delete moves it on (S01, S02, S04). Finally removes the resource groups and the GitHub environment variables that bootstrap set.
 
 ## Generated repository extras
 - `README.md`: prerequisites (.NET 11 SDK, Aspire CLI, Docker, `gh` for setup), `aspire run`, `dotnet scripts/dev-token.cs`, running tests, adding a module, bootstrapping Azure, deploying.

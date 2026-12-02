@@ -44,12 +44,19 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
 |---|---|---|---|
 | VNet | 10.10.0.0/16 | 10.20.0.0/16 | Non-overlapping, so either can be peered to a hub later |
 | `aca` | 10.10.0.0/23 | 10.20.0.0/23 | Delegated to `Microsoft.App/environments`; workload profiles (Consumption profile); can't be resized later |
-| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration, Redis (+ Service Bus in prod) |
-| `deployment-scripts` | 10.10.3.0/27 | 10.20.3.0/27 | Aspire's in-VNet deployment script for SQL with a private endpoint — exercised in dev too |
+| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration, Redis (+ Service Bus in prod), and the SQL deployment script's storage account (`file`) |
+| `deployment-scripts` | 10.10.3.0/27 | 10.20.3.0/27 | Aspire's in-VNet deployment script for SQL with a private endpoint — exercised in dev too. Delegated to `Microsoft.ContainerInstance/containerGroups` by `WithAdminDeploymentScriptSubnet` |
 | reserved | 10.10.4.0/22 | 10.20.4.0/22 | Future: gateway, jump host, Application Gateway |
 
-- NSGs on every subnet, same rules in both environments.
-- Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod).
+- NSGs on every subnet, same rules in both environments, declared with Aspire's shorthand (`AllowInbound`/`DenyInbound`). Ports are always explicit, because Aspire names each rule after its port and `*` produces a rule name Azure rejects (S02). Azure's default rules already allow AzureLoadBalancer and in-VNet traffic.
+
+  | Subnet | Inbound rules |
+  |---|---|
+  | `aca` | Allow 443 and 80 from Internet (dev, external); from VirtualNetwork in prod |
+  | `private-endpoints` | Allow 443 (Key Vault, App Configuration, Service Bus), 1433 (SQL), 10000 (Managed Redis), 5671-5672 (Service Bus AMQP) from VirtualNetwork; deny Internet |
+  | `deployment-scripts` | Deny Internet |
+- **SQL deployment script extras**: with a private endpoint on SQL, Aspire adds a storage account for the script's file share. It has its own `file` private endpoint and `privatelink.file.core.windows.net` zone, a script identity with Storage File Data Privileged Contributor, and `allowSharedKeyAccess: true`, which deployment scripts require. Public access stays disabled (S02).
+- Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod). The internal prod environment also gets a private zone for its default domain (`WithInternalLoadBalancer`).
 - No NAT gateway by default; a parameter turns one on for a static egress IP.
 - Still public (managed identity, no keys) in both environments: container registry (GitHub-hosted runners push to it), Application Insights/Log Analytics ingestion, Durable Task Scheduler (private endpoint support checked in spike S13).
 - Connecting a corporate network (hub peering, VPN, ExpressRoute, DNS forwarding) is the landing zone's job. The template outputs VNet IDs and address spaces.
@@ -107,7 +114,7 @@ builder.Build().Run();
 | Key Vault | Standard | Standard, purge protection on |
 | Durable Task Scheduler | Cheapest SKU | Dedicated SKU |
 | ACA environment | External, no zone redundancy | Internal, zone redundancy on |
-| API ingress | External + IP allow rules (`Parameters__dev_allowed_ips`) | Environment-internal VIP |
+| API ingress | External + IP allow rules (`Parameters__dev_allowed_ips`, one `ipSecurityRestrictions` rule per entry, added with `PublishAsAzureContainerApp` because Aspire has no ingress IP API) | Environment-internal VIP |
 | API replicas | min 0, max 2 | min 2, max parameter |
 | Worker replicas | min 1 (outbox relay), max 2 | min 2, max parameter, KEDA per subscription |
 | Log Analytics retention | 30 days | 90 days |
