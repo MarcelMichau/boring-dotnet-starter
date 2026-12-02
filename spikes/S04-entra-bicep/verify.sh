@@ -27,7 +27,8 @@ echo "API app: $(jq -c '{appId, identifierUris, v: .api.requestedAccessTokenVers
 [ "$(jq -r .appId <<<"$apiApp")" = "$client_id" ] && pass "API app found by uniqueName" || bad "API app lookup"
 want=$(tr ',' '\n' <<<"$EXPECTED_PERMISSIONS" | sort | jq -Rsc 'split("\n")|map(select(.!=""))')
 [ "$(jq -c '[.api.oauth2PermissionScopes[].value]|sort' <<<"$apiApp")" = "$want" ] && pass "scopes = $want" || bad "scopes differ from $want"
-[ "$(jq -c '[.appRoles[].value]|sort' <<<"$apiApp")" = "$want" ] && pass "app roles = $want" || bad "app roles differ from $want"
+want_roles=$(jq -c 'map(. + ".all")' <<<"$want")
+[ "$(jq -c '[.appRoles[].value]|sort' <<<"$apiApp")" = "$want_roles" ] && pass "app roles = $want_roles" || bad "app roles differ from $want_roles"
 graph "servicePrincipals(appId='$client_id')?\$select=id" | jq -e .id >/dev/null && pass "API service principal exists" || bad "API service principal missing"
 
 docs=$(graph "applications(uniqueName='spike-04-docs-dev')?\$select=appId,spa")

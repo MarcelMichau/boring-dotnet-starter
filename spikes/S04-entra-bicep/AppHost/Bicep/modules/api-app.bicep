@@ -32,9 +32,10 @@ resource app 'Microsoft.Graph/applications@v1.0' = {
       }
     ]
   }
+  // Entra rejects an app whose scope and app role share a value (400 DuplicateValue), so roles get '.all'.
   appRoles: map(permissions, p => {
     id: guid(uniqueName, 'role', p)
-    value: p
+    value: '${p}.all'
     displayName: p
     description: 'Allows ${p}'
     allowedMemberTypes: ['Application']
