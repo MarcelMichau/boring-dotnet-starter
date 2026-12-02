@@ -40,13 +40,11 @@ dotnet reference add "$m/$NS.Probe.csproj" --project "src/Hosts/$NS.Api/$NS.Api.
 arch_test() { dotnet test --project "tests/$NS.ArchitectureTests" 2>&1; }
 arch_test | grep -E "failed Hosts_|references .*never calls|total:|failed:" | head -6
 echo "--- after adding builder.AddProbe(); only"
-sed -i "s#^builder.AddApiPlatform();#builder.AddApiPlatform();
-builder.AddProbe();#" "src/Hosts/$NS.Api/Program.cs"
+sed -i "/^builder.AddApiPlatform();/a builder.AddProbe();" "src/Hosts/$NS.Api/Program.cs"
 sed -i "1i using $NS.Probe;" "src/Hosts/$NS.Api/Program.cs"
 arch_test | grep -E "never maps|total:|failed:" | head -3
 echo "--- after also adding api.MapProbe(); (registration passes; the probe still has no audit endpoint, rule 12)"
-sed -i "s#^var api = app.MapApi();#var api = app.MapApi();
-api.MapProbe();#" "src/Hosts/$NS.Api/Program.cs"
+sed -i "/^var api = app.MapApi();/a api.MapProbe();" "src/Hosts/$NS.Api/Program.cs"
 arch_test | grep -E "^failed |no GET .../audit|total:|failed:" | head -4
 echo "### 5. A public non-entry-point type in a module (rule 6)"
 sed -i 's/^internal sealed class ProbeService;/public sealed class ProbeService;/' "$m/ProbeModule.cs"
@@ -66,10 +64,13 @@ internal static class Probe { public static Microsoft.EntityFrameworkCore.DbCont
 
   echo "### 7. Endpoints without a permission (rule 8), a create without Idempotency-Key (rule 9), a state change without If-Match (rule 10)"
   cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
-  sed -i 's#^        GetOrderAuditEndpoint.Map(orders);#        GetOrderAuditEndpoint.Map(orders);
+  cat > /tmp/probe-endpoints.txt <<'PROBE'
         orders.MapGet("/probe", () => "no permission");
         orders.MapPost("/probe", () => "no idempotency key").RequirePermission(OrdersPermissions.Write);
-        orders.MapPost("/{id:guid}/probe", (Guid id) => "no if-match").RequirePermission(OrdersPermissions.Write);#' "$o/OrdersModule.cs"
+        orders.MapPost("/{id:guid}/probe", (Guid id) => "no if-match").RequirePermission(OrdersPermissions.Write);
+PROBE
+  sed -i '/^        GetOrderAuditEndpoint.Map(orders);/r /tmp/probe-endpoints.txt' "$o/OrdersModule.cs"
+  rm -f /tmp/probe-endpoints.txt
   sed -i "1i using $NS.Modularity;" "$o/OrdersModule.cs"
   arch_test | grep -E "^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:" | head -8
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak

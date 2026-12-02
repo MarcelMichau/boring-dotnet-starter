@@ -117,7 +117,10 @@ public sealed class DependencyRuleTests
     {
         // eng/negative-checks.sh proves this fails on a deliberate violation (an EF Core type in Orders' Domain).
         var rule = Types().That().ResideInNamespaceMatching(@".*\.Domain(\..*)?$")
-            .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^(Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|Azure)(\..*)?$"))
+            // NotDependOnAnyTypesThat filters the dependency targets themselves. NotDependOnAny(Types()...) would only
+            // match types in the loaded architecture, and EF Core, ASP.NET Core and Azure SDK assemblies aren't loaded,
+            // so that form passed vacuously (caught by eng/negative-checks.sh).
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^(Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|Azure)(\..*)?$")
             .Because("the domain model stays free of infrastructure (rule 5)")
             .WithoutRequiringPositiveResults();
 
@@ -157,7 +160,7 @@ public sealed class DependencyRuleTests
         AssertNoViolations(direct, "The API writes outbox rows; it never talks to Service Bus (rule 9).");
 
         var rule = Types().That().ResideInAssembly(api)
-            .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^Azure\.Messaging\.ServiceBus(\..*)?$"))
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^Azure\.Messaging\.ServiceBus(\..*)?$")
             .Because("the API writes outbox rows; it never talks to Service Bus (rule 9)");
         AssertArchRule(rule);
     }
