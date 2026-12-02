@@ -22,7 +22,7 @@ The parameterless API still exists in 17.0.0. Its AppHost assembly discovery fai
 
 ## Proposed design changes (needs user approval)
 
-Adopt the verified SQL-only test AppHost fallback. Keep one shared fixture per test assembly with class-level parallelism.
+Approved and recorded in the testing design and decisions summary. Use a SQL-only test AppHost with one shared fixture per test assembly and class-level parallelism.
 
 ## Cleanup done
 

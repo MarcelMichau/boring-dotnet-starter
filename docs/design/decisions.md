@@ -117,7 +117,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - Microsoft Graph Bicep extension is GA since July 2025; v1.0 types at `br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0`. No password credentials supported.
 - Automating app role assignments to other identities needs a broad Graph permission — kept out of the pipeline.
 - EF Core guidance recommends testing against the production database system rather than the in-memory provider.
-- Aspire's own tests use `DistributedApplicationTestingBuilder.Create()` without an AppHost — basis for SQL-only test fixtures.
+- S08 verified one SQL Server container per test assembly using a SQL-only test AppHost and `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()` on Aspire 17. The parameterless builder failed to find AppHost metadata in the standalone test project.
 - The Service Bus emulator has functional differences from the cloud service — sessions/DLQ/filter behaviour to be confirmed in a spike.
 - PSRule for Azure analyses Bicep directly (Bicep file expansion) via the `microsoft/ps-rule` GitHub Action and can emit SARIF.
 - `dotnet new`'s "add project to solution" post action has a reported issue with `.slnx` files; `dotnet sln add` itself supports `.slnx`.

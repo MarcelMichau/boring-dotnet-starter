@@ -49,7 +49,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 
 ## Layer 2 — Module integration tests (`Starter.<Module>.IntegrationTests`)
 **Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
-- SQL Server container started once per test run via `DistributedApplicationTestingBuilder.Create()` with only a SQL Server resource; module migrations applied at assembly start (this also tests the migrations).
+- A SQL-only test AppHost starts one SQL Server container per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup.
 - **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`client.AsUser(OrdersPermissions.Write)`, `client.AsService(...)`). Authorization policies run for real; no fake auth handler.
 - HybridCache without L2 (no Redis); no Worker, so outbox rows stay in the table where tests can inspect them.
 - Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
