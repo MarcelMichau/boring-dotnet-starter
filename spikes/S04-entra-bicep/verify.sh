@@ -17,8 +17,15 @@ client_id=$(jq -r .clientId <<<"$cfg"); audience=$(jq -r .audience <<<"$cfg"); d
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "https://$fqdn/secure"); [ "$code" = 401 ] && pass "/secure without token -> 401" || bad "/secure without token -> $code"
 tok=$(az account get-access-token --resource "$audience" --query accessToken -o tsv)
-secure=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $tok" "https://$fqdn/secure")
-[ "$(tail -1 <<<"$secure")" = 200 ] && pass "/secure with token for $audience -> 200 $(head -1 <<<"$secure")" || bad "/secure with token -> $secure"
+claims() { local p; p=$(cut -d. -f2 <<<"$1" | tr '_-' '/+'); while [ $(( ${#p} % 4 )) -ne 0 ]; do p+="="; done; base64 -d <<<"$p"; }
+echo "token claims: $(claims "$tok" | jq -c '{aud, iss, ver, roles, azp, appid}')"
+for i in 1 2 3 4 5 6; do
+  code=$(curl -s -D /tmp/h -o /tmp/b -w '%{http_code}' -H "Authorization: Bearer $tok" "https://$fqdn/secure")
+  [ "$code" = 200 ] && break
+  echo "  attempt $i: $code $(grep -i '^www-authenticate' /tmp/h | tr -d '\r')"; sleep 20
+  tok=$(az account get-access-token --resource "$audience" --query accessToken -o tsv)
+done
+[ "$code" = 200 ] && pass "/secure with token for $audience -> 200 $(cat /tmp/b)" || bad "/secure with token -> $code"
 
 gt=$(az account get-access-token --resource-type ms-graph --query accessToken -o tsv)
 graph() { curl -s -H "Authorization: Bearer $gt" "https://graph.microsoft.com/v1.0/$1"; }
