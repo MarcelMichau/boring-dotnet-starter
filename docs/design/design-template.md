@@ -21,6 +21,7 @@ Scope: how the starter is installed and instantiated with `dotnet new`, which ch
 
 - `boring` is distributed in one NuGet template package (`Boring.Templates`, `PackageType=Template`): `dotnet new install Boring.Templates`.
 - `boring-module` is generated into each repository (`templates/module/`), installed with `dotnet new install ./templates/module` (README step).
+- How the outer template generates it (S17): the inner config is committed in the `boring` template as `templates/module/_template.config/template.json.in`. The outer template's `sources[].rename` maps it to `.template.config/template.json`. A nested `.template.config` would be registered as a second, unsubstituted template in the NuGet package and dropped from the output; renaming only the folder isn't enough. The outer template substitutes `Starter` in the inner template, as in any other file. Conditionals meant for the inner template are wrapped in `//-:cnd:noEmit` … `//+:cnd:noEmit` (or the equivalent comment style for non-C# files) so the outer template leaves them alone.
 - `sourceName` = `Starter`: `dotnet new boring -n Acme.Shop` renames every `Starter.*` project, namespace and file to `Acme.Shop.*`.
 
 ## Switches on `boring`
@@ -47,11 +48,14 @@ tests/Modules/Billing/
 ```
 Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial migration (incl. audit permission grants); messaging description (topic `billing`, no subscriptions yet); permission constants; audit read endpoint; options class with validator; empty `Features/`. `--with-example` adds one example feature end to end.
 
-**Post actions**
-1. Add the four projects to `Acme.Shop.slnx` (spike S17: a templating issue reports this post action not detecting `.slnx`; fallback is a printed `dotnet sln add` command).
-2. Add project references from `Api`, `Worker`, `MigrationService` and `ArchitectureTests`.
+**Post actions** (S17). Run from the repository root:
+```
+dotnet new boring-module -n Billing --allow-scripts yes
+```
+1. Add the four projects to `Acme.Shop.slnx` with a **run-script** post action: `dotnet sln Acme.Shop.slnx add --include-references false <the four projects>`. The built-in "add projects to solution" post action can't be used. `.slnx` detection works, but `dotnet sln add` defaults to `--include-references true`, and that fails (and saves nothing) whenever a referenced project, such as a building block, is already in a solution folder ([dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825)). The post action can't pass the flag. Run-script post actions need `--allow-scripts yes`. Without it, `dotnet new` prompts, and with stdin closed (CI) it loops forever, so the README and template CI always pass it. `--allow-scripts no` skips the step and prints the exact command.
+2. Add project references from `Api`, `Worker`, `MigrationService` and `ArchitectureTests` with the built-in "add reference" post action: `targetFiles` = the existing host project, `reference` = the new module project with `applyFileRenamesToArgs: ["reference"]`. The processor first searches for a project file in the output folder and its parents, so the template must run from the repository root, where there is none.
 3. Restore.
-4. **Print the registration lines** to add (`builder.AddBilling()` in Api and Worker, `api.MapBilling()`, AppHost messaging/jobs), via the "display manual instructions" post action.
+4. **Print the registration lines** to add (`builder.AddBilling()` in Api and Worker, `api.MapBilling()`, AppHost messaging/jobs), via the "display manual instructions" post action with `applyFileRenamesToManualInstructions: true`, so the real module name appears. Post-action arguments and instructions aren't substituted without these flags.
 
 **Safety net**: architecture test — every module project referenced by a host has its `Add*` / `Map*` / messaging description registered in that host. The build fails with a message naming the missing line.
 
@@ -66,7 +70,9 @@ scripts/
 - Run as `dotnet scripts/bootstrap.cs -- --environment dev …` on any OS; on Unix also `./scripts/bootstrap.cs` via shebang (`#!/usr/bin/env -S dotnet --`).
 - Packages via `#:package` **without versions** — versions come from the repo's `Directory.Packages.props` (central package management), so scripts and app share one version set.
 - `scripts/Directory.Build.props` keeps file-based apps from inheriting app-only settings — implicit build files in parent folders apply to every file-based app beneath them.
-- `.gitattributes`: `scripts/*.cs text eol=lf` and no BOM, as shebang execution requires.
+- `.gitattributes`: `scripts/*.cs text eol=lf`; `.editorconfig` `[scripts/*.cs]`: `end_of_line = lf`, `charset = utf-8`. Shebang execution requires LF and no BOM; a BOM breaks it outright, and some editors add one (S18).
+- Lock files, one per script: `scripts/Directory.Build.props` sets `RestorePackagesWithLockFile` and `NuGetLockFilePath=$(MSBuildProjectName).packages.lock.json`, so each script commits its own `<name>.cs.packages.lock.json`. The default path, `scripts/packages.lock.json`, would be shared and overwritten by every script. CI restores in locked mode (S18).
+- `scripts/Directory.Build.props` isolates only from the root `Directory.Build.props`. If the solution ever adds a root `Directory.Build.targets`, `scripts/` needs its own too.
 - CI (fast job) builds every script (`dotnet build scripts/<name>.cs`) so they can't rot.
 - Arguments parsed with `System.CommandLine`; every script supports `--what-if` (prints the plan, changes nothing) and is idempotent (safe to re-run).
 

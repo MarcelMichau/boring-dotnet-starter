@@ -45,6 +45,8 @@ Driver scripts: [`checks.sh`](../../../spikes/S18-file-based-scripts/checks.sh) 
 
 ## Proposed design changes (needs user approval)
 
+**Status (2026-12-02):** all three approved and applied to `design-template.md`, `design-solution-layout.md` and `decisions.md`.
+
 1. **`design-template.md`, scripts:** `scripts/Directory.Build.props` also sets `RestorePackagesWithLockFile=true` and `NuGetLockFilePath=$(MSBuildProjectName).packages.lock.json`, so each script has its own committed `<name>.cs.packages.lock.json`. CI builds scripts in locked mode, like the solution.
 2. **`design-template.md` / `design-solution-layout.md`, `.editorconfig`:** a `[scripts/*.cs]` section with `end_of_line = lf` and `charset = utf-8`, next to the existing `.gitattributes` rule. Note in the scripts section that a BOM breaks shebang execution.
 3. **`design-template.md`, scripts:** add a one-line note that `scripts/` needs its own `Directory.Build.targets` if the solution ever gets one.

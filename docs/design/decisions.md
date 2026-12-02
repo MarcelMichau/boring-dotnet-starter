@@ -62,8 +62,8 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Frontend | None — API only |
 | Packaging | `Boring.Templates` NuGet package with `dotnet new boring`; `boring-module` generated into each repo with names baked in |
 | Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github|none` — nothing else |
-| Module registration | Explicit: `boring-module` prints the lines to add; architecture test fails until every referenced module is registered in each host |
-| Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure + Graph SDKs, `gh` for GitHub; idempotent, `--what-if` |
+| Module registration | Explicit: `boring-module` prints the lines to add; architecture test fails until every referenced module is registered in each host. S17: projects are added by a run-script post action (`dotnet sln add --include-references false`, so `--allow-scripts yes`), host references by the add-reference post action, from the repo root |
+| Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure + Graph SDKs, `gh` for GitHub; idempotent, `--what-if`. S18: versionless `#:package` via CPM, isolating `scripts/Directory.Build.props`, one lock file per script, LF and no BOM |
 | API docs UI | Scalar on Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config). OpenAPI 3.2, one document per API Explorer version group, and the exact dev SPA callback `/scalar/`. |
 | Module boundaries | Architecture tests fail the build on cross-module references |
 | Environments | dev and prod |

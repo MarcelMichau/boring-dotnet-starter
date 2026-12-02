@@ -65,13 +65,15 @@ exit 1        <- nothing saved
 
 ## Proposed design changes (needs user approval)
 
+**Status (2026-12-02):** 1 and 2 approved and applied to `design-template.md` and `decisions.md`. 3 is pending; see the licence note under it. 4: the bug is already reported as [dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825), open and untriaged since April 2026 on 11.0 preview 2, with the same error message and `--include-references false` suggested as the workaround in a comment. No new issue needed. [dotnet/sdk#56314](https://github.com/dotnet/sdk/issues/56314) covers the default itself.
+
 1. **`design-template.md`, `boring-module` post actions:**
    - *Add to solution*: a **run-script** post action (`3A7C4B45-…`) running `dotnet sln <Starter>.slnx add --include-references false <the four projects>` with `applyFileRenamesToArgs: ["args"]`, instead of the built-in add-to-solution post action. The README and template CI run `dotnet new boring-module -n <Name> --allow-scripts yes`. With `--allow-scripts no`, the exact command is printed instead. This replaces the old fallback note about `.slnx` detection.
    - *Host references*: the built-in add-reference post action, one per target (Api, Worker, MigrationService, ArchitectureTests), with `targetFiles` = the existing host project and `applyFileRenamesToArgs: ["reference"]`. It must run from the repo root, with no project file in that folder or above it.
    - *Registration lines*: display-manual-instructions with `applyFileRenamesToManualInstructions: true`, so they print `builder.AddBilling()` etc.
 2. **`design-template.md`, generating the module template:** the outer template stores the inner config as `templates/module/_template.config/template.json.in` and renames it to `.template.config/template.json` via `sources[].rename`. Inner conditionals are wrapped in `//-:cnd:noEmit` … `//+:cnd:noEmit`, or the equivalent for other file types (verify in phase 7).
 3. **`design-template.md` / `design-testing.md`, template snapshot tests:** keep `Microsoft.TemplateEngine.Authoring.TemplateVerifier`, but with a small in-repo directory verifier (`WithCustomDirectoryVerifier`, MSTest `Assert`, `UPDATE_SNAPSHOTS=1` to accept) instead of Verify.MSTest. **Pin `Verify` to 28.12.0 via central transitive pinning**, and add a Dependabot ignore rule for `Verify*` ≥ 33, because 33+ is under a maintenance-fee EULA. Alternative if you'd rather not pin: drop TemplateVerifier and assert generated file lists and build success directly.
-4. Optional: report the `dotnet sln add --include-references` bug to dotnet/sdk with the three-command repro above. That's an external action, so it's your call.
+4. ~~Optional: report the `dotnet sln add --include-references` bug to dotnet/sdk.~~ Already reported: dotnet/sdk#53825. A comment there could add that `dotnet new`'s add-to-solution post action can't pass the flag.
 
 ## Cleanup done
 

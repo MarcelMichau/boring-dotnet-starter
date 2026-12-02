@@ -16,7 +16,7 @@ Directory.Build.props        # net11.0, C# 15, nullable, warnings-as-errors, ana
 Directory.Packages.props     # Central Package Management (shared with scripts/)
 BannedSymbols.txt            # DateTime.Now/UtcNow, Task.Result, UseInMemoryDatabase, IsDevelopment() outside Hosts, …
 ps-rule.yaml                 # PSRule for Azure options + justified suppressions
-.editorconfig
+.editorconfig                # incl. [scripts/*.cs]: LF, UTF-8 without BOM (shebang)
 .gitattributes               # scripts/*.cs eol=lf
 .github/workflows/           # ci.yml (PRs), deploy.yml (aspire deploy: dev, prod)
 openapi/                     # committed, build-generated OpenAPI documents (v1.json)
