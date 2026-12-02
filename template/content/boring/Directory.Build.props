@@ -34,17 +34,17 @@
     without naming conventions: Host, BuildingBlock, Module, ModuleContracts, Test.
   -->
   <PropertyGroup>
-    <_StarterRelDir>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))/</_StarterRelDir>
-    <StarterLayer Condition="$(_StarterRelDir.StartsWith('src/Hosts/'))">Host</StarterLayer>
-    <StarterLayer Condition="$(_StarterRelDir.StartsWith('src/BuildingBlocks/'))">BuildingBlock</StarterLayer>
-    <StarterLayer Condition="$(_StarterRelDir.StartsWith('src/Modules/')) And $(MSBuildProjectName.EndsWith('.Contracts'))">ModuleContracts</StarterLayer>
-    <StarterLayer Condition="$(_StarterRelDir.StartsWith('src/Modules/')) And !$(MSBuildProjectName.EndsWith('.Contracts'))">Module</StarterLayer>
-    <StarterLayer Condition="$(_StarterRelDir.StartsWith('tests/'))">Test</StarterLayer>
+    <_ArchitectureRelDir>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))/</_ArchitectureRelDir>
+    <ArchitectureLayer Condition="$(_ArchitectureRelDir.StartsWith('src/Hosts/'))">Host</ArchitectureLayer>
+    <ArchitectureLayer Condition="$(_ArchitectureRelDir.StartsWith('src/BuildingBlocks/'))">BuildingBlock</ArchitectureLayer>
+    <ArchitectureLayer Condition="$(_ArchitectureRelDir.StartsWith('src/Modules/')) And $(MSBuildProjectName.EndsWith('.Contracts'))">ModuleContracts</ArchitectureLayer>
+    <ArchitectureLayer Condition="$(_ArchitectureRelDir.StartsWith('src/Modules/')) And !$(MSBuildProjectName.EndsWith('.Contracts'))">Module</ArchitectureLayer>
+    <ArchitectureLayer Condition="$(_ArchitectureRelDir.StartsWith('tests/'))">Test</ArchitectureLayer>
   </PropertyGroup>
-  <ItemGroup Condition="'$(StarterLayer)' != ''">
-    <AssemblyMetadata Include="Starter.Layer" Value="$(StarterLayer)" />
+  <ItemGroup Condition="'$(ArchitectureLayer)' != ''">
+    <AssemblyMetadata Include="Starter.Layer" Value="$(ArchitectureLayer)" />
   </ItemGroup>
-  <ItemGroup Condition="'$(StarterLayer)' != 'Host'">
+  <ItemGroup Condition="'$(ArchitectureLayer)' != 'Host'">
     <!-- IsDevelopment()/IsProduction()/IsEnvironment() are allowed in Hosts only. -->
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.EnvironmentChecks.txt" />
   </ItemGroup>

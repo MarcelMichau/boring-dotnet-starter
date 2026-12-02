@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    Settings for the .NET file-based apps in scripts/ (dotnet scripts/<name>.cs).
+    This file deliberately does NOT import the solution's Directory.Build.props: file-based apps inherit implicit
+    build files from parent folders, and the solution's analyzers, banned APIs and test settings don't apply here (S18).
+    Central package management still applies: Directory.Packages.props is found on its own, so #:package needs no version.
+    If the solution ever adds a root Directory.Build.targets, add a scripts/Directory.Build.targets too.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Scripts are run, never published; file-based apps default to native AOT. -->
+    <PublishAot>false</PublishAot>
+
+    <!--
+      Lock files like the solution, but one per script (<name>.cs.packages.lock.json): the default path,
+      scripts/packages.lock.json, would be shared and overwritten by every script in the folder (S18).
+    -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectName).packages.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

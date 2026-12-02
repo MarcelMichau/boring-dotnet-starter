@@ -8,6 +8,12 @@
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/scripts/">
+    <File Path="scripts/bootstrap.cs" />
+    <File Path="scripts/dev-token.cs" />
+    <File Path="scripts/Directory.Build.props" />
+    <File Path="scripts/teardown.cs" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Starter.Messaging/Starter.Messaging.csproj" />
