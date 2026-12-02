@@ -40,7 +40,7 @@ Table per module schema, e.g. `orders.AuditEntries`:
 - Classified properties (the same data classification attributes used for log redaction) are recorded as "changed", never with values.
 
 ## Actors
-- `ICurrentActor` (in `Starter.Modularity`), scoped per unit of work:
+- `ICurrentActor` (read) and `IActorContext` (set, for non-HTTP units of work), scoped per unit of work. The interfaces live in `Starter.SharedKernel` so `Starter.Messaging` can set the actor without every `.Contracts` project pulling in ASP.NET Core; the implementation (token claims) lives in `Starter.Modularity` (approved 2026-12-02, phase 2):
   - **API**: from the token — `oid`, user vs service, `azp`.
   - **Worker consumers**: `ActorId` = the Worker's own identity, `ActorType = service`, `OnBehalfOfId` = the message's `initiated-by` application property.
   - **Scheduled jobs**: `ActorType = system`, `ActorId` = the job name.

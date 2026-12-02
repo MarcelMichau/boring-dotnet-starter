@@ -33,10 +33,11 @@ src/
                              # (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase)
     Starter.MigrationService/# applies every module's EF migrations, then exits
   BuildingBlocks/
-    Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases
+    Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
+                             # ICurrentActor/IActorContext interfaces
     Starter.Messaging/       # IntegrationEvent base, outbox/inbox entities + EF config, relay, processors, dispatcher
     Starter.Modularity/      # IModule contract, AddApiPlatform, endpoint group + versioning helpers, permissions,
-                             # error -> ProblemDetails mapping, idempotency + If-Match filters, ICurrentActor,
+                             # error -> ProblemDetails mapping, idempotency + If-Match filters, ICurrentActor implementation,
                              # audit interceptor, feature-flag helpers, scheduled-job abstraction
   Modules/
     Orders/

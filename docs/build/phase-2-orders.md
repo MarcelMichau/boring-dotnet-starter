@@ -12,15 +12,15 @@
 - MigrationService applies the platform schema, then each registered module. The AppHost runs SQL Server with a data volume.
 - Tests: Orders unit tests on the domain; integration tests on the in-process API against SQL Server from a SQL-only test AppHost (S08), including an authorization matrix generated from endpoint metadata and consumer tests with fabricated messages. Architecture rules 5, 8–15 and 17 from design-testing.md.
 
-## Proposed design change (needs approval)
+## Design change (approved 2026-12-02)
 
-- **`ICurrentActor`/`IActorContext` in `Starter.SharedKernel`.** design-audit.md says "`ICurrentActor` (in `Starter.Modularity`)", and the layout lists it there. The dispatcher in `Starter.Messaging` must set the actor, and every `.Contracts` project references Messaging, so Messaging can't depend on Modularity without pulling ASP.NET Core into all contracts. The proposal: interfaces in SharedKernel, the implementation (token claims) in Modularity. If you decline, the alternative is a small actor-abstractions type in Messaging, which is worse. The code currently follows the proposal.
+- **`ICurrentActor`/`IActorContext` in `Starter.SharedKernel`**, the implementation (token claims) in `Starter.Modularity`. The dispatcher in `Starter.Messaging` sets the actor, and every `.Contracts` project references Messaging, so the interfaces can't live in Modularity without pulling ASP.NET Core into all contracts. Applied to design-audit.md and design-solution-layout.md.
 
 ## Choices made inside the design (no design change)
 
 - The sample consumer handles Orders' own `OrderPlacedV1` on `orders/orders` (the design's own-subscription case). With only one module, nothing can publish `PaymentCaptured`.
 - EF Core 11 generates public migration classes named `_<timestamp>_<Name>`. Rule 6 exempts `Migration`/`ModelSnapshot` types, and `.editorconfig` marks `Migrations/` as generated code, so `dotnet ef migrations add` needs no hand edits.
-- Scalar is pinned at 3.0.2, the newest release at least two weeks old (S09 used 3.4.1).
+- Scalar tracks its latest release (3.4.1, the version S09 verified), an approved exception to the two-week rule while the template is in early development; revisit before the first release.
 - A class library must call `services.AddValidation()` itself for the validation source generator to emit its metadata (documented cross-assembly registration). `AddOrders()` does.
 
 ## Deferred, with the phase that picks it up
