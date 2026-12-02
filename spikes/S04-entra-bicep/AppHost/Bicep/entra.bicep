@@ -6,11 +6,13 @@ param appName string
 param environmentName string
 @description('Permission values from the modules (scopes for users, app roles for services).')
 param permissions array
-@description('Dev only: the API endpoint URL; the docs client redirects to its /scalar/ path. Empty = no docs client.')
-param apiEndpoint string = ''
+@description('Dev only: the API container app name. Empty = no docs client.')
+param apiAppName string = ''
+@description('Dev only: the Container Apps environment default domain.')
+param containerAppsDomain string = ''
 
-var deployDocsClient = !empty(apiEndpoint)
-var docsRedirectUri = '${apiEndpoint}/scalar/'
+var deployDocsClient = !empty(apiAppName)
+var docsRedirectUri = 'https://${apiAppName}.${containerAppsDomain}/scalar/'
 
 module docsClient 'modules/docs-client-app.bicep' = if (deployDocsClient) {
   name: 'docs-client-app'

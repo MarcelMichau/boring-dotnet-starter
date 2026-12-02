@@ -2,7 +2,7 @@ using Aspire.Hosting;
 
 var builder = DistributedApplication.CreateBuilder(args);
 var environment = builder.Environment.EnvironmentName;
-builder.AddAzureContainerAppEnvironment($"spike-04-{environment}");
+var containerApps = builder.AddAzureContainerAppEnvironment($"spike-04-{environment}");
 
 // Stand-in for the modules' permission constants. SpikeExtraPermission simulates adding one in code.
 List<string> permissions = ["orders.read", "orders.write"];
@@ -17,10 +17,14 @@ var entra = builder.AddBicepTemplate("entra", "Bicep/entra.bicep")
     .WithParameter("environmentName", environment)
     .WithParameter("permissions", permissions);
 
-// Dev only: the Scalar docs client's SPA redirect URI comes from the API's own endpoint.
+// Dev only: the Scalar docs client's SPA redirect URI is the API's public URL.
+// Passing api.GetEndpoint("http") deadlocks `aspire deploy` (entra waits for the API's endpoint,
+// the API waits for entra's outputs). Build the URL from the environment's domain instead:
+// Container Apps serves an external app at https://<app name>.<environment default domain>.
 if (environment == "dev")
 {
-    entra.WithParameter("apiEndpoint", api.GetEndpoint("http"));
+    entra.WithParameter("apiAppName", api.Resource.Name)
+        .WithParameter("containerAppsDomain", containerApps.GetOutput("AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN"));
 }
 
 api.WithEnvironment("AzureAd__Instance", "https://login.microsoftonline.com/")
