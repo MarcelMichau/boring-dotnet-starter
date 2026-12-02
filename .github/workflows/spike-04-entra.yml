@@ -1,0 +1,51 @@
+name: S04 Entra as Bicep
+run-name: S04 deploy dev ${{ inputs.extra_permission != '' && format('+ {0}', inputs.extra_permission) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      extra_permission:
+        description: Extra permission to add in "code" (tests update on redeploy)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: s04
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: spike-03 # S04 runs as the S03 deploy identity
+    env:
+      Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}
+      Azure__ResourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+      Azure__Location: ${{ vars.AZURE_LOCATION }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SpikeExtraPermission: ${{ inputs.extra_permission }}
+      EXPECTED_PERMISSIONS: orders.read,orders.write${{ inputs.extra_permission != '' && format(',{0}', inputs.extra_permission) || '' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.100
+      - name: Install Aspire 17
+        run: |
+          curl -fsSL https://aspire.dev/install.sh | bash -s -- --version 17.0.0
+          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy
+        run: aspire deploy --non-interactive --environment dev --apphost spikes/S04-entra-bicep/AppHost/S04.AppHost.csproj
+      - name: Verify
+        run: bash spikes/S04-entra-bicep/verify.sh
