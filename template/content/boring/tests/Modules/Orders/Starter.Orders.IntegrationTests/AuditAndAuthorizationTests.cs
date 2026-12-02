@@ -65,16 +65,17 @@ public sealed class AuditAndAuthorizationTests
     }
 
     [TestMethod]
-    [DataRow("limit=0", "pagination.invalid-limit")]
-    [DataRow("limit=101", "pagination.invalid-limit")]
-    [DataRow("cursor=not-a-cursor", "pagination.invalid-cursor")]
-    public async Task GetOrderAudit_BadPaging_Returns422(string query, string code)
+    [DataRow("limit=0", "limit")]
+    [DataRow("limit=101", "limit")]
+    [DataRow("cursor=not-a-cursor", "cursor")]
+    public async Task GetOrderAudit_BadPaging_Returns400WithTheField(string query, string field)
     {
         using var auditor = OrdersApi.Api.CreateUserClient(OrdersPermissions.AuditRead);
 
         using var response = await auditor.GetAsync(new Uri($"/v1/orders/{Guid.NewGuid()}/audit?{query}", UriKind.Relative), Ct);
 
-        await HttpAssert.ProblemAsync(HttpStatusCode.UnprocessableEntity, code, response);
+        var problem = await HttpAssert.ProblemAsync(HttpStatusCode.BadRequest, code: null, response);
+        Assert.IsTrue(problem.GetProperty("errors").TryGetProperty(field, out _), problem.ToString());
     }
 
     private static void DescribeFailures(IReadOnlyList<string> failures)

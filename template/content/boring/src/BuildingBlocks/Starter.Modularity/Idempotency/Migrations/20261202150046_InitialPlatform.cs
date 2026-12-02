@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Starter.Modularity.Idempotency.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202143121_InitialPlatform : Migration
+public partial class _20261202150046_InitialPlatform : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -27,7 +27,8 @@ public partial class _20261202143121_InitialPlatform : Migration
                 ExpiresAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                 ResponseStatus = table.Column<int>(type: "int", nullable: true),
                 ResponseHeaders = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                ResponseBody = table.Column<byte[]>(type: "varbinary(max)", nullable: true)
+                ResponseBody = table.Column<byte[]>(type: "varbinary(max)", nullable: true),
+                Version = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
             },
             constraints: table =>
             {

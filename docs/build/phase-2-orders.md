@@ -12,9 +12,12 @@
 - MigrationService applies the platform schema, then each registered module. The AppHost runs SQL Server with a data volume.
 - Tests: Orders unit tests on the domain; integration tests on the in-process API against SQL Server from a SQL-only test AppHost (S08), including an authorization matrix generated from endpoint metadata and consumer tests with fabricated messages. Architecture rules 5, 8–15 and 17 from design-testing.md.
 
+## Proposed design change (needs approval)
+
+- **`ICurrentActor`/`IActorContext` in `Starter.SharedKernel`.** design-audit.md says "`ICurrentActor` (in `Starter.Modularity`)", and the layout lists it there. The dispatcher in `Starter.Messaging` must set the actor, and every `.Contracts` project references Messaging, so Messaging can't depend on Modularity without pulling ASP.NET Core into all contracts. The proposal: interfaces in SharedKernel, the implementation (token claims) in Modularity. If you decline, the alternative is a small actor-abstractions type in Messaging, which is worse. The code currently follows the proposal.
+
 ## Choices made inside the design (no design change)
 
-- `ICurrentActor`/`IActorContext` live in `Starter.SharedKernel`, not `Starter.Modularity`. Messaging needs the actor, and `.Contracts` reference Messaging. In Modularity, Messaging (and so every Contracts project) would pull in ASP.NET Core.
 - The sample consumer handles Orders' own `OrderPlacedV1` on `orders/orders` (the design's own-subscription case). With only one module, nothing can publish `PaymentCaptured`.
 - EF Core 11 generates public migration classes named `_<timestamp>_<Name>`. Rule 6 exempts `Migration`/`ModelSnapshot` types, and `.editorconfig` marks `Migrations/` as generated code, so `dotnet ef migrations add` needs no hand edits.
 - Scalar is pinned at 3.0.2, the newest release at least two weeks old (S09 used 3.4.1).
@@ -28,13 +31,22 @@
 | Entra auth-code + PKCE scheme in OpenAPI/Scalar | Needs the Entra Bicep outputs (S04); locally Scalar uses an HTTP bearer scheme | 3 |
 | Audit grants (`DENY UPDATE, DELETE` per app identity) and their database tests | Need the managed identities' database users | 3 |
 | Azure SQL in the AppHost | Azure infrastructure | 3 |
-| Feature flags (Microsoft.FeatureManagement, `RequireFeature`, `[FeatureFlag]` + rule 16) | Ships with App Configuration | 3 |
+| Feature flags (Microsoft.FeatureManagement, `OrdersFeatures`, `RequireFeature`, `[FeatureFlag]` + rule 16) | No phase 2 behaviour needs a flag. They could run from appsettings today; they land with App Configuration so the provider, refresh loop and targeting accessor are built and tested together | 3 |
 | `dev-token.cs` wrapping `dotnet user-jwts` | Scripts phase; the generated README shows the raw commands | 4 |
 | Build-time `openapi/v1.json` + drift check, event-schema snapshots (`Starter.ContractTests`) | Gated in CI | 5 |
 | Idempotency and outbox housekeeping, `job <name>` mode, audit retention/erase jobs | Jobs need the Container Apps Job wiring | 6 |
-| Rule 18 (meter/source names and tag allow-list), redaction tests | With the observability work (S12) | 6 |
+| Rule 18 (meter/source names and tag allow-list), redaction tests, `enduser.id` on logs (spans have it) | With the observability work (S12) | 6 |
+| Worker actor ID = its managed identity (now `IHostEnvironment.ApplicationName`) | No managed identity locally | 3 |
+
+## Known test gaps
+
+- Idempotency "same key, still in progress → 409 + `Retry-After: 1`" and "handler returns 5xx → record deleted" have no test; both need a way to hold or fail a request mid-flight.
+- A real `DbUpdateConcurrencyException` rollback isn't reached through the API: `CancelOrderHandler` compares the ETag before saving, so the stale path returns 412 earlier.
+- `If-Match: *` and weak ETags are treated as non-matching (412). The design is silent.
 
 ## Notes for later phases
+
+- Rule numbers differ between design-solution-layout.md (dependency rules 1–10) and design-testing.md (rules 1–19). Architecture-test comments use the former for dependency rules and the latter for the rest.
 
 - Guid v7 doesn't sort chronologically in SQL Server's `uniqueidentifier` order. The audit endpoint pages on `(OccurredAt, Id)`. The relay must order by `OccurredAt` (plus a tiebreak) as well, not by `Id` alone.
 - Audit entries record owned-collection changes as `Lines.<Property>` without a line identity.

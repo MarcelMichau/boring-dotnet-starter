@@ -42,7 +42,8 @@ public static class ProblemMappings
             $"{error.Resource}.precondition-failed");
     }
 
-    private static ProblemHttpResult Problem(int status, string title, string detail, string code) =>
+    /// <summary>A ProblemDetails result with a stable <c>code</c> (traceId is added by the ProblemDetails service).</summary>
+    internal static ProblemHttpResult Problem(int status, string title, string detail, string code) =>
         TypedResults.Problem(statusCode: status, title: title, detail: detail,
             extensions: new Dictionary<string, object?> { ["code"] = code });
 }

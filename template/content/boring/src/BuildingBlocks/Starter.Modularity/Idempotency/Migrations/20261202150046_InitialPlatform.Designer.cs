@@ -12,8 +12,8 @@ using Starter.Modularity.Idempotency;
 namespace Starter.Modularity.Idempotency.Migrations;
 
 [DbContext(typeof(PlatformDbContext))]
-[Migration("20261202143121_InitialPlatform")]
-partial class _20261202143121_InitialPlatform
+[Migration("20261202150046_InitialPlatform")]
+partial class _20261202150046_InitialPlatform
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -61,6 +61,12 @@ partial class _20261202143121_InitialPlatform
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
+
+                b.Property<byte[]>("Version")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
 
                 b.HasKey("CallerId", "Key");
 

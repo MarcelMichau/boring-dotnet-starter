@@ -26,6 +26,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             record.Property(r => r.Key).HasMaxLength(IdempotencyEndpoints.MaxKeyLength);
             record.Property(r => r.RequestHash).HasMaxLength(64).IsFixedLength();
             record.Property(r => r.State).HasConversion<string>().HasMaxLength(20);
+            record.Property(r => r.Version).IsRowVersion();
             record.HasIndex(r => r.ExpiresAt);
         });
     }
@@ -59,6 +60,9 @@ internal sealed class IdempotencyRecord
     public string? ResponseHeaders { get; set; }
 
     public byte[]? ResponseBody { get; set; }
+
+    /// <summary>Concurrency token: of two retries taking over a lapsed lease, only one wins.</summary>
+    public byte[] Version { get; set; } = [];
 }
 
 /// <summary>Lets <c>dotnet ef migrations add</c> build the model without a running app.</summary>

@@ -80,11 +80,11 @@ public static class ConcurrencyEndpoints
         builder.WithMetadata(new RequiresIfMatch());
         builder.AddEndpointFilter(async (context, next) =>
             string.IsNullOrWhiteSpace(context.HttpContext.Request.Headers.IfMatch)
-                ? TypedResults.Problem(
-                    statusCode: StatusCodes.Status428PreconditionRequired,
-                    title: "Precondition required",
-                    detail: "Send the resource's current ETag in the If-Match header.",
-                    extensions: new Dictionary<string, object?> { ["code"] = "concurrency.if-match-required" })
+                ? ProblemMappings.Problem(
+                    StatusCodes.Status428PreconditionRequired,
+                    "Precondition required",
+                    "Send the resource's current ETag in the If-Match header.",
+                    "concurrency.if-match-required")
                 : await next(context));
         builder.WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status428PreconditionRequired, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));
         builder.WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status412PreconditionFailed, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));

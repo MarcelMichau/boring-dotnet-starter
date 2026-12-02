@@ -26,17 +26,18 @@ internal sealed partial class OrderPlacedConsumer(OrdersDbContext db, TimeProvid
             return new Poison($"Order '{integrationEvent.OrderId}' does not exist.");
         }
 
-        switch (order.Confirm(clock.GetUtcNow()))
+        return order.Confirm(clock.GetUtcNow()) switch
         {
-            case Domain.Events.OrderConfirmed:
-                return new Handled();
-            case ConflictError conflict:
-                // Cancelled before confirmation, or already confirmed: nothing left to do.
-                LogNotConfirmed(logger, integrationEvent.OrderId, conflict.Code);
-                return new Handled();
-        }
+            Domain.Events.OrderConfirmed => new Handled(),
+            ConflictError conflict => NothingToDo(integrationEvent.OrderId, conflict),
+        };
+    }
 
-        throw new System.Diagnostics.UnreachableException();
+    /// <summary>Cancelled before confirmation, or already confirmed: nothing left to do.</summary>
+    private Handled NothingToDo(Guid orderId, ConflictError conflict)
+    {
+        LogNotConfirmed(logger, orderId, conflict.Code);
+        return new Handled();
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was not confirmed: {Reason}")]

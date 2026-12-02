@@ -121,7 +121,7 @@ public static class IdempotencyEndpoints
             record.ResponseHeaders = JsonSerializer.Serialize(s_replayedHeaders
                 .Where(name => http.Response.Headers.ContainsKey(name))
                 .ToDictionary(name => name, name => http.Response.Headers[name].ToString()));
-            await db.SaveChangesAsync(CancellationToken.None);
+            await SaveIfStillOursAsync(db);
         }
 
         buffer.Position = 0;
@@ -159,13 +159,14 @@ public static class IdempotencyEndpoints
         }
 
         var expired = existing.ExpiresAt <= now;
+        // A lapsed lease means the earlier attempt died, or outlived the lease (accepted gap, see the design).
         var leaseLapsed = existing.State == IdempotencyState.InProgress && existing.LeaseUntil <= now && existing.RequestHash == hash;
         if (!expired && !leaseLapsed)
         {
             return (existing, false);
         }
 
-        // An expired record is a new request; a lapsed lease means the earlier attempt died (accepted gap, see the design).
+        // An expired record is a new request.
         existing.RequestHash = hash;
         existing.State = IdempotencyState.InProgress;
         existing.LeaseUntil = now + s_lease;
@@ -173,14 +174,38 @@ public static class IdempotencyEndpoints
         existing.ResponseStatus = null;
         existing.ResponseHeaders = null;
         existing.ResponseBody = null;
-        await db.SaveChangesAsync(ct);
-        return (existing, true);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return (existing, true);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another retry took the key over first; report its in-progress record.
+            await db.Entry(existing).ReloadAsync(ct);
+            return (existing, false);
+        }
     }
 
     private static async Task AbandonAsync(PlatformDbContext db, IdempotencyRecord record)
     {
         db.IdempotencyRecords.Remove(record);
-        await db.SaveChangesAsync(CancellationToken.None);
+        await SaveIfStillOursAsync(db);
+    }
+
+    /// <summary>
+    /// Saves unless another request took the key over after our lease lapsed; that request owns the record now, and
+    /// this response still goes to its client.
+    /// </summary>
+    private static async Task SaveIfStillOursAsync(PlatformDbContext db)
+    {
+        try
+        {
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+        }
     }
 
     private static async Task ReplayAsync(HttpContext http, IdempotencyRecord record)
@@ -209,5 +234,5 @@ public static class IdempotencyEndpoints
     }
 
     private static ProblemHttpResult Problem(int status, string title, string detail, string code) =>
-        TypedResults.Problem(statusCode: status, title: title, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
+        ProblemMappings.Problem(status, title, detail, code);
 }

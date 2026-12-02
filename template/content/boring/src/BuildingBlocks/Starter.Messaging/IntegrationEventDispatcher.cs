@@ -22,6 +22,8 @@ public sealed class IntegrationEventDispatcher(
 {
     public const string TelemetryName = "Starter.Messaging";
 
+    private const string InboxTable = "InboxMessages";
+
     private static readonly ActivitySource s_activitySource = new(TelemetryName);
     private static readonly Meter s_meter = new(TelemetryName);
     private static readonly Counter<long> s_handled = s_meter.CreateCounter<long>("starter.messaging.handled", description: "Messages handled, by outcome.");
@@ -88,26 +90,35 @@ public sealed class IntegrationEventDispatcher(
             return new Duplicate();
         }
 
-        switch (await registration.Invoke(services, integrationEvent, cancellationToken))
+        return await registration.Invoke(services, integrationEvent, cancellationToken) switch
         {
-            case Handled handled:
-                db.Set<InboxMessage>().Add(new InboxMessage { MessageId = key, Handler = registration.HandlerName, ProcessedAt = clock.GetUtcNow() });
-                try
-                {
-                    await db.SaveChangesAsync(cancellationToken);
-                }
-                catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2627 or 2601 })
-                {
-                    return new Duplicate(); // a concurrent delivery won the race: its change committed, ours rolled back
-                }
-
-                return handled;
-            case RetryLater retry:
-                return retry;
-            case Poison poison:
-                return poison;
-        }
-
-        throw new UnreachableException();
+            Handled handled => await CommitAsync(db, key, registration.HandlerName, handled, cancellationToken),
+            RetryLater retry => retry,
+            Poison poison => poison,
+        };
     }
+
+    /// <summary>The handler's change and the inbox row commit together, or neither does.</summary>
+    private async Task<DispatchOutcome> CommitAsync(DbContext db, string key, string handlerName, Handled handled, CancellationToken cancellationToken)
+    {
+        db.Set<InboxMessage>().Add(new InboxMessage { MessageId = key, Handler = handlerName, ProcessedAt = clock.GetUtcNow() });
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return handled;
+        }
+        catch (DbUpdateException exception) when (IsInboxKeyViolation(exception))
+        {
+            return new Duplicate(); // a concurrent delivery won the race: its change committed, ours rolled back
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new RetryLater("A concurrent change touched the same data; redeliver and handle it against the new state.");
+        }
+    }
+
+    /// <summary>Only the inbox primary key means "already handled"; any other unique violation is the handler's own failure.</summary>
+    private static bool IsInboxKeyViolation(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: 2627 or 2601 } sql
+        && sql.Message.Contains($"PK_{InboxTable}", StringComparison.Ordinal);
 }
