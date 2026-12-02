@@ -1,31 +1,191 @@
+using Aspire.Hosting.Azure;
+using Aspire.Hosting.Dotnet;
+using Aspire.Hosting.Azure.AppContainers;
+using Azure.Provisioning;
+using Azure.Provisioning.AppConfiguration;
+using Azure.Provisioning.AppContainers;
+using Azure.Provisioning.Expressions;
+using Azure.Provisioning.KeyVault;
+using Azure.Provisioning.ServiceBus;
+
 namespace Starter.AppHost.Infrastructure;
+
+/// <summary>What the application's processes connect to.</summary>
+internal sealed record AppDependencies(
+    IResourceBuilder<AzureSqlDatabaseResource> Database,
+    IResourceBuilder<AzureServiceBusResource> ServiceBus,
+    IResourceBuilder<AzureManagedRedisResource> Cache,
+    ConfigurationStores Configuration,
+    Telemetry Telemetry,
+    EntraRegistrations? Entra);
 
 internal static class Compute
 {
     /// <summary>
-    /// The application's processes: the migration service, the API and the Worker.
+    /// The Container Apps environment: workload profiles (Consumption), VNet-integrated in dev and prod. Prod's is
+    /// internal (no public endpoint) with a private DNS zone for its default domain; dev's is external (difference #1).
+    /// Both are fixed at creation. No Aspire dashboard in Azure: telemetry goes to Application Insights.
     /// </summary>
-    public static void AddCompute(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, IResourceBuilder<IResourceWithConnectionString> database)
+    public static IResourceBuilder<AzureContainerAppEnvironmentResource>? AddContainerAppsEnvironment(
+        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network, Telemetry telemetry)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(telemetry);
+        if (network is null)
+        {
+            return null;
+        }
+
+        var environment = builder.AddAzureContainerAppEnvironment("aca-env")
+            .WithDelegatedSubnet(network.ContainerApps)
+            .WithDashboard(false)
+            .ConfigureInfrastructure(infra =>
+                infra.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single().IsZoneRedundant = profile.ZoneRedundant);
+
+        if (telemetry.Logs is not null)
+        {
+            environment.WithAzureLogAnalyticsWorkspace(telemetry.Logs);
+        }
+
+        if (profile.InternalEnvironment)
+        {
+            environment.WithInternalLoadBalancer(network.VirtualNetwork);
+        }
+
+        return environment;
+    }
+
+    /// <summary>
+    /// The application's processes: the migration service, the API and the Worker. In Azure each gets its own
+    /// user-assigned managed identity and explicit least-privilege role assignments (design-environments.md, "Identity
+    /// &amp; access"); Aspire's defaults would grant Data Owner on App Configuration and Service Bus (S02).
+    /// </summary>
+    public static void AddCompute(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, AppDependencies dependencies)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(dependencies);
+        var (database, serviceBus, cache, configuration, telemetry, entra) = dependencies;
 
         var migrations = builder.AddDotnetProject("migrations", "../Starter.MigrationService/Starter.MigrationService.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
             .WithReference(database)
             .WaitFor(database);
 
-        builder.AddDotnetProject("api", "../Starter.Api/Starter.Api.csproj")
+        var api = builder.AddDotnetProject(Identity.ApiName, "../Starter.Api/Starter.Api.csproj")
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", profile.AppEnvironment)
+            .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")   // TLS ends at the Container Apps ingress
+            .WithExternalHttpEndpoints()   // dev: public behind IP rules; prod: reachable from the VNet only (internal environment)
             .WithReference(database)
-            .WithHttpHealthCheck("/health/ready")
+            .WithReference(cache)
+            .WithHttpProbe(ProbeType.Liveness, "/health/live")
+            .WithHttpProbe(ProbeType.Readiness, "/health/ready")   // also the local health check
+            .WaitFor(cache)
             .WaitForCompletion(migrations);   // local run; in Azure the run-migrations pipeline step orders it (S05)
 
-        builder.AddDotnetProject("worker", "../Starter.Worker/Starter.Worker.csproj")
+        var worker = builder.AddDotnetProject("worker", "../Starter.Worker/Starter.Worker.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
             .WithReference(database)
+            .WithReference(serviceBus)
+            .WithReference(cache)
+            .WaitFor(serviceBus)
+            .WaitFor(cache)
             .WaitForCompletion(migrations);
 
-        // TODO(phase 3): Container Apps environment, identities, role assignments, ingress (+ dev IP rules),
-        // the migrations job + run-migrations pipeline step (Migrations.cs), scale rules and jobs.
+        if (!profile.IsAzure)
+        {
+            return;
+        }
+
+        var apiIdentity = builder.AddAzureUserAssignedIdentity("api-identity");
+        var workerIdentity = builder.AddAzureUserAssignedIdentity("worker-identity");
+        var migrationsIdentity = builder.AddAzureUserAssignedIdentity("migrations-identity");
+
+        migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
+            // The app identities' database users join the role the audit grants are made to (design-audit.md).
+            .WithEnvironment("Database__AppPrincipals__0", apiIdentity.Resource.PrincipalName)
+            .WithEnvironment("Database__AppPrincipals__1", workerIdentity.Resource.PrincipalName)
+            .PublishAsMigrationJob();
+
+        api.WithAzureUserAssignedIdentity(apiIdentity)
+            .WithReadOnlyConfiguration(configuration)
+            .WithScale(profile.ApiMinReplicas, profile.ApiMaxReplicas);
+
+        worker.WithAzureUserAssignedIdentity(workerIdentity)
+            .WithReadOnlyConfiguration(configuration)
+            .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver)
+            // The Worker's audit actor is its managed identity (design-audit.md, "Actors").
+            .WithEnvironment("Messaging__ActorId", workerIdentity.Resource.PrincipalId)
+            .WithScale(profile.WorkerMinReplicas, profile.WorkerMaxReplicas);
+
+        foreach (var app in new IResourceBuilder<IResourceWithEnvironment>[] { migrations, api, worker })
+        {
+            if (telemetry.Insights is not null)
+            {
+                app.WithReference(telemetry.Insights);
+            }
+        }
+
+        if (entra is not null)
+        {
+            var registration = entra.Entra;
+            api.WithEnvironment("AzureAd__Instance", "https://login.microsoftonline.com/")
+                .WithEnvironment("AzureAd__TenantId", registration.GetOutput("tenantId"))
+                .WithEnvironment("AzureAd__ClientId", registration.GetOutput("apiClientId"))
+                .WithEnvironment("AzureAd__Audience", registration.GetOutput("audience"))
+                .WithEnvironment("Api__Docs__OAuth__ClientId", registration.GetOutput("docsClientId"))
+                .WithEnvironment("Api__Docs__OAuth__ScopePrefix", registration.GetOutput("identifierUri"));
+        }
+
+        if (!profile.InternalEnvironment)
+        {
+            api.WithIngressAllowList(builder.AddParameter("dev-allowed-ips"));
+        }
+
+        builder.AddRunMigrationsStep(migrations.Resource, [api.Resource, worker.Resource]);
     }
+
+    /// <summary>App Configuration Data Reader (flags) and Key Vault Secrets User; nothing else on either store.</summary>
+    private static IResourceBuilder<T> WithReadOnlyConfiguration<T>(this IResourceBuilder<T> app, ConfigurationStores stores)
+        where T : IResourceWithEnvironment
+    {
+        if (stores.AppConfiguration is { } appConfiguration)
+        {
+            app.WithReference(appConfiguration)
+                .WithRoleAssignments(appConfiguration, AppConfigurationBuiltInRole.AppConfigurationDataReader);
+        }
+
+        if (stores.KeyVault is { } keyVault)
+        {
+            app.WithReference(keyVault)
+                .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser);
+        }
+
+        return app;
+    }
+
+    private static IResourceBuilder<DotnetProjectResource> WithScale(this IResourceBuilder<DotnetProjectResource> app, int minReplicas, int maxReplicas) =>
+        app.PublishAsAzureContainerApp((_, containerApp) =>
+        {
+            containerApp.Template.Scale.MinReplicas = minReplicas;
+            containerApp.Template.Scale.MaxReplicas = maxReplicas;
+        });
+
+    /// <summary>
+    /// Dev's API ingress accepts only the listed addresses: one allow rule per comma-separated entry in
+    /// <c>Parameters__dev-allowed-ips</c> (e.g. <c>203.0.113.7/32,198.51.100.0/24</c>). Aspire has no ingress IP API, so the
+    /// rules are added with <c>PublishAsAzureContainerApp</c> (S02).
+    /// Gap filled: Azure.Provisioning has no Bicep lambda or loop expression, so the list is built with Bicep's
+    /// <c>map()</c> written as a raw expression. An empty value yields one rule with an empty range, which Azure
+    /// rejects: the deploy fails instead of leaving the API open to everyone.
+    /// </summary>
+    private static void WithIngressAllowList(this IResourceBuilder<DotnetProjectResource> app, IResourceBuilder<ParameterResource> allowedIps) =>
+        app.PublishAsAzureContainerApp((infra, containerApp) =>
+        {
+            var ips = allowedIps.AsProvisioningParameter(infra).BicepIdentifier;
+            var entries = $"split({ips}, ',')";
+            var rules = new IdentifierExpression(
+                $"map(range(0, length({entries})), i => {{ name: 'allow-${{i}}', ipAddressRange: trim({entries}[i]), action: 'Allow' }})");
+            containerApp.Configuration.Ingress.IPSecurityRestrictions =
+                BicepList<ContainerAppIPSecurityRestrictionRule>.FromExpression(_ => new ContainerAppIPSecurityRestrictionRule(), rules);
+        });
 }

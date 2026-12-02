@@ -2,6 +2,9 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Starter.Messaging;
 
@@ -38,6 +41,56 @@ public static class MessagingRegistration
             (provider, integrationEvent, cancellationToken) =>
                 provider.GetRequiredService<THandler>().HandleAsync((TEvent)integrationEvent, cancellationToken)));
         return services;
+    }
+
+    /// <summary>
+    /// The Worker's Service Bus side (design-messaging.md): the Aspire Service Bus client (managed identity in Azure, the
+    /// emulator locally), one processor per subscription registered by <see cref="AddModuleMessaging{TDbContext}"/>,
+    /// and the messaging settings. Only the Worker calls this; the API never talks to Service Bus.
+    /// </summary>
+    public static IHostApplicationBuilder AddServiceBusMessaging(this IHostApplicationBuilder builder, string connectionName = "messaging")
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddAzureServiceBusClient(connectionName);
+        AddMessagingOptions(builder.Services);
+        builder.Services.TryAddSingleton<IntegrationEventDispatcher>();
+        builder.Services.AddHostedService<SubscriptionProcessors>();
+        return builder;
+    }
+
+    /// <summary>
+    /// A module's Worker-side messaging: the relay for its outbox (in <typeparamref name="TDbContext"/>) to its topic,
+    /// and processors for the subscriptions in its messaging description.
+    /// </summary>
+    public static IServiceCollection AddModuleMessaging<TDbContext>(this IServiceCollection services, MessagingDescription description)
+        where TDbContext : DbContext
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(description);
+
+        AddMessagingOptions(services);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IHostedService>(provider => new OutboxRelay<TDbContext>(
+            module: description.Topic,
+            topic: description.Topic,
+            provider.GetRequiredService<Azure.Messaging.ServiceBus.ServiceBusClient>(),
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IOptions<MessagingOptions>>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<OutboxRelay<TDbContext>>>()));
+        foreach (var subscription in description.Subscriptions)
+        {
+            services.AddSingleton(subscription);
+        }
+
+        return services;
+    }
+
+    private static void AddMessagingOptions(IServiceCollection services)
+    {
+        services.AddOptions<MessagingOptions>().BindConfiguration(MessagingOptions.SectionName).ValidateOnStart();
+        services.TryAddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
     }
 
     private static IntegrationEventRegistry Registry(IServiceCollection services)

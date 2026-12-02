@@ -67,10 +67,11 @@ public static class OrdersModule
         return api;
     }
 
-    /// <summary>The Worker's registration: persistence and the module's integration event consumers.</summary>
+    /// <summary>The Worker's registration: persistence, the outbox relay, the subscriptions and their consumers.</summary>
     public static IHostApplicationBuilder AddOrdersWorker(this IHostApplicationBuilder builder)
     {
         AddCore(builder);
+        builder.Services.AddModuleMessaging<OrdersDbContext>(Messaging);
         builder.Services.AddIntegrationEventHandler<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>(Name);
         return builder;
     }

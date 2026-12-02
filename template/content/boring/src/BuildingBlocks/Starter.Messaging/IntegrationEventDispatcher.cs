@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Starter.SharedKernel;
 
 namespace Starter.Messaging;
@@ -12,12 +13,13 @@ namespace Starter.Messaging;
 /// <summary>
 /// Subject → contract type → the consuming module's handler, inside one scope: sets the actor (this host on behalf of
 /// <c>initiated-by</c>), checks the inbox, runs the handler and commits its change with the inbox row.
-/// The Service Bus processors (phase 3) map the outcome to complete / abandon / dead-letter.
+/// <see cref="SubscriptionProcessors"/> map the outcome to complete / abandon / dead-letter.
 /// </summary>
 public sealed class IntegrationEventDispatcher(
     IntegrationEventRegistry registry,
     IServiceScopeFactory scopes,
     IHostEnvironment environment,
+    IOptions<MessagingOptions> options,
     TimeProvider clock)
 {
     public const string TelemetryName = "Starter.Messaging";
@@ -54,6 +56,9 @@ public sealed class IntegrationEventDispatcher(
         return outcome;
     }
 
+    /// <summary>This host's managed identity (object ID) in Azure; its application name locally and in tests.</summary>
+    private string ActorId => string.IsNullOrWhiteSpace(options.Value.ActorId) ? environment.ApplicationName : options.Value.ActorId;
+
     private async Task<DispatchOutcome> DispatchCoreAsync(string module, IncomingMessage message, CancellationToken cancellationToken)
     {
         var registration = registry.HandlerFor(module, message.Subject);
@@ -81,7 +86,7 @@ public sealed class IntegrationEventDispatcher(
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<IActorContext>().Use(
-            new Actor(environment.ApplicationName, ActorType.Service, OnBehalfOfId: message.InitiatedBy));
+            new Actor(ActorId, ActorType.Service, OnBehalfOfId: message.InitiatedBy));
 
         var db = (DbContext)services.GetRequiredService(registration.DbContextType);
         var key = message.InboxKey;

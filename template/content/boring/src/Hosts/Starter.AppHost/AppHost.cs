@@ -2,15 +2,21 @@ using Starter.AppHost;
 using Starter.AppHost.Infrastructure;
 
 var builder = DistributedApplication.CreateBuilder(args);
-var profile = EnvironmentProfile.From(builder.Environment);
+var profile = EnvironmentProfile.From(builder.Environment, builder.Configuration);
 
-// TODO(phase 3): Networking, Identity (Entra Bicep), Messaging, Caching, Configuration and Observability
-// from the S01-S05 spike code; each is an Add* extension in Infrastructure/ that takes the profile.
-var database = builder.AddData(profile);
+// Local: containers and emulators. dev/prod: Azure, same topology, SKUs from the profile (design-environments.md).
+var network = builder.AddNetworking(profile);                                    // VNet in dev and prod; none locally
+var telemetry = builder.AddObservability(profile);                               // Application Insights; dashboard locally
+var containerApps = builder.AddContainerAppsEnvironment(profile, network, telemetry);
+var entra = builder.AddIdentity(profile, containerApps);                         // app registrations; user-jwts locally
+var database = builder.AddData(profile, network);
+var serviceBus = builder.AddMessaging(profile, network, Modules.Messaging);
+var cache = builder.AddCaching(profile, network);
+var configuration = builder.AddConfiguration(profile, network);
 //#if (workflows)
 builder.AddWorkflows(profile);
 //#endif
 
-builder.AddCompute(profile, database);
+builder.AddCompute(profile, new AppDependencies(database, serviceBus, cache, configuration, telemetry, entra));
 
 builder.Build().Run();

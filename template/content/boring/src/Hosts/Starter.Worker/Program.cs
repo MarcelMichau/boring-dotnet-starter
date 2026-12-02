@@ -1,3 +1,4 @@
+using Starter.Messaging;
 using Starter.Modularity.Features;
 //#if (sampleModule)
 using Starter.Orders;
@@ -9,7 +10,8 @@ using Starter.Worker.Workflows;
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddFeatureFlags();        // Microsoft.FeatureManagement; contextual targeting from message context
+builder.AddFeatureFlags();        // Microsoft.FeatureManagement; App Configuration + refresh loop in Azure
+builder.AddServiceBusMessaging(); // Service Bus client + one processor per module subscription (the modules add their relays)
 
 // Modules: one explicit line per module (`dotnet new boring-module` prints it).
 //#if (sampleModule)
@@ -20,8 +22,6 @@ builder.AddOrdersWorker();
 builder.AddWorkflows();           // Durable Task Scheduler worker (Workflows/)
 //#endif
 
-// TODO(phase 3): outbox relay and Service Bus processors (they feed IntegrationEventDispatcher), with the Service Bus
-// topology from each module's messaging description (S07).
 // TODO(phase 6): `job <name>` mode, which runs one job (scheduled jobs, dlq-replay, smoke-test, audit-retention,
 // audit-erase) and exits.
 

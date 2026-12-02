@@ -85,7 +85,8 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
     private void WriteAuditEntries(DbContext db, Dictionary<object, List<IDomainEvent>> raised)
     {
         var schema = db.Model.GetDefaultSchema() ?? "dbo";
-        var current = actor.Actor;
+        // Read lazily: saves without audited changes (the outbox relay marking rows sent) have no actor.
+        Actor? current = null;
         var now = clock.GetUtcNow();
         var traceId = Activity.Current?.TraceId.ToHexString();
 
@@ -104,6 +105,7 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
                 ? events.Select(e => (e.AuditAction, e.AuditReason))
                 : [($"{schema}.{entityType.ToLowerInvariant()}.{Verb(entry.State)}", null)];
 
+            var by = current ??= actor.Actor;
             entries.AddRange(actions.Select(action => new AuditEntry
             {
                 Id = Guid.CreateVersion7(now),
@@ -111,10 +113,10 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
                 Action = action.AuditAction,
                 EntityType = entityType,
                 EntityId = entityId,
-                ActorId = current.Id,
-                ActorType = current.Type.ToString().ToLowerInvariant(),
-                ClientAppId = current.ClientAppId,
-                OnBehalfOfId = current.OnBehalfOfId,
+                ActorId = by.Id,
+                ActorType = by.Type.ToString().ToLowerInvariant(),
+                ClientAppId = by.ClientAppId,
+                OnBehalfOfId = by.OnBehalfOfId,
                 Changes = changes.ToJsonString(),
                 Reason = action.AuditReason,
                 TraceId = traceId,

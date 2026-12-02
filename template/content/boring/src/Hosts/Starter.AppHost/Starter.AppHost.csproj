@@ -3,10 +3,34 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId>6d1a6f3e-4f7b-4a35-9c56-6b1a0c0e5a11</UserSecretsId>
+    <!-- Aspire's Azure APIs we use that are still marked experimental: Container Apps job/app customisation, pipeline steps, probes. -->
+    <NoWarn>$(NoWarn);ASPIREAZURE001;ASPIREAZURE003;ASPIREPIPELINES001;ASPIREPROBES001;AZPROVISION001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
-    <PackageReference Include="Aspire.Hosting.SqlServer" />
+    <PackageReference Include="Aspire.Hosting.Azure.AppConfiguration" />
+    <PackageReference Include="Aspire.Hosting.Azure.AppContainers" />
+    <PackageReference Include="Aspire.Hosting.Azure.ApplicationInsights" />
+    <PackageReference Include="Aspire.Hosting.Azure.KeyVault" />
+    <PackageReference Include="Aspire.Hosting.Azure.Network" />
+    <PackageReference Include="Aspire.Hosting.Azure.OperationalInsights" />
+    <PackageReference Include="Aspire.Hosting.Azure.Redis" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
+    <PackageReference Include="Aspire.Hosting.Azure.Sql" />
+    <PackageReference Include="Azure.ResourceManager.AppContainers" />
   </ItemGroup>
+  <ItemGroup>
+    <!--
+      Read, not run: the modules' messaging descriptions and permission constants (Modules.cs) become the Service Bus
+      topology and the Entra app registration. IsAspireProjectResource=false keeps them out of the resource model.
+    -->
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+  <!--#if (sampleModule) -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+  <!--#endif -->
 </Project>

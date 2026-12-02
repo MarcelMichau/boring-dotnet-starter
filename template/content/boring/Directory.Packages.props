@@ -10,11 +10,25 @@
   </PropertyGroup>
 
   <ItemGroup Label="Aspire">
+    <PackageVersion Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.AppConfiguration" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.AppContainers" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.ApplicationInsights" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.KeyVault" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Network" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.OperationalInsights" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Redis" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Sql" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <PackageVersion Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
+    <PackageVersion Include="Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration" Version="17.0.0" />
+    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.0" />
+    <!-- run-migrations pipeline step: starts and polls the migrations Container Apps Job through ARM (S05). -->
+    <PackageVersion Include="Azure.ResourceManager.AppContainers" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup Label="API platform">
@@ -37,6 +51,7 @@
 
   <ItemGroup Label="Compliance">
     <PackageVersion Include="Microsoft.Extensions.Compliance.Abstractions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Resilience" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Service defaults">

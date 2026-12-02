@@ -54,26 +54,40 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Integration events are versioned and live in .Contracts (rule 14).");
     }
 
-    // Rule 15: every *Options class (one bound to a section) has a validator registered with ValidateOnStart.
+    // Rule 15: every *Options class (one bound to a section) has a validator registered with ValidateOnStart, in the
+    // hosts that use it: the API, the Worker and the MigrationService, each built from its real Program.cs.
     [TestMethod]
     public void OptionsClasses_AreValidatedOnStart()
     {
         using var api = new ApiFactory();
-        var services = api.Services;
-        var validatedOnStart = ValidatedOnStart(services);
+        using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
+        using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
+        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services];
+
+        var validatedOnStart = hosts.SelectMany(ValidatedOnStart).ToHashSet();
+        Assert.Contains(typeof(Starter.Modularity.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
 
         var violations = SolutionAssemblies.Layers.Keys
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsClass && type.Name.EndsWith("Options", StringComparison.Ordinal)
                            && type.GetField("SectionName", BindingFlags.Public | BindingFlags.Static) is not null)
             .SelectMany(type => (string[])[
-                .. services.GetService(typeof(IValidateOptions<>).MakeGenericType(type)) is null ? new[] { $"{type.FullName} has no registered IValidateOptions<> ([OptionsValidator])" } : [],
+                .. hosts.Any(host => host.GetService(typeof(IValidateOptions<>).MakeGenericType(type)) is not null) ? [] : new[] { $"{type.FullName} has no registered IValidateOptions<> ([OptionsValidator])" },
                 .. validatedOnStart.Contains(type) ? [] : new[] { $"{type.FullName} is not validated on start (.ValidateOnStart())" },
             ])
             .ToList();
 
         DependencyRuleTests.AssertNoViolations(violations, "Every options class is validated on start (rule 15).");
     }
+
+    /// <summary>Connection settings that let the hosts register their clients; nothing connects.</summary>
+    private static readonly Dictionary<string, string?> FakeWiring = new()
+    {
+        ["ConnectionStrings:app-db"] = "Server=localhost;Database=unused;Integrated Security=false;User ID=sa;Password=unused;TrustServerCertificate=true",
+        ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true",
+    };
+
+    private static Assembly HostAssembly(string host) => SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
 
     /// <summary>
     /// The options types registered with <c>ValidateOnStart()</c>. Gap filled: Microsoft.Extensions.Options doesn't expose
@@ -89,7 +103,6 @@ public sealed partial class ConventionRuleTests
             .Select(argument => argument.GetGenericArguments()[0])
             .ToHashSet();
 
-        Assert.Contains(typeof(Starter.Modularity.ApiOptions), types, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
         return types;
     }
 
