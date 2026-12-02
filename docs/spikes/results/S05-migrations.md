@@ -40,4 +40,4 @@ The pipeline timeline in each successful run shows the order: `provision-…-mig
 
 ## Cleanup done
 
-See the end of this file once teardown is confirmed. Removed `AZURE_CLIENT_ID` from the `spike-05-dev` GitHub environment.
+Deleted `rg-spike-05`. The direct environment delete at 12:22 was refused while apps remained. After resource group deletion removed the apps, the environment sat in `ScheduledForDelete` through a direct delete at 12:23 and only went after a second direct delete at 12:37. A subscription query at 12:49 UTC confirmed that no `rg-spike-*` group remains. Removed `AZURE_CLIENT_ID` from the `spike-05-dev` GitHub environment.
