@@ -1,4 +1,5 @@
 using Aspire.Hosting.Azure;
+using Azure.Provisioning;
 using Azure.Provisioning.Network;
 
 namespace Starter.AppHost.Infrastructure;
@@ -25,7 +26,9 @@ internal static class Networking
             return null;
         }
 
-        var vnet = builder.AddAzureVirtualNetwork("vnet", profile.VnetAddressSpace);
+        var vnet = builder.AddAzureVirtualNetwork("vnet", profile.VnetAddressSpace)
+            .ConfigureInfrastructure(infra =>
+                infra.Add(new ProvisioningOutput("addressSpace", typeof(string)) { Value = profile.VnetAddressSpace }));
 
         // External (dev): ingress from the Internet, restricted per app by IP rules. Internal (prod): from the VNet only.
         var ingressFrom = profile.InternalEnvironment ? AzureServiceTags.VirtualNetwork : AzureServiceTags.Internet;

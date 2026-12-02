@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using OpenTelemetry;
 
 namespace Starter.Messaging;
 
@@ -24,7 +25,9 @@ public sealed class OutboxLock : IAsyncDisposable
     /// <summary>Waits up to <paramref name="wait"/> for the lock; null when another relay holds it.</summary>
     public static async Task<OutboxLock?> TryAcquireAsync(string connectionString, string module, TimeSpan wait, CancellationToken cancellationToken)
     {
-        var connection = new SqlConnection(connectionString);
+        using var untraced = SuppressInstrumentationScope.Begin();   // replicas waiting for the lock retry every few seconds
+        var settings = new SqlConnectionStringBuilder(connectionString) { Pooling = false, ConnectRetryCount = 0 };
+        var connection = new SqlConnection(settings.ConnectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
@@ -59,6 +62,7 @@ public sealed class OutboxLock : IAsyncDisposable
     /// </summary>
     public async Task<bool> IsHeldAsync(CancellationToken cancellationToken)
     {
+        using var untraced = SuppressInstrumentationScope.Begin();   // checked before every poll
         try
         {
             await using var command = new SqlCommand("SELECT APPLOCK_MODE('public', @Resource, 'Session')", _connection);

@@ -78,9 +78,11 @@ internal static class Messaging
 
         bus.RunAsEmulator(emulator => emulator.WithConfiguration(config =>
         {
-            foreach (var topic in config["UserConfig"]!["Namespaces"]![0]!["Topics"]!.AsArray())
+            foreach (var topic in config["UserConfig"]!["Namespaces"]![0]!["Topics"]?.AsArray() ?? [])
             {
-                foreach (var node in topic!["Subscriptions"]!.AsArray())
+                // The emulator refuses duplicate detection windows over 5 minutes; Azure keeps the design's 10.
+                topic!["Properties"]!["DuplicateDetectionHistoryTimeWindow"] = "PT5M";
+                foreach (var node in topic!["Subscriptions"]?.AsArray() ?? [])
                 {
                     var subscription = subscriptions.Single(s =>
                         s.Topic == topic["Name"]!.GetValue<string>() && s.Name == node!["Name"]!.GetValue<string>());

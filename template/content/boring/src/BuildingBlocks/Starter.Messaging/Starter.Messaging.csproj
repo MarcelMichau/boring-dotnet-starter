@@ -7,6 +7,8 @@
     <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.Extensions.Resilience" />
+    <!-- SuppressInstrumentationScope: idle relay polls aren't traced. -->
+    <PackageReference Include="OpenTelemetry.Api" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Starter.SharedKernel\Starter.SharedKernel.csproj" />

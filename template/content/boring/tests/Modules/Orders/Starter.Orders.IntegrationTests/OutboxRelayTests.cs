@@ -53,7 +53,7 @@ public sealed class OutboxRelayTests
         var sameTimeB = Row(at, id: new Guid("00000000-0000-7000-8000-00000000000b"));
         var sameTimeA = Row(at, id: new Guid("00000000-0000-7000-8000-00000000000a"));
         await AddAsync(later, sameTimeB, sameTimeA);
-        var sender = new RecordingSender();
+        var sender = new RecordingSender(batchCapacity: 1);
 
         var sent = await RelayUntilSentAsync(sender, later.Id, sameTimeB.Id, sameTimeA.Id);
 
@@ -162,20 +162,28 @@ public sealed class OutboxRelayTests
     };
 
     /// <summary>Records sent messages, or fails every send. The SDK's protected constructor exists for test doubles.</summary>
-    private sealed class RecordingSender(bool fail = false) : ServiceBusSender
+    private sealed class RecordingSender(bool fail = false, int batchCapacity = int.MaxValue) : ServiceBusSender
     {
         private readonly List<ServiceBusMessage> _sent = [];
+        private readonly List<ServiceBusMessage> _batch = [];
 
         public IReadOnlyList<ServiceBusMessage> Sent => _sent;
 
-        public override Task SendMessagesAsync(IEnumerable<ServiceBusMessage> messages, CancellationToken cancellationToken = default)
+        public override ValueTask<ServiceBusMessageBatch> CreateMessageBatchAsync(CancellationToken cancellationToken = default)
+        {
+            _batch.Clear();
+            return ValueTask.FromResult(ServiceBusModelFactory.ServiceBusMessageBatch(
+                batchSizeBytes: 0, batchMessageStore: _batch, batchOptions: new(), tryAddCallback: _ => _batch.Count < batchCapacity));
+        }
+
+        public override Task SendMessagesAsync(ServiceBusMessageBatch messageBatch, CancellationToken cancellationToken = default)
         {
             if (fail)
             {
                 throw new ServiceBusException("The namespace is unreachable.", ServiceBusFailureReason.ServiceCommunicationProblem);
             }
 
-            _sent.AddRange(messages);
+            _sent.AddRange(_batch);
             return Task.CompletedTask;
         }
     }

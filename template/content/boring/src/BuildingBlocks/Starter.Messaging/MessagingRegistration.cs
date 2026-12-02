@@ -54,6 +54,7 @@ public static class MessagingRegistration
 
         builder.AddAzureServiceBusClient(connectionName);
         AddMessagingOptions(builder.Services);
+        Registry(builder.Services); // The Worker can start before any modules are installed.
         builder.Services.TryAddSingleton<IntegrationEventDispatcher>();
         builder.Services.AddHostedService<SubscriptionProcessors>();
         return builder;

@@ -75,7 +75,6 @@ internal static class Compute
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", profile.AppEnvironment)
             .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")   // TLS ends at the Container Apps ingress
             .WithExternalHttpEndpoints()   // dev: public behind IP rules; prod: reachable from the VNet only (internal environment)
-            .WithReference(database)
             .WithReference(cache)
             .WithHttpProbe(ProbeType.Liveness, "/health/live")
             .WithHttpProbe(ProbeType.Readiness, "/health/ready")   // also the local health check
@@ -84,7 +83,6 @@ internal static class Compute
 
         var worker = builder.AddDotnetProject("worker", "../Starter.Worker/Starter.Worker.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
-            .WithReference(database)
             .WithReference(serviceBus)
             .WithReference(cache)
             .WaitFor(serviceBus)
@@ -93,6 +91,8 @@ internal static class Compute
 
         if (!profile.IsAzure)
         {
+            api.WithReference(database);
+            worker.WithReference(database);
             return;
         }
 
@@ -102,15 +102,19 @@ internal static class Compute
 
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
             // The app identities' database users join the role the audit grants are made to (design-audit.md).
-            .WithEnvironment("Database__AppPrincipals__0", apiIdentity.Resource.PrincipalName)
-            .WithEnvironment("Database__AppPrincipals__1", workerIdentity.Resource.PrincipalName)
+            .WithEnvironment("Database__AppPrincipals__0__Name", apiIdentity.Resource.PrincipalName)
+            .WithEnvironment("Database__AppPrincipals__0__ClientId", apiIdentity.Resource.ClientId)
+            .WithEnvironment("Database__AppPrincipals__1__Name", workerIdentity.Resource.PrincipalName)
+            .WithEnvironment("Database__AppPrincipals__1__ClientId", workerIdentity.Resource.ClientId)
             .PublishAsMigrationJob();
 
         api.WithAzureUserAssignedIdentity(apiIdentity)
+            .WithRuntimeDatabase(database)
             .WithReadOnlyConfiguration(configuration)
             .WithScale(profile.ApiMinReplicas, profile.ApiMaxReplicas);
 
         worker.WithAzureUserAssignedIdentity(workerIdentity)
+            .WithRuntimeDatabase(database)
             .WithReadOnlyConfiguration(configuration)
             .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver)
             // The Worker's audit actor is its managed identity (design-audit.md, "Actors").
@@ -138,11 +142,25 @@ internal static class Compute
 
         if (!profile.InternalEnvironment)
         {
-            api.WithIngressAllowList(builder.AddParameter("dev-allowed-ips"));
+            api.WithIngressAllowList(builder.AddParameterFromConfiguration("dev-allowed-ips", "Parameters:dev_allowed_ips"));
         }
 
         builder.AddRunMigrationsStep(migrations.Resource, [api.Resource, worker.Resource]);
     }
+
+    // Aspire infers its default SQL db_owner grant from compute resource references, including environment values.
+    // Bind the connection string only in the Container Apps template, after that inference. The migration job gets
+    // the default grant, and creates the runtime users before either app's provisioning step.
+    private static IResourceBuilder<DotnetProjectResource> WithRuntimeDatabase(
+        this IResourceBuilder<DotnetProjectResource> app, IResourceBuilder<AzureSqlDatabaseResource> database) =>
+        app.PublishAsAzureContainerApp((infra, containerApp) =>
+        {
+            containerApp.Template.Containers.Single().Value!.Env.Add(new ContainerAppEnvironmentVariable
+            {
+                Name = $"ConnectionStrings__{database.Resource.Name}",
+                Value = database.Resource.ConnectionStringExpression.AsProvisioningParameter(infra, "appDatabase"),
+            });
+        });
 
     /// <summary>App Configuration Data Reader (flags) and Key Vault Secrets User; nothing else on either store.</summary>
     private static IResourceBuilder<T> WithReadOnlyConfiguration<T>(this IResourceBuilder<T> app, ConfigurationStores stores)
@@ -172,7 +190,7 @@ internal static class Compute
 
     /// <summary>
     /// Dev's API ingress accepts only the listed addresses: one allow rule per comma-separated entry in
-    /// <c>Parameters__dev-allowed-ips</c> (e.g. <c>203.0.113.7/32,198.51.100.0/24</c>). Aspire has no ingress IP API, so the
+    /// <c>Parameters__dev_allowed_ips</c> (e.g. <c>203.0.113.7/32,198.51.100.0/24</c>). Aspire has no ingress IP API, so the
     /// rules are added with <c>PublishAsAzureContainerApp</c> (S02).
     /// Gap filled: Azure.Provisioning has no Bicep lambda or loop expression, so the list is built with Bicep's
     /// <c>map()</c> written as a raw expression. An empty value yields one rule with an empty range, which Azure

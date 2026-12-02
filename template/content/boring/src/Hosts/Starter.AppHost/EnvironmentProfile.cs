@@ -134,6 +134,7 @@ internal sealed record EnvironmentProfile
             SqlVCores = configuration.GetValue("Parameters:sql_vcores", profile.SqlVCores),
             ApiMaxReplicas = configuration.GetValue("Parameters:api_max_replicas", profile.ApiMaxReplicas),
             WorkerMaxReplicas = configuration.GetValue("Parameters:worker_max_replicas", profile.WorkerMaxReplicas),
+            LogRetentionDays = configuration.GetValue("Parameters:log_retention_days", profile.LogRetentionDays),
             NatGateway = configuration.GetValue("Parameters:nat_gateway", profile.NatGateway),
         };
     }

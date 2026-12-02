@@ -1,5 +1,8 @@
 using Asp.Versioning.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Starter.Modularity.Idempotency;
 
@@ -14,26 +17,74 @@ internal sealed class ApiVersionDocumentNames(IApiVersionDescriptionProvider ver
     public IEnumerable<string> ResolveDocumentNames() => versions.ApiVersionDescriptions.Select(version => version.GroupName);
 }
 
+/// <summary>
+/// Entra's authorization endpoints and the docs client, when the AppHost wired them (dev). Null locally and in tests.
+/// </summary>
+internal sealed record EntraDocsSignIn(Uri AuthorizationUrl, Uri TokenUrl, string ClientId, string ScopePrefix)
+{
+    public string ScopeFor(string scope) => $"{ScopePrefix.TrimEnd('/')}/{scope}";
+
+    public static EntraDocsSignIn? From(IServiceProvider services)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+        var oauth = services.GetRequiredService<IOptions<ApiOptions>>().Value.Docs.OAuth;
+        var tenant = configuration["AzureAd:TenantId"];
+        if (string.IsNullOrWhiteSpace(oauth.ClientId) || string.IsNullOrWhiteSpace(oauth.ScopePrefix) || string.IsNullOrWhiteSpace(tenant))
+        {
+            return null;
+        }
+
+        var authority = $"{(configuration["AzureAd:Instance"] ?? "https://login.microsoftonline.com/").TrimEnd('/')}/{tenant}/oauth2/v2.0";
+        return new EntraDocsSignIn(new Uri($"{authority}/authorize"), new Uri($"{authority}/token"), oauth.ClientId, oauth.ScopePrefix);
+    }
+}
+
 /// <summary>Document and operation transformers: security, and the headers our endpoint filters require.</summary>
 internal static class ApiDocTransformers
 {
-    public const string SecurityScheme = "Bearer";
+    /// <summary>Entra authorization code + PKCE (dev, where the docs client exists).</summary>
+    public const string OAuthScheme = "Entra";
+
+    /// <summary>A pasted bearer token (locally: dotnet user-jwts).</summary>
+    public const string BearerScheme = "Bearer";
 
     public static void Configure(OpenApiOptions options)
     {
-        // Locally and in tests callers paste a bearer token (dotnet user-jwts). The Entra authorization-code + PKCE
-        // scheme for Scalar needs the Entra app registration outputs and arrives with them (phase 3, S04/S09).
-        options.AddDocumentTransformer((document, _, _) =>
+        options.AddDocumentTransformer((document, context, _) =>
         {
             document.Components ??= new OpenApiComponents();
             document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-            document.Components.SecuritySchemes[SecurityScheme] = new OpenApiSecurityScheme
+
+            if (EntraDocsSignIn.From(context.ApplicationServices) is { } signIn)
             {
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                BearerFormat = "JWT",
-                Description = "Entra ID access token (dotnet user-jwts locally). Users need the scope, services the app role (<permission>.All).",
-            };
+                var scopes = context.DescriptionGroups
+                    .SelectMany(group => group.Items)
+                    .SelectMany(item => item.ActionDescriptor.EndpointMetadata.OfType<RequiredPermissionMetadata>())
+                    .Select(permission => permission.Scope)
+                    .Distinct(StringComparer.Ordinal)
+                    .Order(StringComparer.Ordinal)
+                    .ToDictionary(signIn.ScopeFor, scope => $"{scope} (users; services use the {Permissions.AppRoleFor(scope)} app role)");
+                document.Components.SecuritySchemes[OAuthScheme] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.OAuth2,
+                    Description = "Sign in with Entra ID (authorization code + PKCE).",
+                    Flows = new OpenApiOAuthFlows
+                    {
+                        AuthorizationCode = new OpenApiOAuthFlow { AuthorizationUrl = signIn.AuthorizationUrl, TokenUrl = signIn.TokenUrl, Scopes = scopes },
+                    },
+                };
+            }
+            else
+            {
+                document.Components.SecuritySchemes[BearerScheme] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "Entra ID access token (dotnet user-jwts locally). Users need the scope, services the app role (<permission>.All).",
+                };
+            }
+
             return Task.CompletedTask;
         });
 
@@ -43,11 +94,11 @@ internal static class ApiDocTransformers
 
             if (metadata.OfType<RequiredPermissionMetadata>().LastOrDefault() is { } permission)
             {
+                var signIn = EntraDocsSignIn.From(context.ApplicationServices);
                 operation.Security ??= [];
-                operation.Security.Add(new OpenApiSecurityRequirement
-                {
-                    [new OpenApiSecuritySchemeReference(SecurityScheme, context.Document)] = [permission.Scope, permission.AppRole],
-                });
+                operation.Security.Add(signIn is null
+                    ? new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(BearerScheme, context.Document)] = [permission.Scope, permission.AppRole] }
+                    : new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(OAuthScheme, context.Document)] = [signIn.ScopeFor(permission.Scope)] });
             }
 
             if (metadata.OfType<RequiresIdempotencyKey>().Any())

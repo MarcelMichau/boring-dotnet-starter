@@ -127,14 +127,29 @@ public static class ApiPlatform
 #pragma warning disable AV0030
         endpoints.MapOpenApi().AllowAnonymous();
 #pragma warning restore AV0030
-        endpoints.MapScalarApiReference((options, _) =>
+        var signIn = EntraDocsSignIn.From(endpoints.ServiceProvider);
+        endpoints.MapScalarApiReference((options, context) =>
         {
             foreach (var version in endpoints.DescribeApiVersions())
             {
                 options.AddDocument(version.GroupName);
             }
 
-            options.AddPreferredSecuritySchemes(ApiDocTransformers.SecurityScheme);
+            if (signIn is null)
+            {
+                options.AddPreferredSecuritySchemes(ApiDocTransformers.BearerScheme);
+                return;
+            }
+
+            // One canonical callback for every versioned docs page: the exact SPA redirect URI the docs client
+            // registers (https://<api>/scalar/; TLS ends at the ingress, forwarded headers give the scheme).
+            options.AddPreferredSecuritySchemes(ApiDocTransformers.OAuthScheme)
+                .AddAuthorizationCodeFlow(ApiDocTransformers.OAuthScheme, flow =>
+                {
+                    flow.ClientId = signIn.ClientId;
+                    flow.Pkce = Pkce.Sha256;
+                    flow.RedirectUri = $"{context.Request.Scheme}://{context.Request.Host}/scalar/";
+                });
         }).AllowAnonymous();
 
         return endpoints;

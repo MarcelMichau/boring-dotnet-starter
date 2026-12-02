@@ -1,15 +1,20 @@
 using System.Diagnostics;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Starter.Modularity.Idempotency;
 using Starter.Modularity.Persistence;
 
 namespace Starter.MigrationService;
 
 /// <summary>
-/// Applies every registered schema's migrations in registration order (platform first, then each module), then stops
-/// the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job execution.
+/// Applies every registered schema's migrations in registration order (platform first, then each module), joins the
+/// app identities to the app_runtime role (audit grants, design-audit.md), then stops the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job execution.
 /// </summary>
 internal sealed partial class MigrationRunner(
     IEnumerable<IDatabaseMigration> migrations,
     IServiceProvider services,
+    IOptions<DatabaseOptions> database,
     IHostApplicationLifetime lifetime,
     IHostEnvironment environment,
     ILogger<MigrationRunner> logger) : BackgroundService
@@ -25,6 +30,15 @@ internal sealed partial class MigrationRunner(
             {
                 var applied = await migration.ApplyAsync(services, stoppingToken);
                 LogApplied(logger, migration.Name, applied.Count, applied);
+            }
+
+            if (database.Value.AppPrincipals.Count > 0)
+            {
+                await using var scope = services.CreateAsyncScope();
+                await using var connection = new SqlConnection(scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.GetConnectionString());
+                await connection.OpenAsync(stoppingToken);
+                await AppRuntimeRole.EnsureMembersAsync(connection, database.Value.AppPrincipals, stoppingToken);
+                LogRoleMembers(logger, AppRuntimeRole.Name, database.Value.AppPrincipals.Count);
             }
         }
         catch (Exception exception)
@@ -42,6 +56,9 @@ internal sealed partial class MigrationRunner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: applied {Count} migration(s) {Migrations}")]
     private static partial void LogApplied(ILogger logger, string context, int count, IReadOnlyList<string> migrations);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Role}: {Count} app identit(ies) are members.")]
+    private static partial void LogRoleMembers(ILogger logger, string role, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Migrations failed; the rollout must not continue.")]
     private static partial void LogFailed(ILogger logger, Exception exception);

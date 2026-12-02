@@ -1,0 +1,10 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- The whole AppHost via Aspire.Hosting.Testing (design-testing.md, layer 3): business flows across processes. Docker. -->
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hosts\Starter.AppHost\Starter.AppHost.csproj" />
+    <ProjectReference Include="..\Starter.Testing\Starter.Testing.csproj" />
+  </ItemGroup>
+</Project>

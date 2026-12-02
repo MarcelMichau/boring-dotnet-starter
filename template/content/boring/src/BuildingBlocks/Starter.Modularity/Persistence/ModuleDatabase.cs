@@ -58,10 +58,15 @@ public static class ModuleDatabase
         return builder;
     }
 
-    /// <summary>The platform schema's migrations; the MigrationService applies them before the modules'.</summary>
+    /// <summary>
+    /// The platform schema's migrations; the MigrationService applies them before the modules'. Also the settings for
+    /// joining the app identities to <see cref="AppRuntimeRole"/> afterwards.
+    /// </summary>
     public static IHostApplicationBuilder AddPlatformMigrations(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        builder.Services.AddOptions<DatabaseOptions>().BindConfiguration(DatabaseOptions.SectionName).ValidateOnStart();
+        builder.Services.TryAddSingleton<Microsoft.Extensions.Options.IValidateOptions<DatabaseOptions>, DatabaseOptionsValidator>();
         return builder.AddPlatformDatabase().AddMigrations<PlatformDbContext>();
     }
 

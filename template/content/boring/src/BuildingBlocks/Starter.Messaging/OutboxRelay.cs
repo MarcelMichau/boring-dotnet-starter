@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OpenTelemetry;
 
 namespace Starter.Messaging;
 
@@ -50,7 +51,7 @@ public sealed partial class OutboxRelay<TDbContext>(
                 LogRelaying(logger, module, topic);
                 while (!stoppingToken.IsCancellationRequested && await held.IsHeldAsync(stoppingToken))
                 {
-                    if (await RelayBatchAsync(sender, stoppingToken) < _options.RelayBatchSize)
+                    if (await RelayBatchAsync(sender, stoppingToken) == 0)
                     {
                         await Task.Delay(_options.RelayPollInterval, clock, stoppingToken);
                     }
@@ -79,26 +80,37 @@ public sealed partial class OutboxRelay<TDbContext>(
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
-        var rows = await db.Set<OutboxMessage>()
-            .Where(row => row.SentAt == null)
-            .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
-            .Take(_options.RelayBatchSize)
-            .ToListAsync(cancellationToken);
+        List<OutboxMessage> rows;
+        using (SuppressInstrumentationScope.Begin())   // a poll every second would otherwise export a trace every second
+        {
+            rows = await db.Set<OutboxMessage>()
+                .Where(row => row.SentAt == null)
+                .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
+                .Take(_options.RelayBatchSize)
+                .ToListAsync(cancellationToken);
+        }
+
         if (rows.Count == 0)
         {
             return 0;
         }
 
-        // The relay batches rows from many requests, so its span links to each row's trace instead of joining one.
-        var links = rows.Select(row => ActivityContext.TryParse(row.TraceParent, null, out var context) ? new ActivityLink(context) : default)
-            .Where(link => link.Context != default);
-        using var activity = s_activitySource.StartActivity($"send {topic}", ActivityKind.Producer, parentContext: default, links: links);
-        activity?.SetTag("messaging.destination.name", topic);
-        activity?.SetTag("messaging.batch.message_count", rows.Count);
-
         try
         {
-            await sender.SendMessagesAsync(rows.Select(OutboxMessageMapping.ToServiceBusMessage), cancellationToken);
+            using var batch = await sender.CreateMessageBatchAsync(cancellationToken);
+            foreach (var row in rows)
+            {
+                if (!batch.TryAddMessage(OutboxMessageMapping.ToServiceBusMessage(row)))
+                {
+                    break;
+                }
+            }
+
+            // Keep the oldest prefix that fits the broker's batch size. Premium can accept an individual message
+            // larger than the batch limit, so try sending it alone when the first message does not fit.
+            var attempted = Math.Max(1, batch.Count);
+            rows.RemoveRange(attempted, rows.Count - attempted);
+            await SendAsync(sender, batch, rows, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -109,7 +121,6 @@ public sealed partial class OutboxRelay<TDbContext>(
             }
 
             await db.SaveChangesAsync(CancellationToken.None);
-            activity?.AddException(exception);
             throw;
         }
 
@@ -129,6 +140,33 @@ public sealed partial class OutboxRelay<TDbContext>(
         }
 
         return rows.Count;
+    }
+
+    private async Task SendAsync(ServiceBusSender sender, ServiceBusMessageBatch batch, List<OutboxMessage> rows, CancellationToken cancellationToken)
+    {
+        // A batch can contain many requests, so its span links to each row's trace.
+        var links = rows.Select(row => ActivityContext.TryParse(row.TraceParent, null, out var context) ? new ActivityLink(context) : default)
+            .Where(link => link.Context != default);
+        using var activity = s_activitySource.StartActivity($"send {topic}", ActivityKind.Producer, parentContext: default, links: links);
+        activity?.SetTag("messaging.destination.name", topic);
+        activity?.SetTag("messaging.batch.message_count", rows.Count);
+
+        try
+        {
+            if (batch.Count == 0)
+            {
+                await sender.SendMessageAsync(OutboxMessageMapping.ToServiceBusMessage(rows[0]), cancellationToken);
+            }
+            else
+            {
+                await sender.SendMessagesAsync(batch, cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            activity?.AddException(exception);
+            throw;
+        }
     }
 
     private async Task<string> ConnectionStringAsync(CancellationToken cancellationToken)
