@@ -57,4 +57,4 @@ The final redeploy, [run 46854513261](https://github.com/MarcelMichau/boring-dot
   - the S03 `spike-03-foreign` app;
   - the S03 and S04 probe apps.
 - Removed `AZURE_CLIENT_ID` from the `spike-03` GitHub environment.
-- Deleted the Aspire Dashboard component and requested deletion of `rg-spike-03`. That removes the deploy identity together with its federated credential and Graph app role assignment.
+- Deleted `rg-spike-03`, which removed the deploy identity, its federated credential and its Graph app role assignment. As in S01, the Container Apps environment sat in `ScheduledForDelete` until the Aspire Dashboard component was removed and the environment deletion was retried directly. A subscription query at 10:20 UTC confirmed that no `rg-spike-*` group remains.
