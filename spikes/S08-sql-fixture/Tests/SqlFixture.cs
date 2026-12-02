@@ -23,11 +23,9 @@ public sealed class SqlFixture
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(6));
         var token = timeout.Token;
-        var builder = DistributedApplicationTestingBuilder.Create();
-        builder.AddSqlServer("sql").AddDatabase("orders");
-
         try
         {
+            var builder = await DistributedApplicationTestingBuilder.CreateAsync<SqlTest.AppHost>(token);
             _sqlHost = await builder.BuildAsync(token);
             await _sqlHost.StartAsync(token);
             await _sqlHost.ResourceNotifications.WaitForResourceHealthyAsync("orders", token);

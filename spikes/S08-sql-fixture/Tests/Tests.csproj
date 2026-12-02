@@ -9,8 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <ProjectReference Include="../Api/Api.csproj" />
+    <ProjectReference Include="../SqlTest.AppHost/SqlTest.AppHost.csproj" />
   </ItemGroup>
 </Project>
