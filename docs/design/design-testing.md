@@ -1,0 +1,160 @@
+# Testing strategy — v3, settled (2026-12-02)
+
+Scope: what is tested where, with which tools, how tests get real dependencies, and what CI runs.
+
+## Settled decisions
+- **Assertions**: MSTest's built-in `Assert` only.
+- **Test doubles**: no mocking library. Hand-written fakes where needed, plus Microsoft's `FakeTimeProvider` and `FakeLogger`.
+- **Architecture tests**: ArchUnitNET (+ Microsoft's BannedApiAnalyzers for API bans).
+- **Infrastructure checks**: PSRule for Azure on the generated Bicep, with the Well-Architected rules, as a blocking CI gate.
+  - **Review condition**: if PSRule proves noisy, with false positives that can't be addressed through Aspire configuration, re-evaluate and remove it if it isn't adding enough value.
+- **Load testing**: later (Azure Load Testing when added).
+
+## Principles
+- **Real dependencies over test doubles for infrastructure.** EF Core's own guidance: test against the production database system (SQL Server) rather than the in-memory provider or SQLite. The in-memory provider is not used anywhere.
+- **No test doubles for our own code paths that matter** (auth, validation, ProblemDetails, outbox): integration tests run the real API pipeline in-process.
+- **Doubles only at the edges we don't own**: time and logging, via Microsoft packages.
+- **Aspire is the container orchestrator for tests too** (no Testcontainers): focused tests start just the containers they need with `DistributedApplicationTestingBuilder`; system tests start the whole AppHost.
+- **Every rule written in the design docs that can be checked automatically has a test.**
+
+## Test projects
+
+```
+tests/
+  Starter.Testing/                       # shared helpers (class library, not a test project)
+  Starter.ArchitectureTests/             # structure & conventions (ArchUnitNET) — no Docker
+  Starter.ContractTests/                 # OpenAPI + integration-event schemas  — no Docker
+  Modules/Orders/
+    Starter.Orders.Tests/                # unit: domain                         — no Docker
+    Starter.Orders.IntegrationTests/     # API in-process + real SQL Server     — Docker
+  Starter.SystemTests/                   # whole AppHost via Aspire              — Docker
+ps-rule.yaml                             # PSRule for Azure configuration + documented suppressions
+```
+The "add module" template creates the two module test projects alongside the module.
+
+## Layer 1 — Unit tests (`Starter.<Module>.Tests`)
+- Aggregates, value objects, domain services, union outcomes. No DbContext, no DI container.
+- Bulk of the business-rule tests live here; they run in milliseconds.
+```csharp
+[TestMethod]
+public void Cancel_WhenShipped_ReturnsConflict()
+{
+    var order = OrderBuilder.Shipped().Build();
+
+    var outcome = order.Cancel("changed my mind", Clock.Now);
+
+    Assert.IsInstanceOfType<ConflictError>(outcome.Value);
+}
+```
+
+## Layer 2 — Module integration tests (`Starter.<Module>.IntegrationTests`)
+**Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
+- SQL Server container started once per test run via `DistributedApplicationTestingBuilder.Create()` with only a SQL Server resource; module migrations applied at assembly start (this also tests the migrations).
+- **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`client.AsUser(OrdersPermissions.Write)`, `client.AsService(...)`). Authorization policies run for real; no fake auth handler.
+- HybridCache without L2 (no Redis); no Worker, so outbox rows stay in the table where tests can inspect them.
+- Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
+
+**Isolation**:
+- HTTP-level tests: every test creates its own data (new IDs) and never assumes empty tables → safe to run in parallel, no cleanup.
+- Handler/query-level tests (DbContext directly): EF Core's recommended pattern — each test runs inside a transaction that is never committed.
+
+**What these tests cover** (per endpoint, mostly generated from templates in `Starter.Testing`):
+- Happy path: status, body, `Location`, `ETag`.
+- Each union error case → status + ProblemDetails `code`.
+- Validation → 400 with field errors.
+- **Authorization matrix** (data-driven from endpoint metadata): no token → 401; token without the permission → 403; correct scope (user) and correct app role (service) → success.
+- Idempotency: replay returns the same response with `Idempotency-Replayed`; reused key with different body → 422.
+- Concurrency: missing `If-Match` → 428; stale ETag → 412.
+- Feature-gated endpoints: 404 when the flag is off; an undefined flag evaluates to off.
+- Audit: each state-changing endpoint writes exactly the expected audit entry in the same transaction; rolled-back requests write none; classified properties never have values.
+- Outbox: expected `OutboxMessages` row (subject, ordering key, `InitiatedBy`, payload) written in the same transaction as the change.
+- **Consumers**: integration event handlers invoked through the real dispatcher with a fabricated message (no Service Bus) → state change + inbox row + audit entry with `OnBehalfOfId`; same message twice → handled once.
+
+## Layer 3 — System tests (`Starter.SystemTests`)
+Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: SQL Server, Service Bus emulator, Redis, Durable Task Scheduler emulator, API, Worker, migration service.
+
+Few (≈10–20), each a business flow across processes:
+- Place order → `OrderPlacedV1` relayed → consuming module's inbox row exists.
+- Same message delivered twice → handled once.
+- Poison message → dead-lettered with reason.
+- `dlq-replay` job → message handled once, only by the target subscription.
+- Ordered subscription → two events for one order handled in order.
+- A workflow (Durable Task orchestration) completes.
+- A scheduled job's logic runs when its resource is started.
+- One trace spans API → outbox → consumer (in-memory exporter).
+
+Waits use Aspire's resource-state notifications and polling with timeouts — never fixed sleeps.
+
+## Layer 4 — Architecture tests (`Starter.ArchitectureTests`, ArchUnitNET)
+Structure rules (assembly/type dependencies, read from IL by ArchUnitNET):
+1. Hosts → BuildingBlocks/Modules only; nothing references a Host.
+2. Modules reference other modules' `.Contracts` only.
+3. `.Contracts` reference only the BCL + `Starter.Messaging` abstractions.
+4. BuildingBlocks never reference Modules.
+5. `Domain` namespaces don't use EF Core, ASP.NET Core or Azure SDK types.
+6. Module implementation types are `internal` except the module entry point.
+7. `Starter.Api` doesn't reference the Service Bus SDK.
+
+Endpoint rules (enumerate the API's `EndpointDataSource` from a test host, no database needed — plain MSTest):
+8. Every endpoint except health declares a permission.
+9. Every create-style `POST` requires an idempotency key.
+10. Every non-GET endpoint with an `{id}` route parameter requires `If-Match`.
+11. Every endpoint belongs to a versioned group.
+12. Every module exposes an audit read endpoint protected by an audit permission.
+
+Messaging rules:
+13. Every `IIntegrationEventHandler<T>` is covered by a subscription filter in its module's messaging description.
+14. Every integration event type name ends in a version suffix (`V1`, `V2`, …) and lives in a `.Contracts` project.
+
+Configuration, flags, audit, telemetry, registration:
+15. Every `*Options` class has a validator registered with `ValidateOnStart`.
+16. Every feature-flag constant has `[FeatureFlag(Owner, RemoveBy)]`, and **the build fails once a `RemoveBy` date has passed**.
+17. Every aggregate root implements `IAuditable` or is marked `[NotAudited]` with justification.
+18. Custom meters/activity sources are named `Starter.*`; metric tags come from an allow-list per meter.
+19. Every module referenced by a host is registered in that host (fails with the missing line).
+
+API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyzers**: `DateTime.Now/UtcNow` (use `TimeProvider`), `Task.Result`/`.Wait()`, EF `UseInMemoryDatabase`, and `IsDevelopment()`/`IsProduction()`/`IsEnvironment()` outside Hosts. Logging analyzers CA1848/CA2254 as errors.
+
+## Layer 5 — Contract tests (`Starter.ContractTests`)
+- **OpenAPI drift**: the build-time `openapi/v1.json` must match the committed file.
+- **Integration-event schemas**: for every `.Contracts` event type, generate a JSON Schema with `System.Text.Json`'s `JsonSchemaExporter` and compare with the committed `contracts/<subject>.schema.json`.
+  - Any difference fails until the snapshot is updated in the PR (visible in review).
+  - A compatibility checker fails outright on breaking changes to an existing version: removed properties, changed types, newly required properties. Breaking changes must go into a new `V2` type.
+
+## Layer 6 — Startup & database tests
+- Each host (API, Worker, MigrationService) starts with `appsettings.Dev.json` and with `appsettings.Prod.json` plus fake wiring values → invalid per-environment settings fail options validation in CI, not during a deploy.
+- Database permission tests: app identities can't update/delete audit rows; the retention job deletes only expired rows; the erase job only pseudonymises actor columns.
+
+## Layer 7 — Infrastructure checks (PSRule for Azure)
+- CI runs `aspire publish --environment dev` and `--environment prod` to an artifacts folder, then the `microsoft/ps-rule` GitHub Action with the `PSRule.Rules.Azure` module over the generated Bicep (Bicep file expansion on).
+- **Baseline**: `Azure.Default` (Well-Architected-aligned, all pillars); `Azure.Pillar.Security` is a stricter option later.
+- **Blocking**: any failed rule fails the PR, for both dev and prod output.
+- **Suppressions** live in `ps-rule.yaml`, each with a justification and scoped to the environment it applies to. Expected examples: dev Service Bus and dev App Configuration public network access (documented dev/prod differences), dev zone redundancy off, dev SQL serverless. Adding a suppression is a reviewed change like any other.
+- Results uploaded as SARIF to GitHub code scanning.
+- The Entra Bicep (Microsoft Graph extension resources) is excluded from expansion if PSRule can't evaluate extension resources.
+- Subject to the review condition above.
+
+## Layer 8 — Deployed checks
+- **After each deploy and every 5 minutes**: the in-environment smoke-test job (health + 401-without-token).
+- **Later**: Azure Load Testing against dev.
+
+## Tooling
+- **MSTest 4 on Microsoft.Testing.Platform**, via the `MSTest.Sdk` project SDK; `dotnet test` runs in Microsoft.Testing.Platform mode (configured in `global.json`).
+- MSTest built-in `Assert` / `CollectionAssert` / `StringAssert` only.
+- Code coverage: `Microsoft.Testing.Extensions.CodeCoverage`, Cobertura report published to the PR summary. Reported, not gated.
+- `Microsoft.Extensions.TimeProvider.Testing` (`FakeTimeProvider`), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`); hand-written fakes for anything else, kept in `Starter.Testing` or the module's test project.
+- Test data builders per module (`OrderBuilder`).
+- Parallelism: method-level in unit/architecture/contract tests; class-level in integration tests; system tests serial.
+- Naming: `Method_Scenario_Expected`.
+
+## CI (`ci.yml`, pull requests)
+```
+build ─┬─ fast:        unit + architecture + contract + startup tests, build scripts   (no Docker)
+       ├─ integration: module integration + database tests                            (Docker)
+       ├─ system:      system tests                                                   (Docker)
+       └─ infra:       aspire publish dev + prod → PSRule for Azure (SARIF)
+```
+All four jobs must pass to merge. Jobs run in parallel after the build.
+
+## Spikes
+See `docs/spikes/spike-plan.md` — S06, S07, S08, S13, S14.

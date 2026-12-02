@@ -1,0 +1,95 @@
+# Template packaging, switches & scripts — v2, settled (2026-12-02)
+
+Scope: how the starter is installed and instantiated with `dotnet new`, which choices are switchable, how new modules are added, the one-time setup scripts, and how the template itself is tested.
+
+## Settled decisions
+- **Module registration is explicit**: `boring-module` prints the exact registration lines; an architecture test fails until every module referenced by a host is registered in it. No source generator.
+- **Switches**: `--sample-module`, `--workflows`, `--ci` only.
+- **The module template is generated into the repository** with the solution name already substituted.
+- **One-time setup ships as scripts written as .NET file-based apps** (`dotnet scripts/<name>.cs`, reference: https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps), so they're cross-platform and need nothing beyond the .NET SDK the template already requires (plus `gh` for the GitHub steps).
+
+## Principles
+- **Architecture is not switchable.** Switches exist only for genuinely optional parts; each one doubles the combinations to test.
+- **No deployment values at template time.** Subscription, region, resource group, allowed IPs etc. are deploy parameters (GitHub Environment variables).
+- **Generated output builds and passes all tests immediately**, for every supported combination of switches.
+
+## Packages and templates
+| Template | Short name | Type | Purpose |
+|---|---|---|---|
+| Boring .NET Starter | `boring` | solution | Creates the whole repository |
+| Boring module | `boring-module` | item (multi-project) | Adds a new module to an existing repository |
+
+- `boring` is distributed in one NuGet template package (`Boring.Templates`, `PackageType=Template`): `dotnet new install Boring.Templates`.
+- `boring-module` is generated into each repository (`templates/module/`), installed with `dotnet new install ./templates/module` (README step).
+- `sourceName` = `Starter`: `dotnet new boring -n Acme.Shop` renames every `Starter.*` project, namespace and file to `Acme.Shop.*`.
+
+## Switches on `boring`
+| Switch | Type | Default | Effect |
+|---|---|---|---|
+| `-n|--name` | string | folder name | Solution / root namespace (e.g. `Acme.Shop`) |
+| `--sample-module` | bool | `true` | Include the Orders module (+ Contracts, tests, sample consumer, workflow, job, audit, flag). `false` → empty `src/Modules/`, ready for `boring-module` |
+| `--workflows` | bool | `true` | Durable Task Scheduler resource, worker registration and sample orchestration. `false` removes them |
+| `--ci` | choice: `github`, `none` | `github` | GitHub Actions workflows, PSRule config, code-scanning upload, GitHub steps in the bootstrap script |
+| `--skip-restore` | bool | `false` | Standard: skip the restore post action |
+
+## Adding a module: `boring-module`
+```
+dotnet new boring-module -n Billing [--with-example]
+```
+Creates:
+```
+src/Modules/Billing/
+  Acme.Shop.Billing/               # BillingModule.cs, Domain/, Features/, IntegrationEvents/, Jobs/, Persistence/
+  Acme.Shop.Billing.Contracts/     # BillingPermissions (incl. Billing.Audit.Read), IntegrationEvents/
+tests/Modules/Billing/
+  Acme.Shop.Billing.Tests/
+  Acme.Shop.Billing.IntegrationTests/
+```
+Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial migration (incl. audit permission grants); messaging description (topic `billing`, no subscriptions yet); permission constants; audit read endpoint; options class with validator; empty `Features/`. `--with-example` adds one example feature end to end.
+
+**Post actions**
+1. Add the four projects to `Acme.Shop.slnx` (spike S17: a templating issue reports this post action not detecting `.slnx`; fallback is a printed `dotnet sln add` command).
+2. Add project references from `Api`, `Worker`, `MigrationService` and `ArchitectureTests`.
+3. Restore.
+4. **Print the registration lines** to add (`builder.AddBilling()` in Api and Worker, `api.MapBilling()`, AppHost messaging/jobs), via the "display manual instructions" post action.
+
+**Safety net**: architecture test — every module project referenced by a host has its `Add*` / `Map*` / messaging description registered in that host. The build fails with a message naming the missing line.
+
+## Scripts (.NET file-based apps)
+```
+scripts/
+  Directory.Build.props      # isolates scripts from the solution's analyzer/test settings; keeps CPM
+  bootstrap.cs               # one-time Azure + GitHub setup per environment
+  teardown.cs                # removes what bootstrap created (after `aspire destroy`)
+  dev-token.cs               # mints a local dev token with chosen module permissions (wraps dotnet user-jwts)
+```
+- Run as `dotnet scripts/bootstrap.cs -- --environment dev …` on any OS; on Unix also `./scripts/bootstrap.cs` via shebang (`#!/usr/bin/env -S dotnet --`).
+- Packages via `#:package` **without versions** — versions come from the repo's `Directory.Packages.props` (central package management), so scripts and app share one version set.
+- `scripts/Directory.Build.props` keeps file-based apps from inheriting app-only settings — implicit build files in parent folders apply to every file-based app beneath them.
+- `.gitattributes`: `scripts/*.cs text eol=lf` and no BOM, as shebang execution requires.
+- CI (fast job) builds every script (`dotnet build scripts/<name>.cs`) so they can't rot.
+- Arguments parsed with `System.CommandLine`; every script supports `--what-if` (prints the plan, changes nothing) and is idempotent (safe to re-run).
+
+### `bootstrap.cs` — what it does, per environment
+Authenticated as the person running it (`DefaultAzureCredential`: Azure CLI, Visual Studio, etc.; GitHub via `gh auth`).
+1. Create resource group `rg-<app>-<env>` in the chosen location.
+2. Create a **user-assigned managed identity** as the deploy identity (no app registration or secret needed) with a **federated credential** for GitHub OIDC, subject `repo:<org>/<repo>:environment:<env>`.
+3. Azure RBAC on that resource group only: **Contributor** + **Role Based Access Control Administrator** with a condition limiting it to assigning the specific roles the AppHost grants (instead of unconstrained User Access Administrator).
+4. Microsoft Graph: assign the `Application.ReadWrite.OwnedBy` app role to the deploy identity's service principal. Needs an admin; if the caller lacks rights, the script prints the exact admin step and continues.
+5. GitHub (`--ci github`): create the Environment (`prod` with required reviewers from `--prod-reviewers`), set variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, and `Parameters__*` defaults (e.g. dev allowed IPs). No secrets are needed.
+6. Print a summary and the next step (`git push` to trigger the first deploy).
+
+Libraries: Azure.Identity, Azure.ResourceManager (+ Resources, ManagedServiceIdentities, Authorization), Microsoft.Graph, System.CommandLine — all Microsoft. GitHub steps shell out to `gh`.
+
+## Generated repository extras
+- `README.md`: prerequisites (.NET 11 SDK, Aspire CLI, Docker, `gh` for setup), `aspire run`, `dotnet scripts/dev-token.cs`, running tests, adding a module, bootstrapping Azure, deploying.
+- `docs/`: design decisions as ADR-style docs, `runbooks.md` (one section per alert), `data-handling.md` (personal data in telemetry and audit, retention, erasure).
+
+## Testing the template
+- Template CI instantiates each supported combination (`sample-module` × `workflows` × `ci`) and runs on the output: build (incl. scripts), all test layers, `aspire publish` for dev and prod, PSRule.
+- Snapshot tests of generated file trees with **Microsoft.TemplateEngine.Authoring.TemplateVerifier**.
+- `boring-module`: instantiate `boring --sample-module false`, add two modules, apply the printed registration lines, run the full suite; also assert the architecture test fails when a registration line is missing.
+- `bootstrap.cs --what-if` runs in CI against a fake configuration to keep its planning logic tested.
+
+## Spikes
+See `docs/spikes/spike-plan.md` — S03, S17, S18.

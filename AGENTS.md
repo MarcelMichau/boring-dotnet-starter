@@ -1,0 +1,28 @@
+# Boring .NET Starter
+
+A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries and patterns first, Azure as the only target, Aspire wherever possible. One API + one Worker, structured as a modular monolith that scales to large, complex domains.
+
+**Current phase: spikes.** The design is complete; we are proving its riskiest assumptions before building the template. See `docs/spikes/spike-plan.md`.
+
+## Where things are
+- `docs/design/decisions.md` — the single summary of every decision, default and research finding. Start here.
+- `docs/design/design-*.md` — one detailed design doc per area (layout, messaging, environments, API pipeline, testing, configuration, observability, audit, template).
+- `docs/spikes/spike-plan.md` — the spikes, ordered by risk, with what each must prove and its fallback.
+- `docs/spikes/results/` — one result file per spike (create as you go).
+- `spikes/Sxx-name/` — throwaway code for each spike.
+
+## Rules
+- **Decisions in `docs/design/` are settled.** Don't change them silently. If a spike or new information contradicts a decision, stop, explain the evidence, propose the change, and wait for approval before editing the design docs.
+- **Microsoft first.** Microsoft libraries/tools first; free OSS only where Microsoft has no equivalent; **no commercial-licence packages** (MediatR, AutoMapper, FluentAssertions, MassTransit, …).
+- **Use a library's documented capabilities before writing our own**; list any gap we fill.
+- **Verify before coding.** The design was researched in Dec 2026 (Aspire 13.x docs; Aspire 17 has since shipped). Check current Microsoft Learn / aspire.dev docs for API names and behaviour; record differences in the spike result.
+- **Azure costs money.** Spikes run in the user's personal subscription in `rg-spike-<nn>` resource groups. Ask before creating expensive SKUs (Service Bus Premium, zone-redundant resources, Dedicated Durable Task Scheduler). Tear down after each spike and confirm it.
+- **Never put secrets in the repo**, in GitHub secrets for runtime use, or in Aspire deployment state that gets cached. Managed identity and OIDC everywhere.
+- Spike code is throwaway: smallest thing that proves the point. Result docs matter more than the code.
+- Commit per spike with a clear message; don't push or create remote resources (repos, environments) without asking.
+
+## Stack (summary — details in `docs/design/decisions.md`)
+- .NET 11, C# 15 (unions for expected failures), minimal APIs, EF Core + Azure SQL (schema per module), Azure Service Bus (outbox/inbox), Durable Task Scheduler, Azure Container Apps (workload profiles, custom VNet), Entra ID (Microsoft.Identity.Web), Microsoft.FeatureManagement + App Configuration (flags only), Azure Monitor OpenTelemetry Distro, Asp.Versioning 10, Scalar, MSTest 4 + Microsoft.Testing.Platform + Aspire.Hosting.Testing, ArchUnitNET, PSRule for Azure, GitHub Actions + `aspire deploy`.
+
+## Prerequisites on this workstation
+- .NET 11 SDK, Aspire CLI (latest), Docker (or another OCI runtime), Azure CLI (`az login`), GitHub CLI (`gh auth login`).

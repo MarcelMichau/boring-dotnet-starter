@@ -1,0 +1,136 @@
+# Boring .NET Starter — Decisions (updated 2026-12-02)
+
+Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-plan.md`.
+
+## Guiding rules
+- Microsoft libraries/tools first; free OSS allowed where Microsoft has no equivalent ("pragmatic"). No commercial-licence packages (MediatR, AutoMapper, FluentAssertions, MassTransit).
+- Use a Microsoft library's documented capabilities before writing our own (e.g. Microsoft.FeatureManagement); custom code only to fill documented gaps, and list those gaps.
+- Azure is the only deployment target. Follow Microsoft Learn guidance (Architecture Center, ASP.NET Core docs, eShop reference app).
+- Aspire wherever possible.
+- Dev mirrors prod's topology; dev saves money on SKUs, not on structure. Every dev/prod difference is listed and justified in `design-environments.md`.
+- Every rule in the design docs that can be checked automatically has a test or analyzer.
+- Architecture is not switchable; template switches only for genuinely optional parts.
+
+## Decided with the user
+| Area | Decision |
+|---|---|
+| Runtime | .NET 11 (STS, GA Nov 2026; support to ~Nov 2028) |
+| Architecture | Modular monolith: one API + one Worker, bounded-context modules with enforced boundaries |
+| Projects per module | 2: implementation (feature folders) + `.Contracts` |
+| Expected failures | Values via C# 15 unions; exhaustive switches, no catch-all arms. No Result library |
+| Hosting | Azure Container Apps, workload profiles environment, VNet-integrated in dev and prod |
+| Ingress | prod: internal environment (no public endpoint). dev: external environment, API restricted by IP allow rules |
+| Database | Azure SQL via EF Core; one database, one schema per module |
+| Messaging | Azure Service Bus + transactional outbox/inbox in Azure SQL; one topic per module, one subscription per consumer; initiating actor carried as `initiated-by` |
+| Cross-module events | Always via Service Bus, never in-memory |
+| Message envelope | Plain Service Bus properties (no CloudEvents) |
+| Ordering | Opt-in per subscription via Service Bus sessions (SessionId = aggregate ID) |
+| Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only |
+| Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes, services via app roles; `dotnet user-jwts` locally |
+| Entra app registrations | Bicep modules using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate`; one set per environment; scopes/app roles generated from module permission constants |
+| Browser callers | None in the initial phase (no CORS) |
+| Idempotency | `Idempotency-Key` required on create-style POST endpoints; records kept 24h |
+| Concurrency | ETag (SQL rowversion) on reads; `If-Match` required on every state change to an existing resource (428 missing, 412 stale) |
+| Static settings | Repo files: `appsettings.json` + `appsettings.{Environment}.json`; validated options, `ValidateOnStart` |
+| Environment names | Apps run as `Development` (local), `Testing` (tests), `Dev`, `Prod`; environment-name checks banned outside Hosts |
+| Feature flags | Microsoft.FeatureManagement (documented capabilities first), Microsoft Feature Management schema; Azure App Configuration holds flags only, toggled at runtime, never written by deploys; targeting on `oid` + groups/roles |
+| Flag access | dev App Configuration: private endpoint + public access with Entra-only auth (toggle from laptop); prod: private only. ARM Private Link spike (S19) to try removing the dev exception |
+| Stale flags | Build fails once a flag's `RemoveBy` date passes |
+| Telemetry backend | OpenTelemetry → Aspire dashboard locally; Azure Monitor OpenTelemetry Distro → Application Insights (Entra-only ingestion) in Azure |
+| Trace sampling | dev 100%; prod distro default (rate-limited, ~5 traces/s per instance) |
+| Telemetry identity | `enduser.id` = caller's Entra `oid` on spans and logs, plus caller type and client app ID |
+| Dashboards | Azure Monitor dashboards with Grafana, as code from the AppHost ("Starter overview") + built-ins |
+| Audit trail | Per-module `AuditEntries` table written by the SaveChanges interceptor in the same transaction; automatic for aggregates (`[NotAudited]` opt-out); records actor + on-behalf-of; classified property values never stored |
+| Audit storage | Normal table, insert-only for app identities (`DENY UPDATE, DELETE`); not a ledger table |
+| Audit retention | prod 7 years, dev 90 days; daily `audit-retention` job; erasure by pseudonymising actor columns (`audit-erase` job) |
+| Audit scope | Changes only (no read/view auditing) |
+| Test framework | MSTest 4 on Microsoft.Testing.Platform; built-in `Assert` only |
+| Test doubles | No mocking library; hand-written fakes + Microsoft `FakeTimeProvider` / `FakeLogger` |
+| Test dependencies | Real SQL Server / Service Bus emulator via Aspire.Hosting.Testing (no EF in-memory provider, no Testcontainers) |
+| Architecture tests | ArchUnitNET + endpoint-metadata tests + BannedApiAnalyzers |
+| Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified suppressions in `ps-rule.yaml`; SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
+| Load testing | Later (Azure Load Testing) |
+| Deploy | `aspire deploy --environment <dev|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; build+test on PRs |
+| Deploy identity | Per-environment user-assigned managed identity with GitHub OIDC federated credential; Contributor + conditioned Role Based Access Control Administrator on its resource group; Graph `Application.ReadWrite.OwnedBy` |
+| Prod gate | Manual approval (GitHub Environment required reviewers) |
+| Subscriptions | One subscription, one resource group per environment |
+| Network | Identical VNet, subnets, NSGs, private DNS in dev and prod (non-overlapping address spaces). Private endpoints for SQL, Key Vault, App Configuration, Redis in both; Service Bus private endpoint in prod only (needs Premium) |
+| Resilience | Prod: single region, availability zones on. Dev: no zone redundancy |
+| Worker | Service Bus consumers (KEDA-scaled, min 1 replica), outbox relay, long workflows (Durable Task Scheduler) |
+| Schedules | Container Apps Jobs using the Worker image (`PublishAsScheduledAzureContainerAppJob`) |
+| Extras | Feature flags, HybridCache + Azure Managed Redis, API versioning (Asp.Versioning) |
+| Frontend | None — API only |
+| Packaging | `Boring.Templates` NuGet package with `dotnet new boring`; `boring-module` generated into each repo with names baked in |
+| Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github|none` — nothing else |
+| Module registration | Explicit: `boring-module` prints the lines to add; architecture test fails until every referenced module is registered in each host |
+| Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure + Graph SDKs, `gh` for GitHub; idempotent, `--what-if` |
+| API docs UI | Scalar, on top of Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config); document pinned to OpenAPI 3.1 |
+| Module boundaries | Architecture tests fail the build on cross-module references |
+| Environments | dev and prod |
+| API versioning style | URL segment (`/v1/...`), Asp.Versioning 10.x, at most two live versions |
+| Sample module | Orders |
+
+## Defaults taken (not asked)
+- Minimal APIs, one endpoint group per module; built-in validation; ProblemDetails + IExceptionHandler for unexpected errors.
+- No mediator library: plain handler classes registered in DI.
+- Modules talk via public contracts (sync) or integration events (async), never each other's tables.
+- The API never talks to Service Bus; it only writes outbox rows.
+- Every endpoint declares a permission (architecture test); fallback policy requires an authenticated caller. Audit reads need a separate per-module audit permission.
+- OpenAPI document generated at build time and committed; CI fails on drift. Integration-event JSON Schemas committed; CI fails on breaking changes.
+- Built-in rate limiting per caller and 30s request timeouts.
+- One user-assigned managed identity per compute resource, explicit least-privilege role assignments.
+- Smoke tests run as a Container Apps Job inside the environment (after each deploy and every 5 minutes): health + 401-without-token check.
+- Migrations applied by a dedicated migration service in Aspire locally and a Container Apps Job in Azure; migrations must be backward compatible.
+- App Configuration: Developer tier in dev (Free has no Private Link), Standard in prod; access keys disabled.
+- Logging via source-generated `[LoggerMessage]` only; personal data redacted with Microsoft.Extensions.Compliance.Redaction; console logging off in Azure.
+- Custom metrics for the messaging path (outbox pending/age, handled by outcome, duration); low-cardinality dimensions from an allow-list.
+- Nine alerts as code, each with a runbook entry; dev Log Analytics daily cap, no cap in prod.
+- Feature-flag evaluations traced via the `Microsoft.FeatureManagement` ActivitySource added to OpenTelemetry.
+- Managed identity everywhere; no connection-string secrets, no client secrets; Key Vault only when a third-party secret appears.
+- Central Package Management (shared with scripts), NuGet lock files, .slnx, Directory.Build.props, nullable on, warnings as errors, built-in analyzers.
+- Code coverage reported on PRs, not gated.
+- Template tested per switch combination + Microsoft TemplateVerifier snapshots.
+
+## Findings (research, Dec 2026 — re-verify during spikes)
+- .NET 11 GA Nov 10 2026 (STS, 2 years); .NET 10 remains LTS (support ends around the same time). Aspire 17 shipped Nov 2026; much of this research cites Aspire 13.x docs.
+- Private networking is supported by Aspire: `Aspire.Hosting.Azure.Network` (since Aspire 13.2) models VNets, subnets, NSGs, NAT gateways and private endpoints in the AppHost.
+- A Service Bus private endpoint forces the Premium SKU.
+- Azure SQL with a private endpoint: Aspire runs its deployment script inside the VNet via Azure Container Instances.
+- Container Apps Jobs APIs in Aspire are stable (non-experimental) since 13.4.
+- C# 15 unions compile to structs; a default union holds null and throws `SwitchExpressionException` in a switch — never return `default`.
+- Container Apps KEDA scale rules for Service Bus support managed identity (`identity` property).
+- Opt-in ordering requires a single active outbox relay per module (SQL app lock), otherwise competing relays can reorder events.
+- Aspire's deployment state cache stores prompted values (possibly secrets) in plain text — don't cache it in CI. `--clear-cache --non-interactive` had a known issue (cancels when state exists).
+- A Container Apps environment's network type and subnet size can't be changed after creation.
+- Container Apps IP restrictions: all rules must be the same type (allow or deny); internal environments accept private addresses only.
+- Private endpoints are billed per hour + per GB processed — small but not free.
+- App Configuration Free tier has no Private Link; Developer tier allows 1 private endpoint.
+- Deploying App Configuration key-values to a private-only store needs Azure Resource Management Private Link (plus pass-through auth / private-link delegation) — why static settings stay in repo files.
+- App Configuration emulator exists and Aspire can run it (`RunAsEmulator()`).
+- Microsoft.FeatureManagement: flags readable from any `IConfiguration` source; default refresh 30s; default ASP.NET Core targeting accessor uses `Identity.Name` + role claims (we supply an Entra `oid`/groups accessor); evaluations emit `FeatureFlag` events on the `Microsoft.FeatureManagement` ActivitySource; no documented minimal API gate or flag lifecycle features.
+- Azure Monitor Distro uses rate-limited sampling by default (5 traces/s); supports Entra auth via `Credential`.
+- ASP.NET Core 11 emits OpenTelemetry semantic-convention HTTP server spans natively.
+- Azure Monitor dashboards with Grafana: free, in the portal, dashboards are Azure resources deployable via ARM/Bicep.
+- Azure SQL append-only ledger tables block updates/deletes for everyone and can't have old rows deleted or be reverted to normal tables — rejected for audit because of retention/erasure.
+- .NET 11 emits OpenAPI 3.2 by default; Scalar's 3.2 support was still open in Aug 2026 → pin 3.1.
+- Asp.Versioning 10 is the first release with official Microsoft.AspNetCore.OpenApi integration (`Asp.Versioning.OpenApi`).
+- Microsoft Graph Bicep extension is GA since July 2025; v1.0 types at `br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0`. No password credentials supported.
+- Automating app role assignments to other identities needs a broad Graph permission — kept out of the pipeline.
+- EF Core guidance recommends testing against the production database system rather than the in-memory provider.
+- Aspire's own tests use `DistributedApplicationTestingBuilder.Create()` without an AppHost — basis for SQL-only test fixtures.
+- The Service Bus emulator has functional differences from the cloud service — sessions/DLQ/filter behaviour to be confirmed in a spike.
+- PSRule for Azure analyses Bicep directly (Bicep file expansion) via the `microsoft/ps-rule` GitHub Action and can emit SARIF.
+- `dotnet new`'s "add project to solution" post action has a reported issue with `.slnx` files; `dotnet sln add` itself supports `.slnx`.
+- .NET file-based apps (`dotnet file.cs`): `#:package` without versions works with central package management; implicit build files in parent folders apply to every file-based app beneath them; shebang needs LF and no BOM; `#:include`/`#:ref` need .NET 11.
+
+## Design docs (this folder)
+- `design-solution-layout.md` — solution layout, module anatomy, failure handling
+- `design-messaging.md` — outbox → Service Bus → inbox flow, topology, ordering, failures, replay, actor propagation
+- `design-environments.md` — dev vs prod, network topology, identity, CI/CD
+- `design-api-pipeline.md` — auth, Entra-as-Bicep, versioning, OpenAPI, validation, errors, idempotency, concurrency
+- `design-testing.md` — test layers, tooling, architecture/contract tests, PSRule, CI
+- `design-configuration.md` — settings, environment names, feature flags, secrets
+- `design-observability.md` — traces, metrics, logs, alerts, Grafana dashboards, cost controls
+- `design-audit.md` — business audit trail
+- `design-template.md` — template packaging, switches, module template, setup scripts, template testing
+- `../spikes/spike-plan.md` — spikes ordered by risk

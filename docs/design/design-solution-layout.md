@@ -1,0 +1,169 @@
+# Solution layout & module anatomy — v3, settled (2026-12-02)
+
+`Starter` is the template's source name: `dotnet new boring -n Acme.Shop` renames every `Starter.*` to `Acme.Shop.*`.
+
+## Settled decisions
+- **Two projects per module**: `Starter.<Module>` (implementation, feature folders inside) + `Starter.<Module>.Contracts` (public surface).
+- **Expected failures are values, modelled with C# 15 unions** — no exceptions for control flow, no Result library.
+- **One Azure SQL database, one schema per module.**
+
+## Solution layout
+
+```
+Starter.slnx
+global.json                  # pins .NET 11 SDK; dotnet test in Microsoft.Testing.Platform mode
+Directory.Build.props        # net11.0, C# 15, nullable, warnings-as-errors, analyzers (incl. BannedApiAnalyzers)
+Directory.Packages.props     # Central Package Management (shared with scripts/)
+BannedSymbols.txt            # DateTime.Now/UtcNow, Task.Result, UseInMemoryDatabase, IsDevelopment() outside Hosts, …
+ps-rule.yaml                 # PSRule for Azure options + justified suppressions
+.editorconfig
+.gitattributes               # scripts/*.cs eol=lf
+.github/workflows/           # ci.yml (PRs), deploy.yml (aspire deploy: dev, prod)
+openapi/                     # committed, build-generated OpenAPI documents (v1.json)
+contracts/                   # committed integration-event JSON Schemas
+scripts/                     # .NET file-based apps: bootstrap.cs, teardown.cs, dev-token.cs
+templates/module/            # the boring-module item template, names already substituted
+docs/                        # design decisions, runbooks.md, data-handling.md
+src/
+  Hosts/
+    Starter.AppHost/         # Aspire: resources, wiring, Service Bus topology, Entra Bicep, Azure publish settings
+    Starter.ServiceDefaults/ # OpenTelemetry, health checks, resilience, service discovery
+    Starter.Api/             # composition root only: auth, versioning, OpenAPI, Scalar, module registration
+    Starter.Worker/          # composition root only: consumers, outbox relay, workflows, job runner
+                             # (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase)
+    Starter.MigrationService/# applies every module's EF migrations, then exits
+  BuildingBlocks/
+    Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases
+    Starter.Messaging/       # IntegrationEvent base, outbox/inbox entities + EF config, relay, processors, dispatcher
+    Starter.Modularity/      # IModule contract, AddApiPlatform, endpoint group + versioning helpers, permissions,
+                             # error -> ProblemDetails mapping, idempotency + If-Match filters, ICurrentActor,
+                             # audit interceptor, feature-flag helpers, scheduled-job abstraction
+  Modules/
+    Orders/
+      Starter.Orders/            # the module: internal by default
+      Starter.Orders.Contracts/  # public surface: integration events, permissions, IOrdersModule query API
+tests/
+  Starter.Testing/                       # shared helpers: SQL fixture, token minting, API factory, auth-matrix
+  Starter.ArchitectureTests/             # ArchUnitNET + endpoint-metadata rules
+  Starter.ContractTests/                 # OpenAPI drift, event-schema compatibility
+  Modules/Orders/
+    Starter.Orders.Tests/                # unit: domain
+    Starter.Orders.IntegrationTests/     # API in-process + real SQL Server
+  Starter.SystemTests/                   # whole AppHost via Aspire.Hosting.Testing
+```
+
+See `design-testing.md` for what each test project covers.
+
+## Dependency rules (each one is an architecture test)
+1. Hosts may reference BuildingBlocks and Modules. Nothing references a Host.
+2. A module may reference another module's `.Contracts` only — never its implementation project.
+3. `.Contracts` projects reference only the BCL and `Starter.Messaging` abstractions. They are the stable, versioned public API of a module.
+4. BuildingBlocks never reference Modules.
+5. A module's `Domain` namespace may not use EF Core, ASP.NET Core, or Azure SDK types.
+6. Module implementation types are `internal`; only the module entry point (`OrdersModule`) is public. Tests use `InternalsVisibleTo`.
+7. Each module's DbContext uses its own SQL schema. No cross-schema foreign keys or queries.
+8. BuildingBlocks contain no business concepts (rule of thumb: if two modules disagree about it, it doesn't belong there).
+9. `Starter.Api` does not reference the Azure Service Bus SDK.
+10. Every module referenced by a host is registered in that host (explicit registration safety net).
+
+## Module anatomy (Orders)
+
+```
+Starter.Orders/
+  OrdersModule.cs            # public: AddOrders(builder), MapOrders(group), AddOrdersWorker(builder), jobs, messaging description
+  OrdersOptions.cs           # bound to "Orders", source-generated validator, ValidateOnStart
+  OrdersFeatures.cs          # feature-flag constants with [FeatureFlag(Owner, RemoveBy)]
+  Domain/
+    Order.cs                 # aggregate root; invariants live here; behaviour returns unions; RowVersion for ETags; IAuditable
+    OrderLine.cs
+    OrderId.cs               # strongly typed ID (readonly record struct)
+    OrderStatus.cs
+    Events/OrderPlaced.cs    # domain event (in-process, same transaction)
+  Features/                  # vertical slices: one folder per use case
+    CancelOrder/
+      CancelOrderEndpoint.cs # route, permission, If-Match, maps request -> command, switches on result -> TypedResults
+      CancelOrderRequest.cs  # DTO + built-in validation attributes
+      CancelOrderHandler.cs  # returns CancelOrderResult union; no HTTP types
+    PlaceOrder/              # create endpoint: RequireIdempotencyKey
+    GetOrder/                # returns ETag
+    GetOrderAudit/           # audit read endpoint (Orders.Audit.Read)
+  IntegrationEvents/
+    Publishing/OrderPlacedPublisher.cs   # domain event -> Contracts.OrderPlacedV1 -> outbox
+    Consuming/PaymentCapturedConsumer.cs # handles another module's integration event (idempotent via inbox)
+  Workflows/
+    FulfilOrderOrchestration.cs          # Durable Task orchestration + activities
+  Jobs/
+    ExpireUnpaidOrdersJob.cs             # scheduled; runs as its own Container Apps Job
+  Persistence/
+    OrdersDbContext.cs       # schema "orders"; includes outbox, inbox and audit tables
+    Configurations/
+    Migrations/              # incl. audit-table permission grants
+Starter.Orders.Contracts/
+  IntegrationEvents/OrderPlacedV1.cs
+  OrdersPermissions.cs       # permission constants (incl. Orders.Audit.Read); also feed the Entra app registration Bicep
+  IOrdersModule.cs           # synchronous read API other modules may call in-process
+```
+
+## Expected failures: C# 15 unions
+
+Conventions:
+- **Shared error cases** live in `Starter.SharedKernel` as sealed records: `NotFoundError`, `ConflictError`, `RuleBrokenError`, `ForbiddenError`, `PreconditionFailedError`. Module-specific error records are allowed inside the module.
+- **Domain methods** that can fail return a small union of the success fact and the error(s), e.g. `union CancelOutcome(OrderCancelled, ConflictError)`.
+- **Each handler declares its own result union** listing every outcome, e.g. `union CancelOrderResult(CancelledOrder, NotFoundError, ConflictError, PreconditionFailedError)`. The signature is the documentation.
+- **Endpoints switch exhaustively** on the result — no `_` / `var` catch-all arms. With warnings-as-errors, adding a case breaks the build at every unhandled switch.
+- **Error → HTTP mapping** is one `ToProblem()` extension per shared error type in `Starter.Modularity` (403, 404, 409, 412, 422 ProblemDetails), so status codes are consistent across modules.
+- **Exceptions** remain for the truly unexpected (infrastructure failures, bugs); `IExceptionHandler` turns them into 500 ProblemDetails.
+- Never return `default` for a union: a default union holds `null` and a switch on it throws `SwitchExpressionException`.
+
+Example:
+```csharp
+internal union CancelOrderResult(CancelledOrder, NotFoundError, ConflictError, PreconditionFailedError);
+
+internal sealed class CancelOrderHandler(OrdersDbContext db, TimeProvider clock)
+{
+    public async Task<CancelOrderResult> HandleAsync(CancelOrder cmd, CancellationToken ct)
+    {
+        var order = await db.Orders.FindAsync([cmd.OrderId], ct);
+        if (order is null)
+            return new NotFoundError("order", cmd.OrderId.ToString());
+
+        db.UseExpectedVersion(order, cmd.IfMatch);   // sets the original rowversion from If-Match
+
+        if (order.Cancel(cmd.Reason, clock.GetUtcNow()) is ConflictError conflict)
+            return conflict;
+
+        if (await db.TrySaveChangesAsync(ct) is PreconditionFailedError stale)
+            return stale;
+
+        return new CancelledOrder(order.Id, order.CancelledAt!.Value, order.ETag);
+    }
+}
+
+// Endpoint
+return await handler.HandleAsync(new(id, body.Reason, ifMatch), ct) switch
+{
+    CancelledOrder ok          => TypedResults.Ok(ok).WithETag(ok.ETag),
+    NotFoundError e            => e.ToProblem(),
+    ConflictError e            => e.ToProblem(),
+    PreconditionFailedError e  => e.ToProblem(),
+};
+```
+
+Alternative considered: CSharpFunctionalExtensions `Result<T, Error>`. Rejected — adds a dependency to every Domain, the open `Error` base forces catch-all arms (no exhaustiveness), and handler signatures don't show which failures occur.
+
+## Data
+- One Azure SQL database, one schema per module. A module can move to its own database later because nothing crosses schemas.
+- Outbox, inbox and audit tables live in each module's schema, so the business change, outgoing events and audit entries commit in one transaction.
+- `platform` schema (owned by `Starter.Modularity`) holds cross-cutting infrastructure tables: idempotency records.
+- Migrations live in the module; `Starter.MigrationService` runs them all. Locally the API waits for it to finish; in Azure it runs as a manual Container Apps Job before the apps roll out.
+
+## Events
+See `design-messaging.md`. In short: domain events stay inside a module and transaction; integration events go outbox → Service Bus topic per module → subscription per consumer → inbox.
+
+## Hosts
+- **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
+- **Worker**: default mode is long-running (Service Bus processors, outbox relay, Durable Task worker, feature-flag refresh). Started as `job <name>` it runs one job and exits (scheduled jobs, `dlq-replay`, `smoke-test`, `audit-retention`, `audit-erase`).
+- **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay`, `audit-erase` and the post-deploy `smoke-test` run.
+
+## AppHost
+See `design-environments.md` for the full AppHost structure (`EnvironmentProfile`, `Infrastructure/*.cs`, Entra Bicep).

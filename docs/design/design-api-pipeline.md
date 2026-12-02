@@ -1,0 +1,155 @@
+# API pipeline — v2, settled (2026-12-02)
+
+Scope: everything between an HTTP request arriving at `Starter.Api` and a module endpoint running: hosting, auth, Entra app registrations, versioning, OpenAPI/Scalar, validation, errors, idempotency, concurrency, rate limiting, timeouts, health, conventions.
+
+## Settled decisions
+- **No browser callers in the initial phase**: no CORS, no SPA app registration for consumers.
+- **Entra app registrations are infrastructure as code**: Bicep modules using the Microsoft Graph Bicep extension (GA since July 2025), added to the AppHost with `AddBicepTemplate`, deployed by `aspire deploy` in dev and prod.
+- **Idempotency keys** on create-style `POST` endpoints.
+- **Optimistic concurrency** with ETag / `If-Match` on every state change to an existing resource.
+
+## Program.cs shape
+`Starter.Api` stays a thin composition root. Cross-cutting setup lives in `Starter.Modularity`.
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
+builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
+                                  // idempotency store, rate limits, timeouts
+builder.AddOrders();              // one explicit line per module
+
+var app = builder.Build();
+
+app.UseExceptionHandler();        // unexpected exceptions → 500 ProblemDetails
+app.UseStatusCodePages();         // bare 4xx/5xx → ProblemDetails
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();             // after auth: partitions by caller identity
+app.UseRequestTimeouts();
+
+app.MapHealthEndpoints();         // /health/live, /health/ready — anonymous, no details
+app.MapApiDocs();                 // /openapi/v1.json + /scalar — only when Api:Docs:Enabled
+
+var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
+api.MapOrders();                  // one explicit line per module
+
+app.Run();
+```
+
+Hosting details:
+- Kestrel listens on HTTP 8080 in the container; TLS ends at the Container Apps ingress. No HTTPS redirection or HSTS in the app.
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` set by the AppHost.
+- No CORS.
+
+## Authentication (Microsoft Entra ID, workforce, single tenant)
+- `Microsoft.Identity.Web`: `AddMicrosoftIdentityWebApi(configuration, "AzureAd")`. `AzureAd:TenantId`, `AzureAd:ClientId` and `AzureAd:Audience` come from the app-registration Bicep outputs, wired by the AppHost as environment variables.
+- Two kinds of caller:
+  - **Users** (delegated): token carries `scp`, e.g. `Orders.Read`.
+  - **Services** (app-only): token carries `roles`, e.g. `Orders.Read.All`.
+- **Local development**: `dotnet user-jwts` mints dev tokens with chosen scopes/roles; the `Development` environment trusts them. No Entra needed to run locally, and the app-registration Bicep is not added to the model when running locally.
+
+## Entra app registrations as Bicep (Microsoft Graph Bicep extension)
+
+```
+Starter.AppHost/
+  Infrastructure/
+    Identity.cs                       # AddBicepTemplate("entra", "Bicep/entra.bicep") — dev/prod only
+    Bicep/
+      entra.bicep                     # entry: calls the modules below
+      modules/api-app.bicep           # API application + service principal
+      modules/docs-client-app.bicep   # Scalar "API docs" client (dev only)
+```
+
+- `entra.bicep` declares the extension inline — `extension 'br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0'` — so it doesn't depend on Aspire finding a `bicepconfig.json` next to the template.
+- **API application** (`Microsoft.Graph/applications@v1.0` + `servicePrincipals`), one per environment (`uniqueName: <app>-api-dev` / `-prod`):
+  - Delegated scopes (`oauth2PermissionScopes`) and app roles (`appRoles`) **generated from the modules' permission constants**: the AppHost reads every module's `Permissions` description and passes them to the template as a parameter. Adding a permission in code adds it to Entra on the next deploy.
+  - Application ID URI, `requestedAccessTokenVersion = 2`.
+  - Outputs: `tenantId`, `apiClientId`, `audience` → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API.
+- **Docs client** (dev only): public client with an SPA redirect URI to the dev API's `/scalar` page, pre-authorised for the API's delegated scopes. Its redirect URI comes from the dev API's endpoint passed as a template parameter.
+- **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
+- **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see `design-environments.md`) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
+- **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments are a documented admin step. Consequently the smoke test does not call protected endpoints (see environments doc).
+- Removing an app or permission from the template does not delete it from Entra (deployments are incremental) — cleanup is manual.
+
+## Authorization
+- **Fallback policy = authenticated caller**; only health endpoints opt out.
+- **Every endpoint declares a permission**: `.RequirePermission(OrdersPermissions.Write)`, satisfied by the matching scope (users) or app role (services).
+- Each module owns its permission constants, which also feed the Entra Bicep (above).
+- **Architecture test**: every mapped endpoint except health has a permission requirement.
+- Resource-level checks happen in the handler and return a union case (`ForbiddenError` → 403).
+
+## Versioning (Asp.Versioning 10.x)
+- Packages: `Asp.Versioning.Http`, `Asp.Versioning.Mvc.ApiExplorer`, `Asp.Versioning.OpenApi`.
+- URL segment `/v{version:apiVersion}/…`; one API-wide version set; `ReportApiVersions`.
+- Policy: additive changes stay in the current version; a breaking change adds only that endpoint under `v2`; unchanged endpoints map to both; the old version is deprecated with a Sunset header; at most two live versions.
+
+## OpenAPI & Scalar
+- `Microsoft.AspNetCore.OpenApi`, one document per version (`/openapi/v1.json`).
+- **Pinned to OpenAPI 3.1** (.NET 11 defaults to 3.2; Scalar and many client generators lag). Revisit later.
+- Transformers add: OAuth2 security scheme (Entra auth code + PKCE), per-operation security from the endpoint's permission, ProblemDetails responses for documented errors, `Idempotency-Key` / `If-Match` headers where required.
+- **Build-time generation** (`Microsoft.Extensions.ApiDescription.Server`) writes `openapi/v1.json` into the repo; CI fails if it differs from the committed file.
+- **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). Scalar signs in via the dev docs client.
+
+## Validation
+- Built-in minimal API validation (`AddValidation()`, Microsoft.Extensions.Validation): DataAnnotations, `IValidatableObject`, .NET 11 async validators only where I/O is truly needed.
+- Shape → 400 (validation). Business rules → domain union → 409/422. Uniqueness → database constraint.
+
+## Idempotency (create-style POST)
+- Endpoints opt in with `.RequireIdempotencyKey()`; the template applies it to every create endpoint (e.g. `POST /v1/orders`). Header: `Idempotency-Key` (client-generated, e.g. a UUID).
+- Store: `platform.IdempotencyRecords` (small DbContext owned by `Starter.Modularity`; infrastructure, not business data), PK `(CallerId, Key)`, with request hash, status, response status/body/headers, `ExpiresAt` (24h).
+- Flow (endpoint filter):
+  | Situation | Result |
+  |---|---|
+  | Header missing on an idempotent endpoint | 400 |
+  | New key | Record `InProgress` (60s lease) → run handler → store response, `Completed` |
+  | Same key, same request, `Completed` | Replay stored response (same status, body, `Location`, `ETag`) + `Idempotency-Replayed: true` header |
+  | Same key, different request body | 422 (`code: idempotency.key-reused`) |
+  | Same key, still `InProgress` | 409 (`code: idempotency.in-progress`), `Retry-After: 1` |
+  | Handler returns 5xx / throws | Record deleted, so the client can retry |
+- Known gap: a crash after the business commit but before the response is stored lets an expired lease re-run the request. Accepted: the window is milliseconds, and create handlers can additionally use natural keys.
+- Housekeeping job deletes expired records.
+
+## Optimistic concurrency (ETag / If-Match)
+- Aggregates carry a SQL `rowversion` mapped as the EF Core concurrency token.
+- `GET` of a single resource returns `ETag: "<rowversion, base64>"`; every successful state change returns the new ETag.
+- **Every state change to an existing resource** (`PUT`, `PATCH`, `DELETE`, and action endpoints like `POST /v1/orders/{id}/cancel`) declares `.RequireIfMatch()`:
+  - Missing `If-Match` → 428 Precondition Required.
+  - The handler applies the client's version as the original concurrency value; `DbUpdateConcurrencyException` → `PreconditionFailedError` union case → 412.
+- Architecture test: every non-GET endpoint with an `{id}` route parameter declares `.RequireIfMatch()`.
+
+## Errors (ProblemDetails everywhere)
+| Status | Source |
+|---|---|
+| 400 | Validation failure, malformed JSON, missing `Idempotency-Key` |
+| 401 / 403 | Authentication / authorization (incl. `ForbiddenError`) |
+| 404 | `NotFoundError` |
+| 409 | `ConflictError`, idempotent request in progress |
+| 412 | `PreconditionFailedError` (stale ETag) |
+| 422 | `RuleBrokenError`, idempotency key reused with a different request |
+| 428 | Missing `If-Match` |
+| 429 | Rate limit, with `Retry-After` |
+| 500 | Unexpected exception — no internals in the response |
+| 504 | Request timeout |
+
+- Every ProblemDetails carries `traceId` and, for known errors, a stable `code` (e.g. `orders.already-shipped`).
+
+## JSON
+- System.Text.Json, camelCase, enums as strings, source-generated contexts per module chained via `TypeInfoResolverChain`.
+- DTO records per feature; domain types never serialised. Unknown request properties ignored.
+
+## Rate limiting & timeouts
+- Built-in rate limiter: token bucket per caller object ID (`oid`), limits from configuration, in-memory per replica (abuse guard, not quota).
+- Built-in request timeouts: default 30s, per-endpoint override; cancellation flows into EF Core.
+
+## Health
+- `/health/live` (process only), `/health/ready` (SQL; Redis failure → Degraded). Anonymous, no details, mapped in every environment (Aspire's default maps them in Development only). Wired to Container Apps probes by the AppHost.
+
+## Conventions for module endpoints
+- Pagination: cursor-based `?limit=50&cursor=…` → `{ items, nextCursor }`, max 100.
+- Create → 201 + `Location` + `ETag`; async-accepted work → 202 + status URL.
+- `HybridCache` explicitly in handlers where useful; no output caching.
+- `TypedResults` everywhere; `.ProducesProblem(...)` for union error cases.
+
+## Spikes
+See `docs/spikes/spike-plan.md` — S04 (Entra via Bicep) and S09 (versioning, OpenAPI, Scalar).

@@ -1,0 +1,152 @@
+# Azure environments (dev vs prod) & deployment — v6, settled (2026-12-02)
+
+Scope: how one AppHost describes local, dev and prod; what differs between dev and prod; how GitHub Actions deploys with `aspire deploy`.
+
+## Settled decisions
+- **One subscription, one resource group per environment** (`rg-<app>-dev`, `rg-<app>-prod`). Lets the whole thing be tested in a personal subscription.
+- **Prod resilience: one region, availability zones on.**
+- **Prod deploys need manual approval** (GitHub Environment `prod` with required reviewers).
+- **Network topology is identical in dev and prod**: same custom VNet layout, subnets, NSGs and private DNS zones; the Container Apps environment is VNet-integrated (workload profiles) in both.
+  - Why: a Container Apps environment's network type and subnet size can't be changed after creation.
+- **Private endpoints in both environments for SQL, Key Vault, App Configuration and Redis.** Public network access disabled everywhere except: Service Bus in dev (no private endpoint — needs Premium) and App Configuration in dev (private endpoint *plus* public access, Entra-only auth, so feature flags can be toggled from a laptop).
+- **Ingress**:
+  - **prod**: internal environment — no public endpoint; API reachable only from the VNet and networks connected to it.
+  - **dev**: external environment; the API's ingress has **IP allow rules** (developer/office IPs as a parameter). Worker and jobs have no ingress.
+  - Permanent difference: the environment's virtual IP type (internal/external) is fixed at creation.
+- **Entra app registrations are deployed per environment as Bicep** (Microsoft Graph Bicep extension via `AddBicepTemplate`) — see `design-api-pipeline.md`.
+- **Apps run as `Dev` / `Prod`** (`ASPNETCORE_ENVIRONMENT` / `DOTNET_ENVIRONMENT`) — see `design-configuration.md`.
+- **One-time setup per environment is done by `scripts/bootstrap.cs`** (a .NET file-based app) — see `design-template.md`.
+
+## Remaining dev/prod differences (complete list)
+| # | Difference | Reason |
+|---|---|---|
+| 1 | dev environment external + API IP allowlist; prod internal | Developers need to reach dev (e.g. Scalar) without a corporate network |
+| 2 | Service Bus: dev Standard, public endpoint; prod Premium, private endpoint | Private endpoint requires Premium |
+| 3 | App Configuration: dev also allows public access (Entra-only auth); prod private only | Toggle dev feature flags from a laptop. Revisit if spike S19 (ARM Private Link) works cleanly |
+| 4 | Scalar docs client app registration: dev only | API docs UI is off in prod |
+| 5 | `appsettings.Dev.json` vs `appsettings.Prod.json` | Per-environment settings, reviewed in PRs |
+| 6 | SKUs, replica counts, zone redundancy, retention, audit retention (tables below) | Cost |
+
+Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identities, role assignments, API app registration shape, code paths — is the same.
+
+## Environment model
+| Name | Where | How it starts | AppHost sees | Apps run as |
+|---|---|---|---|---|
+| Local | Developer machine | `aspire run` | `Development` | `Development` |
+| dev | Azure, `rg-<app>-dev` | `aspire deploy --environment dev` | `dev` | `Dev` |
+| prod | Azure, `rg-<app>-prod` | `aspire deploy --environment prod` | `prod` | `Prod` |
+
+- We always pass `--environment` explicitly (`aspire deploy` defaults to Production).
+- Environment-name checks (`IsDevelopment()` etc.) are banned outside Hosts. Scalar is on in `appsettings.Dev.json`, off in `appsettings.Prod.json`.
+
+## Network topology (same in dev and prod)
+| Subnet | dev | prod | Notes |
+|---|---|---|---|
+| VNet | 10.10.0.0/16 | 10.20.0.0/16 | Non-overlapping, so either can be peered to a hub later |
+| `aca` | 10.10.0.0/23 | 10.20.0.0/23 | Delegated to `Microsoft.App/environments`; workload profiles (Consumption profile); can't be resized later |
+| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration, Redis (+ Service Bus in prod) |
+| `deployment-scripts` | 10.10.3.0/27 | 10.20.3.0/27 | Aspire's in-VNet deployment script for SQL with a private endpoint — exercised in dev too |
+| reserved | 10.10.4.0/22 | 10.20.4.0/22 | Future: gateway, jump host, Application Gateway |
+
+- NSGs on every subnet, same rules in both environments.
+- Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod).
+- No NAT gateway by default; a parameter turns one on for a static egress IP.
+- Still public (managed identity, no keys) in both environments: container registry (GitHub-hosted runners push to it), Application Insights/Log Analytics ingestion, Durable Task Scheduler (private endpoint support checked in spike S13).
+- Connecting a corporate network (hub peering, VPN, ExpressRoute, DNS forwarding) is the landing zone's job. The template outputs VNet IDs and address spaces.
+
+## Cost notes on dev private endpoints
+- Each private endpoint is billed per hour plus per GB processed, and each private DNS zone has a small monthly charge.
+- App Configuration: the Free tier has no Private Link; dev uses the **Developer** tier (supports 1 private endpoint). Prod uses Standard.
+- SQL (serverless), Key Vault (Standard) and Azure Managed Redis (smallest SKU) support private endpoints without a tier change.
+- Side effect: nobody can connect to dev SQL/Key Vault/Redis from a laptop — same as prod.
+
+## One AppHost, one profile object
+```
+Starter.AppHost/
+  AppHost.cs                 # short: resolve profile, call the Add* methods, wire projects
+  EnvironmentProfile.cs      # Local | Dev | Prod → all the knobs below
+  Infrastructure/
+    Networking.cs            # VNet, subnets, NSGs, private DNS zones (Azure envs)
+    Identity.cs              # Entra app registrations via AddBicepTemplate (Azure envs only)
+    Data.cs                  # Azure SQL (+ container locally), private endpoint
+    Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
+    Caching.cs               # Azure Managed Redis, private endpoint
+    Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
+    Workflows.cs             # Durable Task Scheduler (only with --workflows)
+    Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
+    Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, jobs,
+                             # scale rules, identities, ASPNETCORE_ENVIRONMENT per profile
+    Bicep/                   # entra.bicep + modules (Microsoft Graph extension)
+    Dashboards/              # Grafana JSON models
+```
+
+```csharp
+// AppHost.cs (illustrative)
+var builder = DistributedApplication.CreateBuilder(args);
+var profile = EnvironmentProfile.From(builder.Environment);
+
+var network = builder.AddNetworking(profile);          // VNet in dev and prod; none locally
+var entra   = builder.AddIdentity(profile);            // app registrations in dev and prod; none locally (user-jwts)
+var db      = builder.AddData(profile, network);
+var bus     = builder.AddMessaging(profile, network);
+var cache   = builder.AddCaching(profile, network);
+var config  = builder.AddConfiguration(profile, network);
+var obs     = builder.AddObservability(profile);
+
+builder.AddCompute(profile, network, entra, db, bus, cache, config, obs);
+builder.Build().Run();
+```
+
+## What differs in sizing (defaults; all are AppHost parameters)
+| Concern | dev (cost-optimised) | prod |
+|---|---|---|
+| Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned (vCores parameter), zone-redundant |
+| Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant |
+| Azure Managed Redis | Smallest SKU, no HA | HA enabled, zone-redundant |
+| App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only |
+| Key Vault | Standard | Standard, purge protection on |
+| Durable Task Scheduler | Cheapest SKU | Dedicated SKU |
+| ACA environment | External, no zone redundancy | Internal, zone redundancy on |
+| API ingress | External + IP allow rules (`Parameters__dev_allowed_ips`) | Environment-internal VIP |
+| API replicas | min 0, max 2 | min 2, max parameter |
+| Worker replicas | min 1 (outbox relay), max 2 | min 2, max parameter, KEDA per subscription |
+| Log Analytics retention | 30 days | 90 days |
+| Audit retention | 90 days | 7 years |
+| Alerts | Email to team | Email + action group parameter |
+
+## Identity & access
+- One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
+- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver; `dlq-replay` gets only Service Bus. The API has no Service Bus role.
+- People who toggle flags get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
+- SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see `design-audit.md`).
+- Container registry: admin user off, pulls via managed identity.
+- **Deploying identity** — a **user-assigned managed identity per environment**, created by `scripts/bootstrap.cs`, with a GitHub OIDC **federated credential** (subject `repo:<org>/<repo>:environment:<env>`):
+  - Azure RBAC on its own resource group only: **Contributor** + **Role Based Access Control Administrator**, conditioned to assigning only the roles the AppHost grants (not unconstrained User Access Administrator).
+  - Microsoft Graph: `Application.ReadWrite.OwnedBy` app role (admin consent once per tenant).
+  - No app registration and no secret for the deployer itself.
+
+## CI/CD (GitHub Actions)
+```
+ci.yml       (pull_request)
+  see design-testing.md: fast tests (incl. building scripts), integration, system, infra (aspire publish + PSRule)
+
+deploy.yml   (push to main)
+  deploy-dev  ── GitHub Environment "dev"
+     azure/login (OIDC → dev deploy identity)
+     aspire deploy --environment dev --non-interactive
+     smoke test (Container Apps Job)
+  deploy-prod ── GitHub Environment "prod", required reviewers (manual approval)
+     same steps with --environment prod
+```
+- **No Azure secrets in GitHub**: OIDC workload identity federation; `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` are plain variables set by the bootstrap script.
+- **All deploy inputs come from GitHub Environment variables**: `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__TenantId`, `Parameters__*`.
+- **Deployment state cache is NOT used in CI** (it stores prompted values, possibly secrets, in plain text). Never pass `--clear-cache` in CI (known issue: it cancels in non-interactive mode).
+- **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.
+- **Smoke test runs inside the environment** after each deploy (and every 5 minutes): `/health/ready` + protected endpoint returns 401 without a token. GitHub-hosted runners can't reach the internal prod API.
+
+## Database migrations in Azure
+- Migrations must be backward compatible (expand → deploy → contract).
+- The MigrationService runs as a manual-trigger Container Apps Job and must finish before new API/Worker revisions go live — mechanism proven in spike S05.
+
+## Spikes
+See `docs/spikes/spike-plan.md` — S01, S02, S03, S04, S05, S10, S11, S13, S16, S19.
