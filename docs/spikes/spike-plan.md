@@ -41,7 +41,7 @@ Suggested order: **S06, S07, S08, S09** (local, fast, no cost) in parallel with 
 **Why it matters**: the whole delivery model is `aspire deploy --environment <env> --non-interactive` from GitHub Actions with no cached deployment state (Aspire's state cache stores prompted values in plain text).
 **Must prove**
 1. A fresh GitHub-hosted runner with no `~/.aspire/deployments` state deploys with **no prompts**, all inputs from env vars: `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__TenantId`, `Parameters__*`.
-2. A **second run** from another fresh runner reuses the existing resources: no re-provisioning, no data loss (e.g. a SQL row written after run 1 survives run 2).
+2. A **second run** from another fresh runner reuses the existing resources: unchanged resource IDs, no data loss (e.g. a SQL row written after run 1 survives run 2). ARM may reapply the templates (criterion revised after S01, user-approved 2026-12-02).
 3. `--environment dev` and `--environment prod` from the same AppHost produce separately named resources in separate resource groups, and `builder.Environment.EnvironmentName` reflects the flag.
 4. Login via `azure/login` with OIDC works with Aspire's default credential source in CI.
 **How**: minimal AppHost (ACA environment + one API project + Azure SQL), GitHub workflow with OIDC, run twice.
