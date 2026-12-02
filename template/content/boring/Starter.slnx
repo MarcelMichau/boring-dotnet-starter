@@ -28,8 +28,20 @@
     <Project Path="src/Hosts/Starter.Worker/Starter.Worker.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <!--#if (sampleModule) -->
+  <Folder Name="/src/Modules/Orders/">
+    <Project Path="src/Modules/Orders/Starter.Orders.Contracts/Starter.Orders.Contracts.csproj" />
+    <Project Path="src/Modules/Orders/Starter.Orders/Starter.Orders.csproj" />
+  </Folder>
+  <!--#endif -->
   <Folder Name="/tests/">
     <Project Path="tests/Starter.ArchitectureTests/Starter.ArchitectureTests.csproj" />
     <Project Path="tests/Starter.Testing/Starter.Testing.csproj" />
   </Folder>
+  <!--#if (sampleModule) -->
+  <Folder Name="/tests/Modules/" />
+  <Folder Name="/tests/Modules/Orders/">
+    <Project Path="tests/Modules/Orders/Starter.Orders.Tests/Starter.Orders.Tests.csproj" />
+  </Folder>
+  <!--#endif -->
 </Solution>
