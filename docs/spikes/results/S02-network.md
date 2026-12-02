@@ -53,6 +53,6 @@ The pre-deploy role check passed in both shapes. The AppHost grants five roles, 
 
 ## Cleanup done
 
-- Requested deletion of `rg-spike-02` (dev, after its run) and `rg-spike-02-prod` (prod, immediately after its run). Service Bus Premium existed for about 10 minutes.
+- Deleted `rg-spike-02` (dev) and `rg-spike-02-prod` (prod). Both environments stalled in `ScheduledForDelete` until a direct environment delete at 11:37 UTC. A subscription query at 11:59 UTC confirmed that no `rg-spike-*` group remains. Service Bus Premium existed for about 10 minutes.
 - Removed `AZURE_CLIENT_ID` from the `spike-02-dev` and `spike-02-prod` GitHub environments.
 - Registered the `Microsoft.Cache` resource provider on the subscription. It stays registered, at no cost.
