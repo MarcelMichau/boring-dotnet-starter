@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Acme.Shop.SharedKernel/Acme.Shop.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj" />
+    <Project Path="src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" />
+  </Folder>
+</Solution>

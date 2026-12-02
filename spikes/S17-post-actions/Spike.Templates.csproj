@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- S17 throwaway: a template package holding one solution template with a nested item template. -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>Spike.S17.Templates</PackageId>
+    <PackageVersion>0.0.1</PackageVersion>
+    <Authors>spike</Authors>
+    <Description>S17 spike template package</Description>
+    <TargetFramework>net11.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+  </ItemGroup>
+</Project>

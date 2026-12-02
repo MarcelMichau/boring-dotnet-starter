@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "spike",
+  "classifications": [ "Spike" ],
+  "identity": "Starter.Module",
+  "name": "Starter module (spike)",
+  "shortName": "s17-module",
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "ModuleName",
+  "preferNameDirectory": false,
+  "symbols": {
+    "withExample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false"
+    }
+  },
+  "primaryOutputs": [
+    { "path": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj" },
+    { "path": "src/Modules/ModuleName/Starter.ModuleName.Contracts/Starter.ModuleName.Contracts.csproj" },
+    { "path": "tests/Modules/ModuleName/Starter.ModuleName.Tests/Starter.ModuleName.Tests.csproj" },
+    { "path": "tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/Starter.ModuleName.IntegrationTests.csproj" }
+  ],
+  "postActions": [
+    {
+      "description": "Add the module's projects to the solution (dotnet sln add --include-references false, because the default fails when a referenced project is already in a solution folder).",
+      "manualInstructions": [ { "text": "Run 'dotnet sln add --include-references false src/Modules/ModuleName/Starter.ModuleName src/Modules/ModuleName/Starter.ModuleName.Contracts tests/Modules/ModuleName/Starter.ModuleName.Tests tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests'" } ],
+      "actionId": "3A7C4B45-1F5D-4A30-959A-51B88E82B5D2",
+      "args": {
+        "executable": "dotnet",
+        "args": "sln Starter.slnx add --include-references false src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj src/Modules/ModuleName/Starter.ModuleName.Contracts/Starter.ModuleName.Contracts.csproj tests/Modules/ModuleName/Starter.ModuleName.Tests/Starter.ModuleName.Tests.csproj tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/Starter.ModuleName.IntegrationTests.csproj",
+        "redirectStandardOutput": false,
+        "redirectStandardError": false
+      },
+      "applyFileRenamesToArgs": [ "args" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Reference the module from the Api host.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName --project src/Hosts/Starter.Api'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.Api/Starter.Api.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Reference the module from the Worker host (glob form of the reference).",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName --project src/Hosts/Starter.Worker'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.Worker/Starter.Worker.csproj" ],
+        "referenceType": "project",
+        "reference": "**/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Register the module in each host.",
+      "manualInstructions": [ { "text": "Add 'builder.AddModuleName();' to src/Hosts/Starter.Api/Program.cs and src/Hosts/Starter.Worker/Program.cs" } ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    }
+  ]
+}

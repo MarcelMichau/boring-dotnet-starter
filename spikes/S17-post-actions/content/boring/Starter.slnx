@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Starter.SharedKernel/Starter.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Starter.Api/Starter.Api.csproj" />
+    <Project Path="src/Hosts/Starter.Worker/Starter.Worker.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "spike",
+  "classifications": [ "Spike" ],
+  "identity": "Acme.Shop.Module",
+  "name": "Acme.Shop module (spike)",
+  "shortName": "s17-module",
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "ModuleName",
+  "preferNameDirectory": false,
+  "symbols": {
+    "withExample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false"
+    }
+  },
+  "primaryOutputs": [
+    { "path": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj" },
+    { "path": "src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj" },
+    { "path": "tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.ModuleName.Tests.csproj" },
+    { "path": "tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/Acme.Shop.ModuleName.IntegrationTests.csproj" }
+  ],
+  "postActions": [
+    {
+      "description": "Add the module's projects to the solution (dotnet sln add --include-references false, because the default fails when a referenced project is already in a solution folder).",
+      "manualInstructions": [ { "text": "Run 'dotnet sln add --include-references false src/Modules/ModuleName/Acme.Shop.ModuleName src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests'" } ],
+      "actionId": "3A7C4B45-1F5D-4A30-959A-51B88E82B5D2",
+      "args": {
+        "executable": "dotnet",
+        "args": "sln Acme.Shop.slnx add --include-references false src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.ModuleName.Tests.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/Acme.Shop.ModuleName.IntegrationTests.csproj",
+        "redirectStandardOutput": false,
+        "redirectStandardError": false
+      },
+      "applyFileRenamesToArgs": [ "args" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Reference the module from the Api host.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName --project src/Hosts/Acme.Shop.Api'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Reference the module from the Worker host (glob form of the reference).",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName --project src/Hosts/Acme.Shop.Worker'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" ],
+        "referenceType": "project",
+        "reference": "**/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "description": "Register the module in each host.",
+      "manualInstructions": [ { "text": "Add 'builder.AddModuleName();' to src/Hosts/Acme.Shop.Api/Program.cs and src/Hosts/Acme.Shop.Worker/Program.cs" } ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    }
+  ]
+}
