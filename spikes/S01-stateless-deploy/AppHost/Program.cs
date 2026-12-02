@@ -14,7 +14,8 @@ var database = builder.AddAzureSqlServer($"s01-{environment}-sql")
         sqlDatabase.Sku = new SqlSku { Name = "Basic", Tier = "Basic", Capacity = 5 };
         sqlDatabase.MaxSizeBytes = 2_147_483_648;
     })
-    .AddDatabase("spike-db");
+    .AddDatabase("spike-db")
+    .WithDefaultAzureSku();
 
 builder.AddDotnetProject($"s01-{environment}-api", "../Api/S01.Api.csproj")
     .WithHttpEndpoint(targetPort: 8080)
