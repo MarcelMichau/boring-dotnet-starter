@@ -13,7 +13,7 @@ internal static class Identity
     /// The application's short name in Entra and Azure: the API registers as <c>&lt;name&gt;-api-&lt;env&gt;</c>.
     /// <c>dotnet new boring -n Acme.Shop</c> sets it to <c>acme-shop</c>.
     /// </summary>
-    public const string ApplicationName = "boring-app";
+    public static readonly string ApplicationName = "Starter".ToLowerInvariant().Replace('.', '-');
 
     /// <summary>The API's resource name; Container Apps names the app after it, which the docs redirect URI relies on.</summary>
     public const string ApiName = "api";
