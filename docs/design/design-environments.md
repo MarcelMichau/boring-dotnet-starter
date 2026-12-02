@@ -122,7 +122,7 @@ builder.Build().Run();
 - Container registry: admin user off, pulls via managed identity.
 - **Deploying identity** — a **user-assigned managed identity per environment**, created by `scripts/bootstrap.cs`, with a GitHub OIDC **federated credential** that matches the repository's exact environment subject:
   - New GitHub.com repositories use `repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:<env>`. Older repositories can still use the name-only subject, and repositories can customize their claims. Resolve or accept the exact subject before creating the credential. [GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)
-  - Azure RBAC on its own resource group only: **Contributor** + **Role Based Access Control Administrator**, conditioned to assigning only the roles the AppHost grants (not unconstrained User Access Administrator).
+  - Azure RBAC on its own resource group only: **Contributor** + **Role Based Access Control Administrator**, conditioned to assigning only the roles the AppHost grants (not unconstrained User Access Administrator). The role list comes from `aspire publish` output; the deploy workflow fails early, naming the missing role, when the AppHost grants a role outside the condition.
   - Microsoft Graph: `Application.ReadWrite.OwnedBy` app role (admin consent once per tenant).
   - No app registration and no secret for the deployer itself.
 

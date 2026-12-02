@@ -37,7 +37,7 @@ The [manual workflow](../../../.github/workflows/spike-03-identity.yml) logs in 
 2. `bootstrap.cs` should wait until the new role assignments are visible to the identity before reporting that the environment is ready, or document a short wait before the first deploy.
 3. `bootstrap.cs` should resolve the tenant from the subscription and use it for Graph, not the CLI default tenant.
 
-None of these changes a settled decision. They add detail to the bootstrap in `design-template.md`.
+**Approved (2026-12-02)** and applied to the bootstrap section of `design-template.md` and the deploy identity section of `design-environments.md`. None of them changes a settled decision.
 
 ## Cleanup done
 

@@ -71,13 +71,14 @@ scripts/
 - Arguments parsed with `System.CommandLine`; every script supports `--what-if` (prints the plan, changes nothing) and is idempotent (safe to re-run).
 
 ### `bootstrap.cs` — what it does, per environment
-Authenticated as the person running it (`DefaultAzureCredential`: Azure CLI, Visual Studio, etc.; GitHub via `gh auth`).
+Authenticated as the person running it (`DefaultAzureCredential`: Azure CLI, Visual Studio, etc.; GitHub via `gh auth`). The tenant is resolved from the target subscription and used for every Azure and Graph token. It is never taken from the CLI's default tenant, which can be a different directory (S03).
 1. Create resource group `rg-<app>-<env>` in the chosen location.
 2. Create a **user-assigned managed identity** as the deploy identity (no app registration or secret needed) with a GitHub OIDC **federated credential**. Use the repository's effective environment subject, including the owner and repository IDs for immutable default claims. Read repository metadata and OIDC settings through `gh`. Accept an exact subject override when the repository uses a custom template or its effective format cannot be determined reliably. Show the resolved subject in `--what-if`. [GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)
-3. Azure RBAC on that resource group only: **Contributor** + **Role Based Access Control Administrator** with a condition limiting it to assigning the specific roles the AppHost grants (instead of unconstrained User Access Administrator).
+3. Azure RBAC on that resource group only: **Contributor** + **Role Based Access Control Administrator** with a condition limiting it to assigning the specific roles the AppHost grants (instead of unconstrained User Access Administrator). The role list is derived from the AppHost: the script runs `aspire publish` for the environment and collects the role definition IDs from the generated role assignments. When the AppHost starts granting a new role, rerun the bootstrap to update the condition. The deploy workflow runs the same check before `aspire deploy`. If a published role is missing from the condition, it fails with a message naming the role and the bootstrap command (S03).
 4. Microsoft Graph: assign the `Application.ReadWrite.OwnedBy` app role to the deploy identity's service principal. Needs an admin; if the caller lacks rights, the script prints the exact admin step and continues.
 5. GitHub (`--ci github`): create the Environment (`prod` with required reviewers from `--prod-reviewers`), set variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, and `Parameters__*` defaults (e.g. dev allowed IPs). No secrets are needed.
-6. Print a summary and the next step (`git push` to trigger the first deploy).
+6. Wait until the new Azure role assignments and the Graph app role are visible to the deploy identity, because Azure RBAC and Entra are eventually consistent (S03 saw a failed login about 30s after assignment). Poll with a timeout; on timeout, report that propagation is still pending rather than failing.
+7. Print a summary and the next step (`git push` to trigger the first deploy).
 
 Libraries: Azure.Identity, Azure.ResourceManager (+ Resources, ManagedServiceIdentities, Authorization), Microsoft.Graph, System.CommandLine — all Microsoft. GitHub steps shell out to `gh`.
 
