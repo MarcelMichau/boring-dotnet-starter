@@ -41,4 +41,7 @@ The [manual workflow](../../../.github/workflows/spike-03-identity.yml) logs in 
 
 ## Cleanup done
 
-Not yet. S04 runs as the S03 identity, so `rg-spike-03` (managed identity only, no cost), its Graph app role, the `spike-03-foreign` app registration and the `spike-03` GitHub environment stay until S04 finishes. The test app registrations created by CI were deleted by the run.
+Torn down after S04, which ran as this identity (see [S04](S04-entra-bicep.md#cleanup-done)):
+- deleted `rg-spike-03`, which removed the deploy identity, its federated credential and its Graph app role assignment;
+- deleted and purged the `spike-03-foreign` and CI test app registrations from the Entra recycle bin;
+- removed `AZURE_CLIENT_ID` from the `spike-03` GitHub environment, which stays available for reruns, like the S01 environments.
