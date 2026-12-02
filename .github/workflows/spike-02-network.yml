@@ -1,0 +1,74 @@
+name: S02 network topology
+run-name: S02 deploy ${{ inputs.profile }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Environment shape
+        type: choice
+        options: [dev, prod]
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: s02-${{ inputs.profile }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: spike-02-${{ inputs.profile }}
+    env:
+      Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}
+      Azure__ResourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+      Azure__Location: ${{ vars.AZURE_LOCATION }}
+      DEPLOY_PRINCIPAL_ID: ${{ vars.DEPLOY_PRINCIPAL_ID }}
+      SPIKE_PROFILE: ${{ inputs.profile }}
+      APPHOST: spikes/S02-network/AppHost/S02.AppHost.csproj
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.100
+      - name: Install Aspire 17
+        run: |
+          curl -fsSL https://aspire.dev/install.sh | bash -s -- --version 17.0.0
+          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Parameters
+        run: |
+          # Not a real secret: a per-run value the probe reads back from Key Vault.
+          echo "Parameters__probesecret=probe-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          echo "Parameters__devallowedip=$(curl -fsS https://api.ipify.org)/32" >> "$GITHUB_ENV"
+      - name: Published roles are covered by the deploy identity's RBAC condition
+        run: |
+          aspire publish --non-interactive --environment "$SPIKE_PROFILE" --apphost "$APPHOST" --output-path "$RUNNER_TEMP/publish"
+          published=$(grep -rhoE "roleDefinitions', '[0-9a-f-]{36}'" "$RUNNER_TEMP/publish" | grep -oE '[0-9a-f-]{36}' | sort -u)
+          condition=$(az role assignment list --assignee "$DEPLOY_PRINCIPAL_ID" \
+            --scope "/subscriptions/$Azure__SubscriptionId/resourceGroups/$Azure__ResourceGroup" \
+            --query "[?condition!=null].condition | [0]" -o tsv)
+          missing=0
+          for role in $published; do
+            if grep -qi "$role" <<<"$condition"; then echo "covered: $role"
+            else echo "::error::The AppHost grants role $role, which the deploy identity may not assign. Rerun the bootstrap for $SPIKE_PROFILE."; missing=1; fi
+          done
+          exit $missing
+      - name: Deploy (one retry for eventual consistency)
+        run: |
+          aspire deploy --non-interactive --environment "$SPIKE_PROFILE" --apphost "$APPHOST" && exit 0
+          echo "::warning::aspire deploy failed; retrying once in 60s"; sleep 60
+          aspire deploy --non-interactive --environment "$SPIKE_PROFILE" --apphost "$APPHOST"
+      - name: Verify
+        if: always()
+        run: bash spikes/S02-network/verify.sh
