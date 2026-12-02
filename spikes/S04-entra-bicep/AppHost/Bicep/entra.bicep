@@ -29,7 +29,16 @@ module apiApp 'modules/api-app.bicep' = {
     uniqueName: '${appName}-api-${environmentName}'
     displayName: '${appName} API (${environmentName})'
     permissions: permissions
-    docsClientAppId: deployDocsClient ? docsClient!.outputs.appId : ''
+  }
+}
+
+module apiPreauth 'modules/api-preauth.bicep' = if (deployDocsClient) {
+  name: 'api-preauth'
+  params: {
+    uniqueName: '${appName}-api-${environmentName}'
+    displayName: '${appName} API (${environmentName})'
+    scopes: apiApp.outputs.scopes
+    docsClientAppId: docsClient!.outputs.appId
   }
 }
 

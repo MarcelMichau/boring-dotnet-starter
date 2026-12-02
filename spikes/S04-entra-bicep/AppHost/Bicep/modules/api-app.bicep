@@ -3,7 +3,6 @@ extension 'br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0'
 param uniqueName string
 param displayName string
 param permissions array
-param docsClientAppId string
 
 // Stable IDs: guid() is deterministic, so redeploys keep each scope/role ID.
 var scopes = map(permissions, p => {
@@ -25,12 +24,8 @@ resource app 'Microsoft.Graph/applications@v1.0' = {
   api: {
     requestedAccessTokenVersion: 2
     oauth2PermissionScopes: scopes
-    preAuthorizedApplications: empty(docsClientAppId) ? [] : [
-      {
-        appId: docsClientAppId
-        delegatedPermissionIds: map(scopes, s => s.id)
-      }
-    ]
+    // Pre-authorisation is applied by api-preauth.bicep afterwards: Graph rejects pre-authorising a
+    // scope in the same request that adds it.
   }
   // Entra rejects an app whose scope and app role share a value (400 DuplicateValue), so roles get '.all'.
   appRoles: map(permissions, p => {
@@ -49,3 +44,4 @@ resource sp 'Microsoft.Graph/servicePrincipals@v1.0' = {
 
 output appId string = app.appId
 output audience string = app.identifierUris[0]
+output scopes array = scopes
