@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Boring.Templates NuGet template package: `dotnet new install Boring.Templates`. -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>Boring.Templates</PackageId>
+    <PackageVersion>0.1.0-dev</PackageVersion>
+    <Title>Boring .NET Starter</Title>
+    <Authors>Boring .NET Starter contributors</Authors>
+    <Description>A "boring" modern .NET solution template: modular monolith API + Worker, Microsoft libraries first, Azure via Aspire.</Description>
+    <PackageTags>dotnet-new;templates;aspire;azure;modular-monolith</PackageTags>
+    <TargetFramework>net11.0</TargetFramework>
+
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <!-- Keep dot-files (.editorconfig, .gitattributes, .gitignore, .template.config) in the package. -->
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- NU5128: no lib/ folder is expected for a template package. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Build output and per-machine files from working on the template content directly never ship. -->
+    <Content Include="content\**\*"
+             Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**" />
+  </ItemGroup>
+</Project>

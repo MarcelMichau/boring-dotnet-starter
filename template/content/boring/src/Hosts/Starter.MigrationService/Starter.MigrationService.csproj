@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!--
+    Applies every module's EF Core migrations, then exits. Locally the API and Worker wait for it
+    (WaitForCompletion); in Azure it runs as a manual Container Apps Job before the apps roll out (S05).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+  </ItemGroup>
+</Project>

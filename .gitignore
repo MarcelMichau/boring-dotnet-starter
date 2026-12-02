@@ -1,3 +1,8 @@
 bin/
 obj/
 aspire-output/
+TestResults/
+
+# Lock files created while working on the template content directly; generated repos create and commit their own.
+template/content/**/packages.lock.json
+template/content/**/*.packages.lock.json

@@ -1,0 +1,29 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="BannedSymbols.EnvironmentChecks.txt" />
+    <File Path="BannedSymbols.txt" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Starter.Messaging/Starter.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/Starter.Modularity/Starter.Modularity.csproj" />
+    <Project Path="src/BuildingBlocks/Starter.SharedKernel/Starter.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Starter.Api/Starter.Api.csproj" />
+    <Project Path="src/Hosts/Starter.AppHost/Starter.AppHost.csproj" />
+    <Project Path="src/Hosts/Starter.MigrationService/Starter.MigrationService.csproj" />
+    <Project Path="src/Hosts/Starter.ServiceDefaults/Starter.ServiceDefaults.csproj" />
+    <Project Path="src/Hosts/Starter.Worker/Starter.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/Starter.ArchitectureTests/Starter.ArchitectureTests.csproj" />
+    <Project Path="tests/Starter.Testing/Starter.Testing.csproj" />
+  </Folder>
+</Solution>

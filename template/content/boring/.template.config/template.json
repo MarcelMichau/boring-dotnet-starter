@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Boring .NET Starter contributors",
+  "classifications": [ "Solution", "Web API", "Aspire", "Azure", "Modular Monolith" ],
+  "identity": "Boring.Templates.Starter",
+  "groupIdentity": "Boring.Templates.Starter",
+  "name": "Boring .NET Starter",
+  "description": "A modular-monolith API + Worker on .NET 11 with Aspire, Azure SQL, Service Bus and Container Apps. Microsoft libraries first.",
+  "shortName": "boring",
+  "tags": { "language": "C#", "type": "solution" },
+  "sourceName": "Starter",
+  "preferNameDirectory": true,
+  "guids": [ "6d1a6f3e-4f7b-4a35-9c56-6b1a0c0e5a11" ],
+  "symbols": {
+    "sampleModule": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include the Orders sample module (with its Contracts, tests, consumer, workflow, job, audit and flag). false leaves src/Modules empty, ready for boring-module."
+    },
+    "workflows": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include Durable Task Scheduler: the resource, the worker registration and the sample orchestration."
+    },
+    "ci": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "github",
+      "description": "CI/CD provider: GitHub Actions workflows, PSRule config, code-scanning upload and the GitHub steps in scripts/bootstrap.cs.",
+      "choices": [
+        { "choice": "github", "description": "GitHub Actions" },
+        { "choice": "none", "description": "No CI/CD files" }
+      ]
+    },
+    "skipRestore": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Skip the automatic restore of the solution after creation."
+    }
+  },
+  "sources": [
+    {
+      "exclude": [
+        "**/[Bb]in/**",
+        "**/[Oo]bj/**",
+        ".template.config/**/*",
+        "**/TestResults/**",
+        "**/*.filelist",
+        "**/*.user",
+        "**/*.lock.json",
+        "**/aspire-output/**"
+      ],
+      "modifiers": [
+        {
+          "condition": "(!sampleModule)",
+          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**" ]
+        },
+        {
+          "condition": "(!workflows)",
+          "exclude": [
+            "src/Hosts/Starter.AppHost/Infrastructure/Workflows.cs",
+            "src/Hosts/Starter.Worker/Workflows/**"
+          ]
+        },
+        {
+          "condition": "(ci == \"none\")",
+          "exclude": [ ".github/**", "ps-rule.yaml" ]
+        }
+      ]
+    }
+  ],
+  "postActions": [
+    {
+      "id": "restore",
+      "condition": "(!skipRestore)",
+      "description": "Restore NuGet packages required by the solution.",
+      "manualInstructions": [ { "text": "Run 'dotnet restore Starter.slnx'" } ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "args": { "files": [ "Starter.slnx" ] },
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "chmod-scripts",
+      "condition": "(OS != \"Windows_NT\")",
+      "description": "Make the file-based app scripts executable (shebang).",
+      "manualInstructions": [ { "text": "Run 'chmod +x scripts/*.cs'" } ],
+      "actionId": "CB9A6CF3-4F5C-4860-B9D2-03A574959774",
+      "args": { "+x": "scripts/*.cs" },
+      "continueOnError": true
+    }
+  ]
+}

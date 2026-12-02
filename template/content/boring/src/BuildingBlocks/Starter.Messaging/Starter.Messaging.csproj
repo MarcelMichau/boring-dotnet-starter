@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    IntegrationEvent base, outbox/inbox entities + EF configuration, relay, processors, dispatcher.
+    Phase 1 skeleton: empty until the Orders sample module lands (design-messaging.md).
+  -->
+</Project>

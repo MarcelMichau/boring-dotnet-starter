@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!--
+    Composition root only: Service Bus consumers, outbox relay, workflows, job runner
+    (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+  </ItemGroup>
+</Project>

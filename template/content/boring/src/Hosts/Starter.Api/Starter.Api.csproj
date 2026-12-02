@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Composition root only: auth, versioning, OpenAPI, Scalar, module registration (design-api-pipeline.md). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+  </ItemGroup>
+</Project>
