@@ -65,7 +65,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 ## Service Bus topology
 - **One topic per module**: `orders`, `billing`, … The module is the only publisher to its topic.
 - **One subscription per consuming module**: `orders/billing`, `orders/shipping`. A module's own subscription (`orders/orders`) carries its internal async work, so there is no separate queue type to manage.
-- **SQL filter per subscription**: `Subject IN (<event types this module handles>) AND (ReplayTo IS NULL OR ReplayTo = '<module>')`.
+- **SQL filter per subscription**: `sys.Label IN (<event types this module handles>) AND (ReplayTo IS NULL OR ReplayTo = '<module>')`. `sys.Label` is the broker SQL name for `ServiceBusMessage.Subject`.
 - **Topic settings**: duplicate detection on (10-minute window).
 - **Subscription settings**: `MaxDeliveryCount = 10`, lock duration 1 min, dead-lettering on filter evaluation errors, `RequiresSession` per the module's ordering choice.
 - **Declared in the AppHost** with `AddServiceBusTopic` / `AddServiceBusSubscription(...).WithProperties(...)`, so the same topology is provisioned in Azure by `aspire deploy` and in the local emulator. Apps get data-plane roles only.

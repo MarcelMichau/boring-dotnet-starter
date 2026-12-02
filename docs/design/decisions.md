@@ -23,7 +23,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Database | Azure SQL via EF Core; one database, one schema per module |
 | Messaging | Azure Service Bus + transactional outbox/inbox in Azure SQL; one topic per module, one subscription per consumer; initiating actor carried as `initiated-by` |
 | Cross-module events | Always via Service Bus, never in-memory |
-| Message envelope | Plain Service Bus properties (no CloudEvents) |
+| Message envelope | Plain Service Bus properties (no CloudEvents). Subscription SQL filters use `sys.Label` for `ServiceBusMessage.Subject`. |
 | Ordering | Opt-in per subscription via Service Bus sessions (SessionId = aggregate ID) |
 | Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only |
 | Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes, services via app roles; `dotnet user-jwts` locally |
