@@ -39,6 +39,18 @@
 | Rule 18 (meter/source names and tag allow-list), redaction tests, `enduser.id` on logs (spans have it) | With the observability work (S12) | 6 |
 | Worker actor ID = its managed identity (now `IHostEnvironment.ApplicationName`) | No managed identity locally | 3 |
 
+## Local smoke test (`aspire start`)
+
+All resources came up healthy: SQL Server, `app-db`, the migrations (exit 0; platform then Orders), the API and the Worker. With a `dotnet user-jwts` token: place → get → expedite (flag on in Development) → cancel → audit returned 201/200s and three audit entries. `/openapi/v1.json` (OpenAPI 3.2) and `/scalar/` served. Traces show `enduser.id` and the caller type on request spans, a `FeatureEvaluation` span, and SQL spans. No warnings or errors in any resource. Fixed from what it showed:
+
+- Readiness probes' SQL health checks exported one orphan trace per probe; the filtered request span doesn't stop its children being sampled. The health endpoints now run inside `SuppressInstrumentationScope`.
+- EF Core logged every command (including two `SELECT 1` per probe) at Information. `Microsoft.EntityFrameworkCore.Database.Command` is `Warning` for the API and Worker; the MigrationService keeps the DDL.
+
+Also learned:
+
+- The API reads JWT bearer settings at startup, so a first `dotnet user-jwts create` (which creates the signing key) needs an API restart (`aspire resource api restart`).
+- `dotnet user-jwts create` rewrites `appsettings.Development.json`, reformatting it and dropping comments. Harmless in generated repos; `dev-token.cs` (phase 4) should account for it.
+
 ## Known test gaps
 
 - Idempotency "same key, still in progress → 409 + `Retry-After: 1`" and "handler returns 5xx → record deleted" have no test; both need a way to hold or fail a request mid-flight.

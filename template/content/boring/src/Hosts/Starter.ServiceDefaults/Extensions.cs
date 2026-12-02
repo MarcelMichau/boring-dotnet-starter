@@ -86,10 +86,27 @@ public static class Extensions
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapHealthChecks(HealthLivePath, new HealthCheckOptions { Predicate = check => check.Tags.Contains(LiveTag) })
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .Add(WithoutTelemetry);
         endpoints.MapHealthChecks(HealthReadyPath)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .Add(WithoutTelemetry);
 
         return endpoints;
+    }
+
+    /// <summary>
+    /// Probes aren't traced (design-observability.md). Filtering the request span isn't enough: the checks' own SQL spans
+    /// are still sampled and export as one orphan trace per probe. Suppressing instrumentation for the whole endpoint
+    /// drops everything the probe causes.
+    /// </summary>
+    private static void WithoutTelemetry(EndpointBuilder endpoint)
+    {
+        var inner = endpoint.RequestDelegate!;
+        endpoint.RequestDelegate = async context =>
+        {
+            using var suppressed = SuppressInstrumentationScope.Begin();
+            await inner(context);
+        };
     }
 }
