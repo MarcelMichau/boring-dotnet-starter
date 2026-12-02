@@ -1,6 +1,8 @@
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -61,11 +63,26 @@ public static class Extensions
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
                 .AddHttpClientInstrumentation());
 
-        // OTLP to the Aspire dashboard locally. The Azure Monitor OpenTelemetry Distro for Azure is added
-        // in a later phase (design-observability.md).
+        // OTLP to the Aspire dashboard locally.
         if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
+        }
+
+        // Azure: the Azure Monitor OpenTelemetry Distro to Application Insights (the AppHost injects the connection
+        // string). Prod keeps the distro's rate-limited sampling; appsettings.Dev.json sets AzureMonitor:SamplingRatio
+        // to 1.0, which replaces it (design-observability.md, "Sampling"). Entra-only ingestion waits for spike S12.
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+        {
+            var samplingRatio = builder.Configuration.GetValue<float?>("AzureMonitor:SamplingRatio");
+            builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+            {
+                if (samplingRatio is { } ratio)
+                {
+                    options.SamplingRatio = ratio;
+                    options.TracesPerSecond = null;   // takes precedence over SamplingRatio when set
+                }
+            });
         }
 
         return builder;

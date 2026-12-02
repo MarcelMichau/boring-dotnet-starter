@@ -72,7 +72,8 @@ public static class ApiPlatform
         services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
         services.ConfigureAll<OpenApiOptions>(ApiDocTransformers.Configure);
 
-        services.AddApiFeatureFlags();   // Microsoft.FeatureManagement + targeting on the caller's Entra identity
+        builder.AddApiFeatureFlags();    // Microsoft.FeatureManagement + targeting on the caller's Entra identity
+        builder.AddApplicationCache();   // HybridCache, Redis L2 when wired
 
         services.AddValidation();
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
