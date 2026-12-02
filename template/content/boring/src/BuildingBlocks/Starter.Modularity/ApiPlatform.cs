@@ -1,7 +1,25 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Asp.Versioning;
+using Asp.Versioning.Builder;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.Identity.Web;
+using Scalar.AspNetCore;
+using Starter.Modularity.Idempotency;
+using Starter.Modularity.Persistence;
+using Starter.SharedKernel;
 
 namespace Starter.Modularity;
 
@@ -10,30 +28,183 @@ namespace Starter.Modularity;
 /// </summary>
 public static class ApiPlatform
 {
-    /// <summary>The route prefix every module endpoint lives under.</summary>
-    public const string ApiRoutePrefix = "/v1";
+    /// <summary>The rate-limiter policy every module endpoint runs under.</summary>
+    public const string PerCallerRateLimitPolicy = "per-caller";
+
+    /// <summary>The first API version. A breaking change maps only that endpoint into a v2 group.</summary>
+    public static readonly ApiVersion V1 = new(1);
 
     public static TBuilder AddApiPlatform<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         ArgumentNullException.ThrowIfNull(builder);
+        var services = builder.Services;
 
-        // Unexpected exceptions and bare status codes become ProblemDetails (with traceId).
-        builder.Services.AddProblemDetails();
+        services.AddOptions<ApiOptions>().BindConfiguration(ApiOptions.SectionName).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ApiOptions>, ApiOptionsValidator>();
+        services.AddHttpContextAccessor();
+        services.AddCurrentActor();
+        services.AddSingleton(TimeProvider.System);
 
-        // TODO(phase 2): authentication (Microsoft.Identity.Web; dotnet user-jwts locally), authorization with the
-        // authenticated-caller fallback policy, Asp.Versioning + OpenAPI 3.2 + Scalar (S09), validation, JSON options,
-        // idempotency store, rate limiting and request timeouts.
+        // Unexpected exceptions and bare status codes become ProblemDetails, each with the trace ID.
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+            context.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.TraceId.ToHexString() ?? context.HttpContext.TraceIdentifier));
+
+        AddAuthentication(builder);
+        services.AddRequiredScopeOrAppPermissionAuthorization();   // Identity.Web: scope (users) or app role (services)
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        services.AddApiVersioning(options =>
+            {
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
+                options.DefaultApiVersion = V1;
+                options.ReportApiVersions = true;
+            })
+            .AddApiExplorer(options =>
+            {
+                options.GroupNameFormat = "'v'VVV";
+                options.SubstituteApiVersionInUrl = true;
+            });
+
+        services.AddEndpointsApiExplorer();
+        services.AddOpenApiCore();
+        services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
+        services.ConfigureAll<OpenApiOptions>(ApiDocTransformers.Configure);
+
+        services.AddValidation();
+        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+        AddRateLimiting(services);
+        services.AddRequestTimeouts();
+        services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<ApiOptions>>((timeouts, api) =>
+            timeouts.DefaultPolicy = new RequestTimeoutPolicy
+            {
+                Timeout = api.Value.RequestTimeout,
+                TimeoutStatusCode = StatusCodes.Status504GatewayTimeout,
+            });
+
+        builder.AddPlatformDatabase();
         return builder;
     }
 
     /// <summary>
-    /// The versioned route group every module maps its endpoints into (<c>api.MapOrders()</c>).
+    /// The versioned route group every module maps its endpoints into (<c>api.MapOrders()</c>): <c>/v{version}</c>,
+    /// an authenticated caller, the per-caller rate limit, and caller identity on the request span.
     /// </summary>
     public static RouteGroupBuilder MapApi(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        // TODO(phase 2): /v{version:apiVersion} with Asp.Versioning, RequireAuthorization() and the rate limiter.
-        return endpoints.MapGroup(ApiRoutePrefix);
+        return endpoints.NewVersionedApi()
+            .MapGroup("/v{version:apiVersion}")
+            .HasApiVersion(V1)
+            .RequireAuthorization()
+            .RequireRateLimiting(PerCallerRateLimitPolicy)
+            .AddEndpointFilter(async (context, next) =>
+            {
+                TagCaller(context.HttpContext);
+                return await next(context);
+            });
+    }
+
+    /// <summary>
+    /// <c>/openapi/{version}.json</c> and Scalar at <c>/scalar/</c>, only when <c>Api:Docs:Enabled</c> (local and dev on, prod off).
+    /// </summary>
+    public static IEndpointRouteBuilder MapApiDocs(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        if (!endpoints.ServiceProvider.GetRequiredService<IOptions<ApiOptions>>().Value.Docs.Enabled)
+        {
+            return endpoints;
+        }
+
+        // AV0030 expects Asp.Versioning.OpenApi's WithDocumentPerVersion(); ApiVersionDocumentNames does that job (S09).
+#pragma warning disable AV0030
+        endpoints.MapOpenApi().AllowAnonymous();
+#pragma warning restore AV0030
+        endpoints.MapScalarApiReference((options, _) =>
+        {
+            foreach (var version in endpoints.DescribeApiVersions())
+            {
+                options.AddDocument(version.GroupName);
+            }
+
+            options.AddPreferredSecuritySchemes(ApiDocTransformers.SecurityScheme);
+        }).AllowAnonymous();
+
+        return endpoints;
+    }
+
+    /// <summary>
+    /// Entra ID through Microsoft.Identity.Web when <c>AzureAd:ClientId</c> is wired (dev, prod). Otherwise plain JWT
+    /// bearer bound to <c>Authentication:Schemes:Bearer</c>, which is what <c>dotnet user-jwts</c> writes locally and what
+    /// the tests configure. With neither configured, no token validates (fail closed).
+    /// </summary>
+    private static void AddAuthentication(IHostApplicationBuilder builder)
+    {
+        var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["AzureAd:ClientId"]))
+        {
+            authentication.AddMicrosoftIdentityWebApi(builder.Configuration, "AzureAd");
+        }
+        else
+        {
+            authentication.AddJwtBearer();
+        }
+    }
+
+    private static void AddRateLimiting(IServiceCollection services)
+    {
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(PerCallerRateLimitPolicy, http =>
+            {
+                var limits = http.RequestServices.GetRequiredService<IOptions<ApiOptions>>().Value.RateLimiting;
+                var caller = CurrentActor.FromToken(http.User)?.Id ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                return RateLimitPartition.GetTokenBucketLimiter(caller, _ => new TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = limits.TokenLimit,
+                    TokensPerPeriod = limits.TokensPerPeriod,
+                    ReplenishmentPeriod = limits.ReplenishmentPeriod,
+                    QueueLimit = 0,
+                    AutoReplenishment = true,
+                });
+            });
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var http = context.HttpContext;
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    http.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
+
+                await http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = http,
+                    ProblemDetails =
+                    {
+                        Status = StatusCodes.Status429TooManyRequests,
+                        Title = "Too many requests",
+                        Detail = "The rate limit for this caller was exceeded. Retry after the Retry-After interval.",
+                        Extensions = { ["code"] = "rate-limit.exceeded" },
+                    },
+                });
+            };
+        });
+    }
+
+    /// <summary><c>enduser.id</c> (caller <c>oid</c>), caller type and client app on the request span (design-observability.md).</summary>
+    private static void TagCaller(HttpContext http)
+    {
+        if (Activity.Current is not { } activity || CurrentActor.FromToken(http.User) is not { } caller)
+        {
+            return;
+        }
+
+        activity.SetTag("enduser.id", caller.Id);
+        activity.SetTag("starter.caller.type", caller.Type == ActorType.User ? "user" : "service");
+        activity.SetTag("starter.caller.client_app_id", caller.ClientAppId);
     }
 }

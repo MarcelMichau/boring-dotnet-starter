@@ -4,7 +4,13 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- dotnet ef migrations add <Name> -p src/Modules/Orders/Starter.Orders -o Persistence/Migrations -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Starter.Orders.Contracts\Starter.Orders.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Starter.SharedKernel\Starter.SharedKernel.csproj" />
   </ItemGroup>
   <ItemGroup>

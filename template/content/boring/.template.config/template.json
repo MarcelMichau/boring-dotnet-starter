@@ -10,7 +10,7 @@
   "tags": { "language": "C#", "type": "solution" },
   "sourceName": "Starter",
   "preferNameDirectory": true,
-  "guids": [ "6d1a6f3e-4f7b-4a35-9c56-6b1a0c0e5a11" ],
+  "guids": [ "6d1a6f3e-4f7b-4a35-9c56-6b1a0c0e5a11", "4b0f7c2e-9a51-4e3d-8c26-1f5e7a9d0b34" ],
   "symbols": {
     "sampleModule": {
       "type": "parameter",

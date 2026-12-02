@@ -1,7 +1,11 @@
 using System.Net;
+using System.Reflection;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Starter.Modularity;
+using Starter.Modularity.Idempotency;
 using Starter.Testing;
 
 namespace Starter.ArchitectureTests;
@@ -21,38 +25,34 @@ public sealed class EndpointRuleTests
     [ClassCleanup]
     public static void Stop() => s_api.Dispose();
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
-    [DataRow("/health/live")]
-    [DataRow("/health/ready")]
-    public async Task HealthEndpoints_AnonymousCaller_ReturnHealthy(string path)
+    public async Task HealthLive_AnonymousCaller_ReturnsHealthy()
     {
         using var client = s_api.CreateClient();
 
-        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.CancellationToken);
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("Healthy", await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
     }
 
-    // Rule 8: every endpoint except health declares a permission.
     [TestMethod]
-    public void Endpoints_ExceptHealth_RequireAuthorization()
+    public async Task HealthReady_AnonymousCaller_IsNotChallenged()
     {
-        // TODO(phase 2): require the module permission policy specifically, once authorization exists.
-        var violations = Endpoints()
-            .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith("/health", StringComparison.Ordinal))
-            .Where(endpoint => endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0
-                               || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(endpoint => $"{endpoint.DisplayName} declares no permission")
-            .ToList();
+        // No database here, so readiness may be Unhealthy (503); what matters is that probes need no token.
+        using var client = s_api.CreateClient();
 
-        DependencyRuleTests.AssertNoViolations(violations, "Every endpoint except health declares a permission (rule 8).");
+        using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.CancellationToken);
+
+        Assert.IsTrue(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable, $"Got {(int)response.StatusCode}");
     }
 
     [TestMethod]
     public void HealthEndpoints_Metadata_AllowAnonymous()
     {
-        var health = Endpoints().Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/health", StringComparison.Ordinal)).ToList();
+        var health = Endpoints().Where(IsHealth).ToList();
 
         Assert.HasCount(2, health);
         foreach (var endpoint in health)
@@ -61,8 +61,95 @@ public sealed class EndpointRuleTests
         }
     }
 
-    public TestContext TestContext { get; set; } = null!;
+    // Rule 8: every endpoint except health declares a permission.
+    [TestMethod]
+    public void Endpoints_ExceptHealth_DeclareAPermission()
+    {
+        var violations = ApiEndpoints()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>() is null
+                               || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => $"{endpoint.DisplayName} declares no permission: add .RequirePermission(<Module>Permissions.<Name>)")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every endpoint except health declares a permission (rule 8).");
+    }
+
+    // Rule 9: every create-style POST (no {id} in the route) requires an idempotency key.
+    [TestMethod]
+    public void CreateEndpoints_RequireIdempotencyKey()
+    {
+        var violations = ApiEndpoints()
+            .Where(endpoint => Methods(endpoint).Contains("POST") && !HasIdParameter(endpoint))
+            .Where(endpoint => endpoint.Metadata.GetMetadata<RequiresIdempotencyKey>() is null)
+            .Select(endpoint => $"{endpoint.DisplayName} creates a resource without .RequireIdempotencyKey()")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every create-style POST requires an Idempotency-Key (rule 9).");
+    }
+
+    // Rule 10: every non-GET endpoint with an {id} route parameter requires If-Match.
+    [TestMethod]
+    public void StateChangesToExistingResources_RequireIfMatch()
+    {
+        var violations = ApiEndpoints()
+            .Where(endpoint => !Methods(endpoint).Contains("GET") && HasIdParameter(endpoint))
+            .Where(endpoint => endpoint.Metadata.GetMetadata<RequiresIfMatch>() is null)
+            .Select(endpoint => $"{endpoint.DisplayName} changes an existing resource without .RequireIfMatch()")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every state change to an existing resource requires If-Match (rule 10).");
+    }
+
+    // Rule 11: every endpoint belongs to a versioned group.
+    [TestMethod]
+    public void Endpoints_ExceptHealth_AreVersioned()
+    {
+        var violations = ApiEndpoints()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<ApiVersionMetadata>() is null
+                               || !endpoint.RoutePattern.RawText!.StartsWith("/v{version:apiVersion}/", StringComparison.Ordinal))
+            .Select(endpoint => $"{endpoint.DisplayName} is not in the versioned group: map it from api.Map<Module>()")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every endpoint belongs to the versioned group (rule 11).");
+    }
+
+    // Rule 12: every module exposes an audit read endpoint protected by an audit permission.
+    [TestMethod]
+    public void Modules_ExposeAnAuditEndpointWithAnAuditPermission()
+    {
+        var violations = new List<string>();
+        foreach (var module in SolutionAssemblies.InLayer(Layer.Module))
+        {
+            var audit = ApiEndpoints().Where(endpoint => DeclaringAssembly(endpoint) == module
+                                                         && Methods(endpoint).Contains("GET")
+                                                         && endpoint.RoutePattern.RawText!.EndsWith("/audit", StringComparison.Ordinal));
+            if (!audit.Any(endpoint => endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>()?.Permission.EndsWith(".Audit.Read", StringComparison.Ordinal) == true))
+            {
+                violations.Add($"{SolutionAssemblies.NameOf(module)} has no GET .../audit endpoint requiring a <Module>.Audit.Read permission.");
+            }
+        }
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every module exposes an audit read endpoint protected by an audit permission (rule 12).");
+    }
 
     private static List<RouteEndpoint> Endpoints() =>
         [.. s_api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
+
+    /// <summary>Everything except health and the docs (Scalar/OpenAPI, off in Testing anyway).</summary>
+    private static IEnumerable<RouteEndpoint> ApiEndpoints() =>
+        Endpoints().Where(endpoint => !IsHealth(endpoint)
+                                      && !endpoint.RoutePattern.RawText!.StartsWith("/openapi", StringComparison.Ordinal)
+                                      && !endpoint.RoutePattern.RawText.StartsWith("/scalar", StringComparison.Ordinal));
+
+    private static bool IsHealth(RouteEndpoint endpoint) => endpoint.RoutePattern.RawText!.StartsWith("/health", StringComparison.Ordinal);
+
+    private static IReadOnlyList<string> Methods(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+
+    private static bool HasIdParameter(RouteEndpoint endpoint) =>
+        endpoint.RoutePattern.Parameters.Any(parameter => parameter.Name.Equals("id", StringComparison.OrdinalIgnoreCase)
+                                                          || parameter.Name.EndsWith("Id", StringComparison.Ordinal));
+
+    private static Assembly? DeclaringAssembly(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly;
 }

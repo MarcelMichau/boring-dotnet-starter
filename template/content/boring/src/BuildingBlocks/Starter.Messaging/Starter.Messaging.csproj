@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    IntegrationEvent base, outbox/inbox entities + EF configuration, relay, processors, dispatcher.
-    Phase 1 skeleton: empty until the Orders sample module lands (design-messaging.md).
+    IIntegrationEvent, outbox/inbox entities + EF configuration, the outbox writer and the inbox-backed dispatcher.
+    The outbox relay and Service Bus processors arrive with the Service Bus topology in phase 3 (design-messaging.md).
   -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Starter.SharedKernel\Starter.SharedKernel.csproj" />
+  </ItemGroup>
 </Project>

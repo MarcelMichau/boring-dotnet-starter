@@ -1,10 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    IModule contract, AddApiPlatform, endpoint group + versioning helpers, permissions, error -> ProblemDetails mapping,
-    idempotency + If-Match filters, ICurrentActor, audit interceptor, feature-flag helpers, scheduled-job abstraction.
+    AddApiPlatform, versioned endpoint group, permissions, error -> ProblemDetails mapping, idempotency + If-Match filters,
+    ICurrentActor, the SaveChanges interceptor (domain events + audit), and module persistence helpers.
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Http" />
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- dotnet ef migrations add <Name> -p src/BuildingBlocks/Starter.Modularity -c PlatformDbContext -o Idempotency/Migrations -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Identity.Web" />
+    <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Starter.SharedKernel\Starter.SharedKernel.csproj" />

@@ -68,7 +68,7 @@ internal sealed class Order : AggregateRoot
 
         var order = new Order(OrderId.New(), customerReference, deliveryAddress, now);
         order._lines.AddRange(lines.Select(line => new OrderLine(line.Sku, line.Quantity, line.UnitPrice)));
-        order.Raise(new OrderPlaced(order.Id, now));
+        order.Raise(new OrderPlaced(order.Id, customerReference, order.Total, now));
         return order;
     }
 

@@ -1,28 +1,48 @@
 using System.Diagnostics;
+using Starter.Modularity.Persistence;
 
 namespace Starter.MigrationService;
 
 /// <summary>
-/// Applies every registered module's migrations, then stops the host so the process exits
-/// (exit code 0 on success; an exception fails the run and, in Azure, the job execution).
+/// Applies every registered schema's migrations in registration order (platform first, then each module), then stops
+/// the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job execution.
 /// </summary>
 internal sealed partial class MigrationRunner(
+    IEnumerable<IDatabaseMigration> migrations,
+    IServiceProvider services,
     IHostApplicationLifetime lifetime,
     IHostEnvironment environment,
     ILogger<MigrationRunner> logger) : BackgroundService
 {
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var activitySource = new ActivitySource(environment.ApplicationName);
         using var activity = activitySource.StartActivity("Apply migrations");
 
-        // TODO(phase 2): run each module's DbContext migrations (registered by AddOrdersMigrations() etc.).
-        LogNoMigrations(logger);
-
-        lifetime.StopApplication();
-        return Task.CompletedTask;
+        try
+        {
+            foreach (var migration in migrations)
+            {
+                var applied = await migration.ApplyAsync(services, stoppingToken);
+                LogApplied(logger, migration.Name, applied.Count, applied);
+            }
+        }
+        catch (Exception exception)
+        {
+            activity?.AddException(exception);
+            LogFailed(logger, exception);
+            Environment.ExitCode = 1;
+            throw;
+        }
+        finally
+        {
+            lifetime.StopApplication();
+        }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "No module migrations are registered; nothing to apply.")]
-    private static partial void LogNoMigrations(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: applied {Count} migration(s) {Migrations}")]
+    private static partial void LogApplied(ILogger logger, string context, int count, IReadOnlyList<string> migrations);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Migrations failed; the rollout must not continue.")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
 }

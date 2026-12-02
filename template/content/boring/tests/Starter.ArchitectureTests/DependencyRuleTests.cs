@@ -115,7 +115,7 @@ public sealed class DependencyRuleTests
     [TestMethod]
     public void DomainTypes_UseInfrastructureTypes_NeverHappens()
     {
-        // TODO(phase 2): prove this rule fails on a deliberate violation once the Orders domain exists.
+        // eng/negative-checks.sh proves this fails on a deliberate violation (an EF Core type in Orders' Domain).
         var rule = Types().That().ResideInNamespaceMatching(@".*\.Domain(\..*)?$")
             .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^(Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|Azure)(\..*)?$"))
             .Because("the domain model stays free of infrastructure (rule 5)")
@@ -134,7 +134,11 @@ public sealed class DependencyRuleTests
             return; // No modules yet (`--sample-module false`): nothing to check.
         }
 
+        // EF Core generates migrations and the model snapshot as public types; `dotnet ef migrations add` must keep
+        // working without hand edits, so they are the one exemption.
         var rule = Types().That().ResideInAssembly(modules[0], modules[1..]).And().ArePublic()
+            .And().AreNotAssignableTo(typeof(Microsoft.EntityFrameworkCore.Migrations.Migration))
+            .And().AreNotAssignableTo(typeof(Microsoft.EntityFrameworkCore.Infrastructure.ModelSnapshot))
             .Should().HaveNameEndingWith("Module")
             .Because("module internals are hidden; tests use InternalsVisibleTo (rule 6)");
 

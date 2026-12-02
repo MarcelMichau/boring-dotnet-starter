@@ -1,7 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- Composition root only: auth, versioning, OpenAPI, Scalar, module registration (design-api-pipeline.md). -->
+  <PropertyGroup>
+    <!-- dotnet user-jwts keeps its signing key in this project's user secrets (Development only). -->
+    <UserSecretsId>4b0f7c2e-9a51-4e3d-8c26-1f5e7a9d0b34</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
   </ItemGroup>
+  <!--#if (sampleModule) -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" />
+  </ItemGroup>
+  <!--#endif -->
 </Project>
