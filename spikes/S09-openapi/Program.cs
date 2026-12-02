@@ -1,4 +1,6 @@
 using Asp.Versioning;
+using Asp.Versioning.ApiExplorer;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
@@ -9,6 +11,7 @@ const string Authority = "https://login.microsoftonline.com/00000000-0000-4000-8
 
 var builder = WebApplication.CreateBuilder(args);
 var useDefaultVersion = builder.Configuration.GetValue<bool>("UseDefaultOpenApiVersion");
+builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddApiVersioning(options =>
     {
         options.ApiVersionReader = new UrlSegmentApiVersionReader();
@@ -18,33 +21,35 @@ builder.Services.AddApiVersioning(options =>
     {
         options.GroupNameFormat = "'v'VVV";
         options.SubstituteApiVersionInUrl = true;
-    })
-    .AddOpenApi(options =>
-    {
-        if (!useDefaultVersion)
-            options.Document.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-
-        options.Document.AddDocumentTransformer((document, _, _) =>
-        {
-            document.Components ??= new OpenApiComponents();
-            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-            document.Components.SecuritySchemes[Scheme] = new OpenApiSecurityScheme
-            {
-                Type = SecuritySchemeType.OAuth2,
-                Flows = new OpenApiOAuthFlows
-                {
-                    AuthorizationCode = new OpenApiOAuthFlow
-                    {
-                        AuthorizationUrl = new Uri($"{Authority}/authorize"),
-                        TokenUrl = new Uri($"{Authority}/token"),
-                        Scopes = new Dictionary<string, string> { [Scope] = "Read orders" },
-                    },
-                },
-            };
-            document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(Scheme, document)] = [Scope] }];
-            return Task.CompletedTask;
-        });
     });
+builder.Services.AddOpenApiCore();
+builder.Services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
+builder.Services.ConfigureAll<OpenApiOptions>(options =>
+{
+    if (!useDefaultVersion)
+        options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[Scheme] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.OAuth2,
+            Flows = new OpenApiOAuthFlows
+            {
+                AuthorizationCode = new OpenApiOAuthFlow
+                {
+                    AuthorizationUrl = new Uri($"{Authority}/authorize"),
+                    TokenUrl = new Uri($"{Authority}/token"),
+                    Scopes = new Dictionary<string, string> { [Scope] = "Read orders" },
+                },
+            },
+        };
+        document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(Scheme, document)] = [Scope] }];
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 var v1 = new ApiVersion(1);
@@ -55,15 +60,29 @@ api.MapGroup("/v{version:apiVersion}").HasApiVersion(v1)
 api.MapGroup("/v{version:apiVersion}").HasApiVersion(v2)
     .MapGet("/orders/current", () => TypedResults.Ok(new[] { 2 })).WithSummary("List current orders");
 
-app.MapOpenApi().WithDocumentPerVersion();
-app.MapScalarApiReference(options => options
-    .AddDocument("v1")
-    .AddDocument("v2")
-    .AddPreferredSecuritySchemes(Scheme)
-    .AddAuthorizationCodeFlow(Scheme, flow =>
-    {
-        flow.ClientId = ClientId;
-        flow.Pkce = Pkce.Sha256;
-        flow.SelectedScopes = [Scope];
-    }));
+// ASP.NET Core 11 resolves the versioned documents through ApiVersionDocumentNames.
+#pragma warning disable AV0030
+app.MapOpenApi();
+#pragma warning restore AV0030
+app.MapScalarApiReference((options, context) =>
+{
+    foreach (var version in app.DescribeApiVersions())
+        options.AddDocument(version.GroupName);
+
+    options.AddPreferredSecuritySchemes(Scheme)
+        .AddAuthorizationCodeFlow(Scheme, flow =>
+        {
+            flow.ClientId = ClientId;
+            flow.Pkce = Pkce.Sha256;
+            flow.RedirectUri = $"{context.Request.Scheme}://{context.Request.Host}/scalar/";
+            flow.SelectedScopes = [Scope];
+        });
+});
 app.Run();
+
+internal sealed class ApiVersionDocumentNames(IApiVersionDescriptionProvider versions)
+    : IAdditionalOpenApiDocumentNameResolver
+{
+    public IEnumerable<string> ResolveDocumentNames() =>
+        versions.ApiVersionDescriptions.Select(version => version.GroupName);
+}
