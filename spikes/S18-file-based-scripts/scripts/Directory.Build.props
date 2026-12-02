@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Isolates the file-based apps in scripts/ from the solution's Directory.Build.props
+    (analyzers, banned APIs, lock files, test settings). It deliberately does NOT import the parent file.
+    Central package management still applies: Directory.Packages.props is found independently.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>false</PublishAot>
+    <!-- Lock files like the solution, but one per script: the default path (packages.lock.json) would be shared by every script in the folder. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectName).packages.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+</Project>

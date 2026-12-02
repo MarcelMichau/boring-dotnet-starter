@@ -1,0 +1,3 @@
+* text=auto
+# File-based app scripts run via shebang on Unix: LF line endings, no BOM.
+scripts/*.cs text eol=lf
