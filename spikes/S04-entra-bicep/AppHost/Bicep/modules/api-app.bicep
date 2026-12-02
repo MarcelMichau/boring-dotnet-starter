@@ -43,5 +43,7 @@ resource sp 'Microsoft.Graph/servicePrincipals@v1.0' = {
 }
 
 output appId string = app.appId
-output audience string = app.identifierUris[0]
+// v2 access tokens carry the client ID as `aud`; the App ID URI is only what clients request.
+output audience string = app.appId
+output identifierUri string = app.identifierUris[0]
 output scopes array = scopes
