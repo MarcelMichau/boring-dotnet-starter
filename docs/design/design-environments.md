@@ -76,6 +76,7 @@ Starter.AppHost/
     Networking.cs            # VNet, subnets, NSGs, private DNS zones (Azure envs)
     Identity.cs              # Entra app registrations via AddBicepTemplate (Azure envs only)
     Data.cs                  # Azure SQL (+ container locally), private endpoint
+    Migrations.cs            # MigrationService: manual Container Apps Job + `run-migrations` pipeline step
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
     Caching.cs               # Azure Managed Redis, private endpoint
     Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
@@ -83,7 +84,7 @@ Starter.AppHost/
     Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
     Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, jobs,
                              # scale rules, identities, ASPNETCORE_ENVIRONMENT per profile
-    Bicep/                   # entra.bicep + modules (Microsoft Graph extension)
+    Bicep/                   # entra.bicep + entra-preauth.bicep, single files (Microsoft Graph extension)
     Dashboards/              # Grafana JSON models
 ```
 
@@ -155,7 +156,13 @@ deploy.yml   (push to main)
 
 ## Database migrations in Azure
 - Migrations must be backward compatible (expand → deploy → contract).
-- The MigrationService runs as a manual-trigger Container Apps Job and must finish before new API/Worker revisions go live — mechanism proven in spike S05.
+- The MigrationService runs as a manual-trigger Container Apps Job and must finish before new API/Worker revisions go live (S05):
+  - `aspire deploy` deploys a manual job but never runs it, and `WaitForCompletion` only orders local `aspire run`. The AppHost keeps `WaitForCompletion(migrations)` for local runs.
+  - A custom pipeline step, `run-migrations` (`builder.Pipeline.AddStep`), depends on `provision-<migrations>-containerapp` and is required by every `provision-<api|worker>-containerapp`. It starts a job execution through ARM (`Azure.ResourceManager.AppContainers`), polls it, and throws unless it ends `Succeeded`. The deploy, and with it the rollout, stops, and the previous revisions keep serving.
+  - The job sets `ReplicaRetryLimit = 0`, so a bad migration isn't retried blindly, and an explicit `ReplicaTimeout`.
+  - The step uses the same credential source Aspire uses for provisioning, so CI and a local `aspire deploy` behave the same.
+  - A failed deploy still updates the job definition to the new image. The next successful deploy overwrites it, and the job is manual, so nothing runs it by accident.
+  - `aspire deploy --list-steps` reports the step's dependency as unknown, because per-resource compute steps only exist once a deploy starts. A real deploy resolves it.
 
 ## Spikes
 See `docs/spikes/spike-plan.md` — S01, S02, S03, S04, S05, S10, S11, S13, S16, S19.

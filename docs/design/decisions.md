@@ -80,7 +80,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - Built-in rate limiting per caller and 30s request timeouts.
 - One user-assigned managed identity per compute resource, explicit least-privilege role assignments.
 - Smoke tests run as a Container Apps Job inside the environment (after each deploy and every 5 minutes): health + 401-without-token check.
-- Migrations applied by a dedicated migration service in Aspire locally and a Container Apps Job in Azure; migrations must be backward compatible.
+- Migrations applied by a dedicated migration service in Aspire locally and a Container Apps Job in Azure; migrations must be backward compatible. S05: `aspire deploy` doesn't run manual jobs or honour `WaitForCompletion`; a custom `run-migrations` pipeline step runs the job before the apps' container app steps and stops the rollout on failure.
 - App Configuration: Developer tier in dev (Free has no Private Link), Standard in prod; access keys disabled.
 - Logging via source-generated `[LoggerMessage]` only; personal data redacted with Microsoft.Extensions.Compliance.Redaction; console logging off in Azure.
 - Custom metrics for the messaging path (outbox pending/age, handled by outcome, duration); low-cardinality dimensions from an allow-list.

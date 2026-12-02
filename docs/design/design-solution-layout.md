@@ -155,7 +155,7 @@ Alternative considered: CSharpFunctionalExtensions `Result<T, Error>`. Rejected 
 - One Azure SQL database, one schema per module. A module can move to its own database later because nothing crosses schemas.
 - Outbox, inbox and audit tables live in each module's schema, so the business change, outgoing events and audit entries commit in one transaction.
 - `platform` schema (owned by `Starter.Modularity`) holds cross-cutting infrastructure tables: idempotency records.
-- Migrations live in the module; `Starter.MigrationService` runs them all. Locally the API waits for it to finish; in Azure it runs as a manual Container Apps Job before the apps roll out.
+- Migrations live in the module; `Starter.MigrationService` runs them all. Locally the API waits for it to finish (`WaitForCompletion`); in Azure it runs as a manual Container Apps Job, started by the AppHost's `run-migrations` pipeline step before the apps roll out (`Infrastructure/Migrations.cs`, S05).
 
 ## Events
 See `design-messaging.md`. In short: domain events stay inside a module and transaction; integration events go outbox → Service Bus topic per module → subscription per consumer → inbox.
