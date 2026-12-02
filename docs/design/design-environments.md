@@ -134,13 +134,14 @@ ci.yml       (pull_request)
 deploy.yml   (push to main)
   deploy-dev  ── GitHub Environment "dev"
      azure/login (OIDC → dev deploy identity)
-     aspire deploy --environment dev --non-interactive
+     aspire deploy --environment dev --non-interactive   (one retry after a short wait on failure)
      smoke test (Container Apps Job)
   deploy-prod ── GitHub Environment "prod", required reviewers (manual approval)
      same steps with --environment prod
 ```
 - **No Azure secrets in GitHub**: OIDC workload identity federation; `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` are plain variables set by the bootstrap script.
 - **All deploy inputs come from GitHub Environment variables**: `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__TenantId`, `Parameters__*`.
+- **One retry of `aspire deploy`**: Entra's replication lag can fail the first creation of an app registration's service principal. Every resource is idempotent, so the job waits briefly and runs `aspire deploy` once more before failing (S04).
 - **Deployment state cache is NOT used in CI** (it stores prompted values, possibly secrets, in plain text). Never pass `--clear-cache` in CI (known issue: it cancels in non-interactive mode).
 - **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.
 - **Smoke test runs inside the environment** after each deploy (and every 5 minutes): `/health/ready` + protected endpoint returns 401 without a token. GitHub-hosted runners can't reach the internal prod API.

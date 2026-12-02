@@ -27,7 +27,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Ordering | Opt-in per subscription via Service Bus sessions (SessionId = aggregate ID) |
 | Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only |
 | Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes, services via app roles; `dotnet user-jwts` locally |
-| Entra app registrations | Bicep modules using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate`; one set per environment; scopes/app roles generated from module permission constants |
+| Entra app registrations | Single-file Bicep templates using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate` (`entra` + dev-only `entra-preauth`); one set per environment; scopes and app roles generated from module permission constants (role = scope + `.All`); `audience` output = API client ID; deleted and purged by `teardown.cs` |
 | Browser callers | None in the initial phase (no CORS) |
 | Idempotency | `Idempotency-Key` required on create-style POST endpoints; records kept 24h |
 | Concurrency | ETag (SQL rowversion) on reads; `If-Match` required on every state change to an existing resource (428 missing, 412 stale) |
@@ -50,7 +50,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Architecture tests | ArchUnitNET + endpoint-metadata tests + BannedApiAnalyzers |
 | Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified suppressions in `ps-rule.yaml`; SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
 | Load testing | Later (Azure Load Testing) |
-| Deploy | `aspire deploy --environment <dev|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; build+test on PRs |
+| Deploy | `aspire deploy --environment <dev|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; one retry for Entra replication lag; build+test on PRs |
 | Deploy identity | Per-environment user-assigned managed identity with a federated credential that matches GitHub's exact environment OIDC subject, including immutable IDs where applicable. Contributor + conditioned Role Based Access Control Administrator on its resource group and Graph `Application.ReadWrite.OwnedBy`. |
 | Prod gate | Manual approval (GitHub Environment required reviewers) |
 | Subscriptions | One subscription, one resource group per environment |
@@ -116,6 +116,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - S09 replaced `Asp.Versioning.OpenApi` with ASP.NET Core 11's document-name resolver because the released Asp.Versioning integration still requires OpenAPI.NET 2.x. Asp.Versioning HTTP and API Explorer carry API versioning and supply the version groups.
 - Microsoft Graph Bicep extension is GA since July 2025; v1.0 types at `br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0`. No password credentials supported.
 - Automating app role assignments to other identities needs a broad Graph permission — kept out of the pipeline.
+- S04: Entra rejects a scope and an app role with the same value, and rejects pre-authorising a scope in the request that adds it. v2 tokens carry the client ID as `aud`. An `EndpointReference` passed to a Bicep template that the same resource depends on deadlocks `aspire deploy`. `aspire publish` drops Bicep modules and non-string template parameters.
 - EF Core guidance recommends testing against the production database system rather than the in-memory provider.
 - S08 verified one SQL Server container per test assembly using a SQL-only test AppHost and `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()` on Aspire 17. The parameterless builder failed to find AppHost metadata in the standalone test project.
 - The Service Bus emulator has functional differences from the cloud service — sessions/DLQ/filter behaviour to be confirmed in a spike.

@@ -131,7 +131,7 @@ API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyze
 - **Blocking**: any failed rule fails the PR, for both dev and prod output.
 - **Suppressions** live in `ps-rule.yaml`, each with a justification and scoped to the environment it applies to. Expected examples: dev Service Bus and dev App Configuration public network access (documented dev/prod differences), dev zone redundancy off, dev SQL serverless. Adding a suppression is a reviewed change like any other.
 - Results uploaded as SARIF to GitHub code scanning.
-- The Entra Bicep (Microsoft Graph extension resources) is excluded from expansion if PSRule can't evaluate extension resources.
+- The Entra templates are single files with string parameters so their published Bicep compiles (S04). They are excluded from expansion if PSRule can't evaluate Microsoft Graph extension resources (to confirm in S14).
 - Subject to the review condition above.
 
 ## Layer 8 — Deployed checks

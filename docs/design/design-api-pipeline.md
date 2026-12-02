@@ -43,7 +43,7 @@ Hosting details:
 - No CORS.
 
 ## Authentication (Microsoft Entra ID, workforce, single tenant)
-- `Microsoft.Identity.Web`: `AddMicrosoftIdentityWebApi(configuration, "AzureAd")`. `AzureAd:TenantId`, `AzureAd:ClientId` and `AzureAd:Audience` come from the app-registration Bicep outputs, wired by the AppHost as environment variables.
+- `Microsoft.Identity.Web`: `AddMicrosoftIdentityWebApi(configuration, "AzureAd")`. `AzureAd:TenantId`, `AzureAd:ClientId` and `AzureAd:Audience` come from the app-registration Bicep outputs, wired by the AppHost as environment variables. `AzureAd:Audience` is the API's client ID: v2 access tokens carry the client ID as `aud`, and Identity.Web accepts only the configured audience when one is set (S04).
 - Two kinds of caller:
   - **Users** (delegated): token carries `scp`, e.g. `Orders.Read`.
   - **Services** (app-only): token carries `roles`, e.g. `Orders.Read.All`.
@@ -54,27 +54,32 @@ Hosting details:
 ```
 Starter.AppHost/
   Infrastructure/
-    Identity.cs                       # AddBicepTemplate("entra", "Bicep/entra.bicep") — dev/prod only
+    Identity.cs                       # AddBicepTemplate("entra", ...) + ("entra-preauth", ...) — dev/prod only
     Bicep/
-      entra.bicep                     # entry: calls the modules below
-      modules/api-app.bicep           # API application + service principal
-      modules/docs-client-app.bicep   # Scalar "API docs" client (dev only)
+      entra.bicep                     # API application + service principal; docs client (dev only)
+      entra-preauth.bicep             # dev only: pre-authorises the docs client on the API's scopes
 ```
 
-- `entra.bicep` declares the extension inline — `extension 'br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0'` — so it doesn't depend on Aspire finding a `bicepconfig.json` next to the template.
+- Each template declares the extension inline — `extension 'br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0'` — so it doesn't depend on Aspire finding a `bicepconfig.json` next to the template.
+- **Single-file templates with string parameters.** `aspire publish` copies only the template file, not Bicep modules it references, and writes non-string parameters (lists, `JsonNode`, endpoint references) as `''`. `aspire deploy` handles both, but the published Bicep must compile for PSRule (S04).
 - **API application** (`Microsoft.Graph/applications@v1.0` + `servicePrincipals`), one per environment (`uniqueName: <app>-api-dev` / `-prod`):
-  - Delegated scopes (`oauth2PermissionScopes`) and app roles (`appRoles`) **generated from the modules' permission constants**: the AppHost reads every module's `Permissions` description and passes them to the template as a parameter. Adding a permission in code adds it to Entra on the next deploy.
-  - Application ID URI, `requestedAccessTokenVersion = 2`.
-  - Outputs: `tenantId`, `apiClientId`, `audience` → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API.
-- **Docs client** (dev only): public client pre-authorised for the API's delegated scopes. Register the exact SPA redirect URI at the dev API's `/scalar/` path. Use the same canonical URI for Scalar's authorization-code flow so every versioned docs page uses the same callback. The redirect URI comes from the dev API's endpoint passed as a template parameter.
+  - Delegated scopes (`oauth2PermissionScopes`) and app roles (`appRoles`) **generated from the modules' permission constants**: the AppHost reads every module's `Permissions` description and passes them to the template as a JSON string parameter, which the template reads with `json()`. Adding a permission in code adds it to Entra on the next deploy.
+  - **Scope and app role values differ**: Entra rejects an application whose scope and app role share a value (`DuplicateValue`, S04). A permission `Orders.Read` yields scope `Orders.Read` and app role `Orders.Read.All`. One shared helper defines that mapping for both the AppHost and `RequirePermission`.
+  - Scope and app role IDs come from Bicep `guid(uniqueName, kind, value)`, so they stay stable across deploys.
+  - Application ID URI `api://<uniqueName>`, `requestedAccessTokenVersion = 2`. The default tenant app management policy blocks App ID URIs without a tenant identifier except for apps receiving v2 tokens (S04).
+  - Outputs: `tenantId`, `apiClientId`, `audience` (= the API client ID) → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API. Clients request tokens for `api://<uniqueName>/.default`.
+- **Docs client** (dev only): public client pre-authorised for the API's delegated scopes. Register the exact SPA redirect URI at the dev API's `/scalar/` path. Use the same canonical URI for Scalar's authorization-code flow so every versioned docs page uses the same callback.
+  - The redirect URI is `https://<API container app name>.<environment default domain>/scalar/`. The AppHost passes the Container Apps environment's `AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN` output and the API resource name. Passing `api.GetEndpoint(...)` instead deadlocks `aspire deploy`: the template waits for the API's endpoint while the API waits for the template's outputs (S04).
+  - Pre-authorisation is a second template, `entra-preauth.bicep`, which takes the scopes from `entra`'s outputs. Graph rejects pre-authorising a scope in the same request that adds it. The second template repeats the `api` block, because Graph replaces it as a whole.
+- **Entra replication lag on first creation**: creating a service principal right after its new application can fail with `Authorization_RequestDenied` under `Application.ReadWrite.OwnedBy`, because a replica doesn't yet show the deploy identity as owner. The deploy workflow retries `aspire deploy` once (see `design-environments.md`); every Entra resource is idempotent by `uniqueName` (S03, S04).
 - **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
 - **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see `design-environments.md`) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
 - **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments are a documented admin step. Consequently the smoke test does not call protected endpoints (see environments doc).
-- Removing an app or permission from the template does not delete it from Entra (deployments are incremental) — cleanup is manual.
+- Removing an app or permission from the template does not delete it from Entra (deployments are incremental). Resource group deletion and `aspire destroy` leave app registrations behind; `scripts/teardown.cs` deletes and purges them by `uniqueName`.
 
 ## Authorization
 - **Fallback policy = authenticated caller**; only health endpoints opt out.
-- **Every endpoint declares a permission**: `.RequirePermission(OrdersPermissions.Write)`, satisfied by the matching scope (users) or app role (services).
+- **Every endpoint declares a permission**: `.RequirePermission(OrdersPermissions.Write)`, satisfied by the matching scope `Orders.Write` (users) or app role `Orders.Write.All` (services).
 - Each module owns its permission constants, which also feed the Entra Bicep (above).
 - **Architecture test**: every mapped endpoint except health has a permission requirement.
 - Resource-level checks happen in the handler and return a union case (`ForbiddenError` → 403).

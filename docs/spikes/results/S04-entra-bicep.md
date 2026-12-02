@@ -42,6 +42,8 @@ The final redeploy, [run 46854513261](https://github.com/MarcelMichau/boring-dot
 
 ## Proposed design changes (needs user approval)
 
+**All seven approved (2026-12-02)** and applied to `design-api-pipeline.md`, `design-environments.md`, `design-template.md`, `design-testing.md` and `decisions.md`. For 1, the roles use `.All`, matching the casing already in the authentication section. For 7, the single-file option was taken: the docs client moved into `entra.bicep`, and the pre-authorisation pass became its own template, `entra-preauth.bicep`, because one deployment can't declare the same app twice.
+
 1. **App role values differ from scope values.** Entra rejects shared values, which conflicts with "every endpoint declares a permission, satisfied by the matching scope or app role" in `design-api-pipeline.md`. Proposal: each permission constant yields scope `orders.write` and app role `orders.write.all`, and `RequirePermission` accepts either. The mapping lives in one place, shared by the AppHost (Bicep parameter) and the API (authorization).
 2. **The `audience` output is the API client ID.** The App ID URI is still `api://<uniqueName>` and is what clients request.
 3. **Build the docs redirect from the Container Apps environment's default domain, not `api.GetEndpoint(...)`.** An `EndpointReference` deadlocks `aspire deploy`.
