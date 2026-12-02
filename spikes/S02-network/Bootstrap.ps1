@@ -83,7 +83,7 @@ foreach ($profile in $Profiles) {
     $group = if ($profile -eq 'dev') { 'rg-spike-02' } else { 'rg-spike-02-prod' }
     $principal = az identity show --name "id-spike-02-$profile-deploy" --resource-group $group --subscription $Subscription --query principalId -o tsv
     for ($i = 0; $i -lt 30; $i++) {
-        $count = az role assignment list --assignee $principal --scope "/subscriptions/$Subscription/resourceGroups/$group" --subscription $Subscription --query '[].id' -o json | ConvertFrom-Json | Measure-Object | ForEach-Object Count
+        $count = az role assignment list --scope "/subscriptions/$Subscription/resourceGroups/$group" --subscription $Subscription --query "[?principalId=='$principal'].id" -o json | ConvertFrom-Json | Measure-Object | ForEach-Object Count
         if ([int]$count -ge 2) { "$profile role assignments visible"; break }
         Start-Sleep -Seconds 10
     }

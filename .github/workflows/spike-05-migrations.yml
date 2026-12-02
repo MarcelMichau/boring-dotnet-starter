@@ -1,0 +1,60 @@
+name: S05 migrations before rollout
+run-name: S05 deploy v${{ inputs.schema_version }}${{ inputs.fail_migration && ' (failing migration)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      schema_version:
+        description: Schema version this "build" ships
+        type: string
+        default: '1'
+      fail_migration:
+        description: Make the migration fail
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: s05
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: spike-05-dev
+    env:
+      Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}
+      Azure__ResourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+      Azure__Location: ${{ vars.AZURE_LOCATION }}
+      SpikeSchemaVersion: ${{ inputs.schema_version }}
+      SpikeFailMigration: ${{ inputs.fail_migration }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 11.0.100
+      - name: Install Aspire 17
+        run: |
+          curl -fsSL https://aspire.dev/install.sh | bash -s -- --version 17.0.0
+          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy
+        id: deploy
+        continue-on-error: ${{ inputs.fail_migration }}
+        run: aspire deploy --non-interactive --environment dev --apphost spikes/S05-migrations/AppHost/S05.AppHost.csproj
+      - name: Verify
+        if: always()
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          FAIL_MIGRATION: ${{ inputs.fail_migration }}
+        run: bash spikes/S05-migrations/verify.sh
