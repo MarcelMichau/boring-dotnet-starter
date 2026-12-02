@@ -65,7 +65,7 @@ Suggested order: **S06, S07, S08, S09** (local, fast, no cost) in parallel with 
 
 ## S03 — Deploy identity: managed identity + OIDC + constrained RBAC
 **Must prove**
-1. A **user-assigned managed identity** with a GitHub OIDC **federated credential** (subject `repo:<org>/<repo>:environment:<env>`) can log in from GitHub Actions and run `aspire deploy`.
+1. A **user-assigned managed identity** with a GitHub OIDC **federated credential** matching the repository's exact environment subject can log in from GitHub Actions and run `aspire deploy`. On the spike repository the subject includes the immutable owner and repository IDs.
 2. **Contributor** + **Role Based Access Control Administrator** with a **condition** limiting assignable roles to exactly those the AppHost grants is sufficient for `aspire deploy` (which creates role assignments for app identities).
 3. The Graph app role `Application.ReadWrite.OwnedBy` can be assigned to the managed identity's service principal.
 **Fallback if it fails**: app registration + federated credential as the deployer; unconditioned User Access Administrator scoped to the resource group (document the trade-off).

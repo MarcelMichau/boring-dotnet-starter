@@ -51,7 +51,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified suppressions in `ps-rule.yaml`; SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
 | Load testing | Later (Azure Load Testing) |
 | Deploy | `aspire deploy --environment <dev|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; build+test on PRs |
-| Deploy identity | Per-environment user-assigned managed identity with GitHub OIDC federated credential; Contributor + conditioned Role Based Access Control Administrator on its resource group; Graph `Application.ReadWrite.OwnedBy` |
+| Deploy identity | Per-environment user-assigned managed identity with a federated credential that matches GitHub's exact environment OIDC subject, including immutable IDs where applicable. Contributor + conditioned Role Based Access Control Administrator on its resource group and Graph `Application.ReadWrite.OwnedBy`. |
 | Prod gate | Manual approval (GitHub Environment required reviewers) |
 | Subscriptions | One subscription, one resource group per environment |
 | Network | Identical VNet, subnets, NSGs, private DNS in dev and prod (non-overlapping address spaces). Private endpoints for SQL, Key Vault, App Configuration, Redis in both; Service Bus private endpoint in prod only (needs Premium) |

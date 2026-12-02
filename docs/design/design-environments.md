@@ -120,7 +120,8 @@ builder.Build().Run();
 - People who toggle flags get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
 - SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see `design-audit.md`).
 - Container registry: admin user off, pulls via managed identity.
-- **Deploying identity** — a **user-assigned managed identity per environment**, created by `scripts/bootstrap.cs`, with a GitHub OIDC **federated credential** (subject `repo:<org>/<repo>:environment:<env>`):
+- **Deploying identity** — a **user-assigned managed identity per environment**, created by `scripts/bootstrap.cs`, with a GitHub OIDC **federated credential** that matches the repository's exact environment subject:
+  - New GitHub.com repositories use `repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:<env>`. Older repositories can still use the name-only subject, and repositories can customize their claims. Resolve or accept the exact subject before creating the credential. [GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)
   - Azure RBAC on its own resource group only: **Contributor** + **Role Based Access Control Administrator**, conditioned to assigning only the roles the AppHost grants (not unconstrained User Access Administrator).
   - Microsoft Graph: `Application.ReadWrite.OwnedBy` app role (admin consent once per tenant).
   - No app registration and no secret for the deployer itself.
