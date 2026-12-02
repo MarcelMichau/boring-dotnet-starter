@@ -46,7 +46,7 @@ else
 fi
 vault=$(show Microsoft.KeyVault/vaults | jq -r .properties.vaultUri)
 code=$(curl -s -o /tmp/kv -w '%{http_code}' "${vault}secrets/probe-secret?api-version=7.4" -H "Authorization: Bearer $(az account get-access-token --resource https://vault.azure.net --query accessToken -o tsv)")
-[ "$code" = 403 ] && pass "Key Vault refuses the runner on its public endpoint (403 $(jq -r .error.code /tmp/kv 2>/dev/null))" || bad "Key Vault from runner -> $code"
+[ "$code" = 403 ] && pass "Key Vault refuses the runner on its public endpoint (403 $(jq -r .error.code /tmp/kv 2>/dev/null))" || bad "Key Vault from runner -> $code $(head -c 300 /tmp/kv)"
 
 echo "== 6. API ingress"
 app=$(az containerapp show --ids "$(res Microsoft.App/containerApps | jq -r '.[] | select(.name | endswith("-api")) | .id')" -o json)

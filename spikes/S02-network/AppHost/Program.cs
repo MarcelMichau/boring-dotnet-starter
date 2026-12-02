@@ -13,10 +13,14 @@ var octet = prod ? 20 : 10; // dev 10.10.0.0/16, prod 10.20.0.0/16 (design-envir
 var vnet = builder.AddAzureVirtualNetwork($"s02-{environment}-vnet", $"10.{octet}.0.0/16");
 var acaSubnet = vnet.AddSubnet("aca", $"10.{octet}.0.0/23")
     .AllowInbound(port: "443", from: AzureServiceTags.Internet, protocol: SecurityRuleProtocol.Tcp)
-    .AllowInbound(port: "80", from: AzureServiceTags.Internet, protocol: SecurityRuleProtocol.Tcp)
-    .AllowInbound(port: "*", from: AzureServiceTags.AzureLoadBalancer, protocol: SecurityRuleProtocol.Tcp);
+    .AllowInbound(port: "80", from: AzureServiceTags.Internet, protocol: SecurityRuleProtocol.Tcp);
+// Aspire's shorthand names rules after the port: port "*" yields an invalid rule name, so list ports explicitly.
+// AzureLoadBalancer inbound is already allowed by Azure's default NSG rules.
 var peSubnet = vnet.AddSubnet("private-endpoints", $"10.{octet}.2.0/24")
-    .AllowInbound(port: "*", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)
+    .AllowInbound(port: "443", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)   // Key Vault, App Configuration, Service Bus
+    .AllowInbound(port: "1433", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)  // SQL
+    .AllowInbound(port: "10000", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp) // Managed Redis
+    .AllowInbound(port: "5671-5672", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp) // Service Bus AMQP
     .DenyInbound(from: AzureServiceTags.Internet);
 var scriptSubnet = vnet.AddSubnet("deployment-scripts", $"10.{octet}.3.0/27")
     .DenyInbound(from: AzureServiceTags.Internet);
