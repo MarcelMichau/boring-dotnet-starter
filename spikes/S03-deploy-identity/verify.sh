@@ -33,7 +33,9 @@ echo "== Own app registration"
 code=$(g -X POST "$G/applications" -d "{\"displayName\":\"spike-03-owned-$GITHUB_RUN_ID\",\"signInAudience\":\"AzureADMyOrg\"}")
 [ "$code" = 201 ] && pass "create application ($code)" || { bad "create application ($code)"; cat /tmp/body; exit 1; }
 app_id=$(jq -r .id /tmp/body); client_id=$(jq -r .appId /tmp/body)
-owners=$(g "$G/applications/$app_id/owners?\$select=id" >/dev/null; jq -r '[.value[].id]|join(",")' /tmp/body)
+# Entra is eventually consistent: reads right after a write can hit a replica without the new object.
+retry() { local want=$1 i; shift; for i in $(seq 1 30); do code=$("$@"); [ "$code" = "$want" ] && { echo "  $i attempt(s)" >&2; return 0; }; echo "  attempt $i: $code $(jq -c '.error.message' /tmp/body 2>/dev/null)" >&2; sleep 10; done; return 1; }
+if retry 200 g "$G/applications/$app_id/owners?\$select=id"; then owners=$(jq -r '[.value[].id]|join(",")' /tmp/body); else owners="(read failed: $code)"; fi
 [[ "$owners" == *"$DEPLOY_PRINCIPAL_ID"* ]] && pass "deploy identity is owner ($owners)" || bad "owners: $owners"
 
 start=$(date +%s); attempt=0
@@ -55,6 +57,6 @@ code=$(g -X PATCH "$G/applications/$FOREIGN_APP_OBJECT_ID" -d '{"notes":"spike-0
 [ "$code" = 403 ] && pass "update foreign application denied ($code)" || { bad "update foreign application returned $code"; cat /tmp/body; }
 
 echo "== Cleanup"
-[ -n "$sp_id" ] && { code=$(g -X DELETE "$G/servicePrincipals/$sp_id"); echo "delete SP: $code"; }
+[ -n "$sp_id" ] && { retry 204 g -X DELETE "$G/servicePrincipals/$sp_id" && pass "delete service principal" || bad "delete service principal ($code)"; }
 code=$(g -X DELETE "$G/applications/$app_id"); [ "$code" = 204 ] && pass "delete owned application ($code)" || bad "delete owned application ($code)"
 exit $fail
