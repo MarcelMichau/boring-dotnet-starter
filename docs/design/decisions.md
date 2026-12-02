@@ -1,5 +1,7 @@
 # Boring .NET Starter — Decisions (updated 2026-12-02)
 
+> 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
+
 Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-plan.md`.
 
 ## Guiding rules
@@ -88,6 +90,11 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - Feature-flag evaluations traced via the `Microsoft.FeatureManagement` ActivitySource added to OpenTelemetry.
 - Managed identity everywhere; no connection-string secrets, no client secrets; Key Vault only when a third-party secret appears.
 - Central Package Management (shared with scripts), NuGet lock files, .slnx, Directory.Build.props, nullable on, warnings as errors, built-in analyzers.
+- `NuGet.config` with package source mapping: nuget.org only, every package mapped to it (phase 2). NuGet auditing stays on the SDK default (all packages, `low` and up; warnings as errors fail the build).
+- Pinned `.config/dotnet-tools.json` for `dotnet-ef` and the Aspire CLI; `dotnet tool restore` first (phase 4).
+- Dependabot for NuGet, GitHub Actions and the .NET SDK with a 14-day `cooldown`, matching the two-week rule (phase 5, `--ci github`).
+- Container images from SDK container publishing on `noble-chiseled-extra`, non-root (phase 3).
+- CodeQL for C# on PRs, `main` and weekly, results in code scanning, not merge-blocking at first (phase 5, `--ci github`).
 - Code coverage reported on PRs, not gated.
 - Template tested per switch combination + Microsoft TemplateVerifier snapshots, with an in-repo directory verifier (MSTest `Assert`); Verify pinned at 28.12.0 (MIT) because Verify 33+ is under a maintenance-fee EULA (S17).
 

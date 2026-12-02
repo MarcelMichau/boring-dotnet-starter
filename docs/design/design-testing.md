@@ -156,5 +156,7 @@ build ─┬─ fast:        unit + architecture + contract + startup tests, bui
 ```
 All four jobs must pass to merge. Jobs run in parallel after the build.
 
+- **CodeQL** (phase 5, `--ci github` only): a `codeql.yml` workflow analyses C# (`github/codeql-action`, default query suite) on pull requests, on pushes to `main` and weekly. Results go to code scanning next to PSRule's SARIF. Code scanning alerts are reviewed in the PR; the workflow isn't one of the four merge-blocking jobs until the team has seen how noisy it is.
+
 ## Spikes
 See `docs/spikes/spike-plan.md` — S06, S07, S08, S13, S14.

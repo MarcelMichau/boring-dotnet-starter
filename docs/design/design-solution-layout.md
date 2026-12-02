@@ -14,6 +14,7 @@ Starter.slnx
 global.json                  # pins .NET 11 SDK; dotnet test in Microsoft.Testing.Platform mode
 Directory.Build.props        # net11.0, C# 15, nullable, warnings-as-errors, analyzers (incl. BannedApiAnalyzers)
 Directory.Packages.props     # Central Package Management (shared with scripts/)
+NuGet.config                 # nuget.org only, package source mapping for every package
 BannedSymbols.txt            # DateTime.Now/UtcNow, Task.Result, UseInMemoryDatabase, IsDevelopment() outside Hosts, …
 ps-rule.yaml                 # PSRule for Azure options + justified suppressions
 .editorconfig                # incl. [scripts/*.cs]: LF, UTF-8 without BOM (shebang)
