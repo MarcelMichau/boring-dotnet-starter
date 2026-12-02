@@ -10,7 +10,6 @@ const string ClientId = "00000000-0000-4000-8000-000000000002";
 const string Authority = "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000003/oauth2/v2.0";
 
 var builder = WebApplication.CreateBuilder(args);
-var useDefaultVersion = builder.Configuration.GetValue<bool>("UseDefaultOpenApiVersion");
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddApiVersioning(options =>
     {
@@ -26,9 +25,6 @@ builder.Services.AddOpenApiCore();
 builder.Services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
 builder.Services.ConfigureAll<OpenApiOptions>(options =>
 {
-    if (!useDefaultVersion)
-        options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-
     options.AddDocumentTransformer((document, _, _) =>
     {
         document.Components ??= new OpenApiComponents();

@@ -29,7 +29,7 @@ app.UseRateLimiter();             // after auth: partitions by caller identity
 app.UseRequestTimeouts();
 
 app.MapHealthEndpoints();         // /health/live, /health/ready — anonymous, no details
-app.MapApiDocs();                 // /openapi/v1.json + /scalar — only when Api:Docs:Enabled
+app.MapApiDocs();                 // /openapi/v1.json + /scalar/ — only when Api:Docs:Enabled
 
 var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
 api.MapOrders();                  // one explicit line per module
@@ -66,7 +66,7 @@ Starter.AppHost/
   - Delegated scopes (`oauth2PermissionScopes`) and app roles (`appRoles`) **generated from the modules' permission constants**: the AppHost reads every module's `Permissions` description and passes them to the template as a parameter. Adding a permission in code adds it to Entra on the next deploy.
   - Application ID URI, `requestedAccessTokenVersion = 2`.
   - Outputs: `tenantId`, `apiClientId`, `audience` → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API.
-- **Docs client** (dev only): public client with an SPA redirect URI to the dev API's `/scalar` page, pre-authorised for the API's delegated scopes. Its redirect URI comes from the dev API's endpoint passed as a template parameter.
+- **Docs client** (dev only): public client pre-authorised for the API's delegated scopes. Register the exact SPA redirect URI at the dev API's `/scalar/` path. Use the same canonical URI for Scalar's authorization-code flow so every versioned docs page uses the same callback. The redirect URI comes from the dev API's endpoint passed as a template parameter.
 - **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
 - **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see `design-environments.md`) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
 - **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments are a documented admin step. Consequently the smoke test does not call protected endpoints (see environments doc).
@@ -80,16 +80,16 @@ Starter.AppHost/
 - Resource-level checks happen in the handler and return a union case (`ForbiddenError` → 403).
 
 ## Versioning (Asp.Versioning 10.x)
-- Packages: `Asp.Versioning.Http`, `Asp.Versioning.Mvc.ApiExplorer`, `Asp.Versioning.OpenApi`.
+- Packages: `Asp.Versioning.Http` and `Asp.Versioning.Mvc.ApiExplorer`. The released `Asp.Versioning.OpenApi` 10.x depends on OpenAPI.NET 2.x and cannot restore with ASP.NET Core 11's OpenAPI.NET 3.x dependency.
 - URL segment `/v{version:apiVersion}/…`; one API-wide version set; `ReportApiVersions`.
 - Policy: additive changes stay in the current version; a breaking change adds only that endpoint under `v2`; unchanged endpoints map to both; the old version is deprecated with a Sunset header; at most two live versions.
 
 ## OpenAPI & Scalar
-- `Microsoft.AspNetCore.OpenApi`, one document per version (`/openapi/v1.json`).
-- **Pinned to OpenAPI 3.1** (.NET 11 defaults to 3.2; Scalar and many client generators lag). Revisit later.
+- `Microsoft.AspNetCore.OpenApi` uses `AddOpenApiCore()` and an `IAdditionalOpenApiDocumentNameResolver` that reads version groups from Asp.Versioning's `IApiVersionDescriptionProvider`. Runtime and build-time generation use the same document names, one per API version.
+- Use .NET 11's **OpenAPI 3.2** default. S09 verified Scalar rendering and the authorization-code flow with a simulated token exchange.
 - Transformers add: OAuth2 security scheme (Entra auth code + PKCE), per-operation security from the endpoint's permission, ProblemDetails responses for documented errors, `Idempotency-Key` / `If-Match` headers where required.
 - **Build-time generation** (`Microsoft.Extensions.ApiDescription.Server`) writes `openapi/v1.json` into the repo; CI fails if it differs from the committed file.
-- **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). Scalar signs in via the dev docs client.
+- **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). In dev, Scalar signs in via the docs client with PKCE `S256` and the configured `/scalar/` callback.
 
 ## Validation
 - Built-in minimal API validation (`AddValidation()`, Microsoft.Extensions.Validation): DataAnnotations, `IValidatableObject`, .NET 11 async validators only where I/O is truly needed.

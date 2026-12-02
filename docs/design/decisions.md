@@ -64,7 +64,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github|none` — nothing else |
 | Module registration | Explicit: `boring-module` prints the lines to add; architecture test fails until every referenced module is registered in each host |
 | Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure + Graph SDKs, `gh` for GitHub; idempotent, `--what-if` |
-| API docs UI | Scalar, on top of Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config); document pinned to OpenAPI 3.1 |
+| API docs UI | Scalar on Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config). OpenAPI 3.2, one document per API Explorer version group, and the exact dev SPA callback `/scalar/`. |
 | Module boundaries | Architecture tests fail the build on cross-module references |
 | Environments | dev and prod |
 | API versioning style | URL segment (`/v1/...`), Asp.Versioning 10.x, at most two live versions |
@@ -112,8 +112,8 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - ASP.NET Core 11 emits OpenTelemetry semantic-convention HTTP server spans natively.
 - Azure Monitor dashboards with Grafana: free, in the portal, dashboards are Azure resources deployable via ARM/Bicep.
 - Azure SQL append-only ledger tables block updates/deletes for everyone and can't have old rows deleted or be reverted to normal tables — rejected for audit because of retention/erasure.
-- .NET 11 emits OpenAPI 3.2 by default; Scalar's 3.2 support was still open in Aug 2026 → pin 3.1.
-- Asp.Versioning 10 is the first release with official Microsoft.AspNetCore.OpenApi integration (`Asp.Versioning.OpenApi`).
+- S09 verified Scalar renders OpenAPI 3.2 and completes a simulated authorization-code exchange with PKCE. Live Entra sign-in is verified separately in S04.
+- S09 replaced `Asp.Versioning.OpenApi` with ASP.NET Core 11's document-name resolver because the released Asp.Versioning integration still requires OpenAPI.NET 2.x. Asp.Versioning HTTP and API Explorer carry API versioning and supply the version groups.
 - Microsoft Graph Bicep extension is GA since July 2025; v1.0 types at `br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0`. No password credentials supported.
 - Automating app role assignments to other identities needs a broad Graph permission — kept out of the pipeline.
 - EF Core guidance recommends testing against the production database system rather than the in-memory provider.

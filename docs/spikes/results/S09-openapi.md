@@ -25,7 +25,7 @@ Scalar initially used the current docs page as its redirect URL, including `/sca
 
 ## Proposed design changes (needs user approval)
 
-Keep .NET 11, URL segment versioning and Asp.Versioning's HTTP and API Explorer packages. Use the verified ASP.NET Core resolver while the upstream integration depends on OpenAPI.NET 2.x. Use the 3.2 default for both build-time and runtime documents now that Scalar has passed the check. Configure Scalar and the dev SPA registration with the same canonical callback at `/scalar/`. Validate live Entra sign-in in S04.
+Approved and recorded in the API design. Use the ASP.NET Core resolver for versioned documents, the OpenAPI 3.2 default and the same canonical `/scalar/` callback in Scalar and the dev SPA registration. Validate live Entra sign-in in S04.
 
 ## Cleanup done
 
