@@ -1,0 +1,40 @@
+# Phase 2 — Orders sample module (local only)
+
+- **Date**: 2026-12-02
+- **Done means**: `eng/verify-template.sh` passes for every switch combination, with the Orders unit and integration tests running in the default case. `eng/negative-checks.sh` shows each new rule failing when violated.
+
+## What landed
+
+- `Starter.Orders` + `Starter.Orders.Contracts`, removed by `--sample-module false` (solution file and host references are template-conditional).
+- Endpoints `POST /v1/orders` (Idempotency-Key), `GET /v1/orders/{id}` (ETag), `POST /v1/orders/{id}/cancel` (If-Match) and `GET /v1/orders/{id}/audit` (`Orders.Audit.Read`, cursor paging).
+- `OrderPlacedV1` written to `orders.OutboxMessages` by a domain-event handler in the same SaveChanges as the order and its audit entry. `OrderPlacedConsumer` handles it through the inbox-backed dispatcher, confirming the order on behalf of the caller.
+- Modularity: Identity.Web when `AzureAd:ClientId` is wired, else config-bound JWT bearer (`dotnet user-jwts`, tests). Also the authenticated-caller fallback policy, `RequirePermission` (Identity.Web's scope-or-app-permission requirement), Asp.Versioning with the S09 document-name resolver, OpenAPI 3.2, Scalar, ProblemDetails with `traceId`, built-in validation, JSON, per-`oid` token-bucket rate limiting, 30 s timeouts, idempotency records in `platform.IdempotencyRecords`, and the SaveChanges interceptor (domain events, then audit).
+- MigrationService applies the platform schema, then each registered module. The AppHost runs SQL Server with a data volume.
+- Tests: Orders unit tests on the domain; integration tests on the in-process API against SQL Server from a SQL-only test AppHost (S08), including an authorization matrix generated from endpoint metadata and consumer tests with fabricated messages. Architecture rules 5, 8–15 and 17 from design-testing.md.
+
+## Choices made inside the design (no design change)
+
+- `ICurrentActor`/`IActorContext` live in `Starter.SharedKernel`, not `Starter.Modularity`. Messaging needs the actor, and `.Contracts` reference Messaging. In Modularity, Messaging (and so every Contracts project) would pull in ASP.NET Core.
+- The sample consumer handles Orders' own `OrderPlacedV1` on `orders/orders` (the design's own-subscription case). With only one module, nothing can publish `PaymentCaptured`.
+- EF Core 11 generates public migration classes named `_<timestamp>_<Name>`. Rule 6 exempts `Migration`/`ModelSnapshot` types, and `.editorconfig` marks `Migrations/` as generated code, so `dotnet ef migrations add` needs no hand edits.
+- Scalar is pinned at 3.0.2, the newest release at least two weeks old (S09 used 3.4.1).
+- A class library must call `services.AddValidation()` itself for the validation source generator to emit its metadata (documented cross-assembly registration). `AddOrders()` does.
+
+## Deferred, with the phase that picks it up
+
+| Item | Why not now | Phase |
+|---|---|---|
+| Outbox relay (`sp_getapplock` per module), Service Bus processors, emulator topology from `OrdersModule.Messaging` | The topology must be declared once for the emulator and Azure (S07), and nothing could test the relay without system tests | 3 |
+| Entra auth-code + PKCE scheme in OpenAPI/Scalar | Needs the Entra Bicep outputs (S04); locally Scalar uses an HTTP bearer scheme | 3 |
+| Audit grants (`DENY UPDATE, DELETE` per app identity) and their database tests | Need the managed identities' database users | 3 |
+| Azure SQL in the AppHost | Azure infrastructure | 3 |
+| Feature flags (Microsoft.FeatureManagement, `RequireFeature`, `[FeatureFlag]` + rule 16) | Ships with App Configuration | 3 |
+| `dev-token.cs` wrapping `dotnet user-jwts` | Scripts phase; the generated README shows the raw commands | 4 |
+| Build-time `openapi/v1.json` + drift check, event-schema snapshots (`Starter.ContractTests`) | Gated in CI | 5 |
+| Idempotency and outbox housekeeping, `job <name>` mode, audit retention/erase jobs | Jobs need the Container Apps Job wiring | 6 |
+| Rule 18 (meter/source names and tag allow-list), redaction tests | With the observability work (S12) | 6 |
+
+## Notes for later phases
+
+- Guid v7 doesn't sort chronologically in SQL Server's `uniqueidentifier` order. The audit endpoint pages on `(OccurredAt, Id)`. The relay must order by `OccurredAt` (plus a tiebreak) as well, not by `Id` alone.
+- Audit entries record owned-collection changes as `Lines.<Property>` without a line identity.

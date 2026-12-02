@@ -20,6 +20,9 @@ public static class Extensions
     public const string HealthReadyPath = "/health/ready";
     private const string LiveTag = "live";
 
+    /// <summary>Outbox, dispatch and inbox spans and the <c>starter.messaging.*</c> metrics (design-observability.md).</summary>
+    private const string MessagingTelemetry = "Starter.Messaging";
+
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.ConfigureOpenTelemetry();
@@ -45,11 +48,13 @@ public static class Extensions
 
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics
+                .AddMeter(MessagingTelemetry)
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation())
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
+                .AddSource(MessagingTelemetry)
                 .AddAspNetCoreInstrumentation(options =>
                     // Health probes are not traced (design-observability.md).
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))

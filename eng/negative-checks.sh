@@ -37,17 +37,53 @@ printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup><FrameworkReference Incl
 printf 'using Microsoft.Extensions.Hosting;\nnamespace %s.Probe;\npublic static class ProbeModule\n{\n    public static TBuilder AddProbe<TBuilder>(this TBuilder b) where TBuilder : IHostApplicationBuilder => b;\n    public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapProbe(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder e) => e;\n}\ninternal sealed class ProbeService;\n' "$NS" > "$m/ProbeModule.cs"
 cp "src/Hosts/$NS.Api/$NS.Api.csproj" /tmp/api.csproj.bak; cp "src/Hosts/$NS.Api/Program.cs" /tmp/program.cs.bak
 dotnet reference add "$m/$NS.Probe.csproj" --project "src/Hosts/$NS.Api/$NS.Api.csproj" >/dev/null
-dotnet test 2>&1 | grep -E "failed Hosts_|references .*never calls|Test run summary|total:|failed:" | head -6
+arch_test() { dotnet test --project "tests/$NS.ArchitectureTests" 2>&1; }
+arch_test | grep -E "failed Hosts_|references .*never calls|total:|failed:" | head -6
 echo "--- after adding builder.AddProbe(); only"
-sed -i "s#^// builder.AddOrders();#builder.AddProbe();#" "src/Hosts/$NS.Api/Program.cs"
+sed -i "s#^builder.AddApiPlatform();#builder.AddApiPlatform();
+builder.AddProbe();#" "src/Hosts/$NS.Api/Program.cs"
 sed -i "1i using $NS.Probe;" "src/Hosts/$NS.Api/Program.cs"
-dotnet test 2>&1 | grep -E "never maps|Test run summary|failed:" | head -3
-echo "--- after also adding api.MapProbe();"
-sed -i "s#^// api.MapOrders();#api.MapProbe();#" "src/Hosts/$NS.Api/Program.cs"
-dotnet test 2>&1 | grep -E "Test run summary|total:|failed:" | head -3
+arch_test | grep -E "never maps|total:|failed:" | head -3
+echo "--- after also adding api.MapProbe(); (registration passes; the probe still has no audit endpoint, rule 12)"
+sed -i "s#^var api = app.MapApi();#var api = app.MapApi();
+api.MapProbe();#" "src/Hosts/$NS.Api/Program.cs"
+arch_test | grep -E "^failed |no GET .../audit|total:|failed:" | head -4
 echo "### 5. A public non-entry-point type in a module (rule 6)"
 sed -i 's/^internal sealed class ProbeService;/public sealed class ProbeService;/' "$m/ProbeModule.cs"
-dotnet test 2>&1 | grep -E "failed ModuleTypes|ProbeService|failed:" | head -4
+arch_test | grep -E "failed ModuleTypes|ProbeService|failed:" | head -4
 cp /tmp/api.csproj.bak "src/Hosts/$NS.Api/$NS.Api.csproj"; cp /tmp/program.cs.bak "src/Hosts/$NS.Api/Program.cs"
 rm -rf src/Modules/Probe /tmp/api.csproj.bak /tmp/program.cs.bak
 dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+
+o="src/Modules/Orders/$NS.Orders"
+if [ -d "$o" ]; then
+  echo "### 6. EF Core used from the Orders Domain namespace (rule 5)"
+  printf 'namespace %s.Orders.Domain;
+internal static class Probe { public static Microsoft.EntityFrameworkCore.DbContext? Context { get; set; } }
+' "$NS" > "$o/Domain/Probe.cs"
+  arch_test | grep -E "failed DomainTypes|Probe|total:|failed:" | head -4
+  rm -f "$o/Domain/Probe.cs"
+
+  echo "### 7. Endpoints without a permission (rule 8), a create without Idempotency-Key (rule 9), a state change without If-Match (rule 10)"
+  cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
+  sed -i 's#^        GetOrderAuditEndpoint.Map(orders);#        GetOrderAuditEndpoint.Map(orders);
+        orders.MapGet("/probe", () => "no permission");
+        orders.MapPost("/probe", () => "no idempotency key").RequirePermission(OrdersPermissions.Write);
+        orders.MapPost("/{id:guid}/probe", (Guid id) => "no if-match").RequirePermission(OrdersPermissions.Write);#' "$o/OrdersModule.cs"
+  sed -i "1i using $NS.Modularity;" "$o/OrdersModule.cs"
+  arch_test | grep -E "^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:" | head -8
+  cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
+
+  echo "### 8. An integration event handler with no subscription covering it (rule 13)"
+  cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
+  sed -i 's#Subjects: \[OrderPlacedV1.Subject\]#Subjects: []#' "$o/OrdersModule.cs"
+  arch_test | grep -E "failed IntegrationEventHandlers|no subscription|failed:" | head -3
+  cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
+
+  echo "### 9. An options class without ValidateOnStart (rule 15)"
+  cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
+  sed -i 's#BindConfiguration(OrdersOptions.SectionName).ValidateOnStart();#BindConfiguration(OrdersOptions.SectionName);#' "$o/OrdersModule.cs"
+  arch_test | grep -E "failed OptionsClasses|not validated on start|failed:" | head -3
+  cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
+  dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+fi
