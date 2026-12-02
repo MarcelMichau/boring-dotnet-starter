@@ -55,6 +55,7 @@ public static class Extensions
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 .AddSource(MessagingTelemetry)
+                .AddSource("Microsoft.FeatureManagement")   // flag evaluations (flags with "telemetry": { "enabled": true })
                 .AddAspNetCoreInstrumentation(options =>
                     // Health probes are not traced (design-observability.md).
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))

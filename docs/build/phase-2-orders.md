@@ -9,8 +9,9 @@
 - Endpoints `POST /v1/orders` (Idempotency-Key), `GET /v1/orders/{id}` (ETag), `POST /v1/orders/{id}/cancel` (If-Match) and `GET /v1/orders/{id}/audit` (`Orders.Audit.Read`, cursor paging).
 - `OrderPlacedV1` written to `orders.OutboxMessages` by a domain-event handler in the same SaveChanges as the order and its audit entry. `OrderPlacedConsumer` handles it through the inbox-backed dispatcher, confirming the order on behalf of the caller.
 - Modularity: Identity.Web when `AzureAd:ClientId` is wired, else config-bound JWT bearer (`dotnet user-jwts`, tests). Also the authenticated-caller fallback policy, `RequirePermission` (Identity.Web's scope-or-app-permission requirement), Asp.Versioning with the S09 document-name resolver, OpenAPI 3.2, Scalar, ProblemDetails with `traceId`, built-in validation, JSON, per-`oid` token-bucket rate limiting, 30 s timeouts, idempotency records in `platform.IdempotencyRecords`, and the SaveChanges interceptor (domain events, then audit).
+- Feature flags on Microsoft.FeatureManagement 4.8 (Microsoft schema, from appsettings until App Configuration arrives): `OrdersFeatures.ExpressCheckout` with `[FeatureFlag(Owner, RemoveBy)]` gates `POST /v1/orders/{id}/expedite` through `.RequireFeature()` (404 when off), targeting on `oid` and `groups` + `roles` via `EntraTargetingContextAccessor`, flag evaluations traced through the `Microsoft.FeatureManagement` source. On in `appsettings.Development.json`, undefined (off) elsewhere.
 - MigrationService applies the platform schema, then each registered module. The AppHost runs SQL Server with a data volume.
-- Tests: Orders unit tests on the domain; integration tests on the in-process API against SQL Server from a SQL-only test AppHost (S08), including an authorization matrix generated from endpoint metadata and consumer tests with fabricated messages. Architecture rules 5, 8–15 and 17 from design-testing.md.
+- Tests: Orders unit tests on the domain; integration tests on the in-process API against SQL Server from a SQL-only test AppHost (S08), including an authorization matrix generated from endpoint metadata and consumer tests with fabricated messages. Architecture rules 5 and 8–17 from design-testing.md.
 
 ## Design change (approved 2026-12-02)
 
@@ -31,7 +32,7 @@
 | Entra auth-code + PKCE scheme in OpenAPI/Scalar | Needs the Entra Bicep outputs (S04); locally Scalar uses an HTTP bearer scheme | 3 |
 | Audit grants (`DENY UPDATE, DELETE` per app identity) and their database tests | Need the managed identities' database users | 3 |
 | Azure SQL in the AppHost | Azure infrastructure | 3 |
-| Feature flags (Microsoft.FeatureManagement, `OrdersFeatures`, `RequireFeature`, `[FeatureFlag]` + rule 16) | No phase 2 behaviour needs a flag. They could run from appsettings today; they land with App Configuration so the provider, refresh loop and targeting accessor are built and tested together | 3 |
+| App Configuration for flags: provider (`UseFeatureFlags()`), `UseAzureAppConfiguration()` refresh in the API, the Worker refresh loop | Azure resource | 3 |
 | `dev-token.cs` wrapping `dotnet user-jwts` | Scripts phase; the generated README shows the raw commands | 4 |
 | Build-time `openapi/v1.json` + drift check, event-schema snapshots (`Starter.ContractTests`) | Gated in CI | 5 |
 | Idempotency and outbox housekeeping, `job <name>` mode, audit retention/erase jobs | Jobs need the Container Apps Job wiring | 6 |

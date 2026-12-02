@@ -17,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
+using Starter.Modularity.Features;
 using Starter.Modularity.Idempotency;
 using Starter.Modularity.Persistence;
 using Starter.SharedKernel;
@@ -70,6 +71,8 @@ public static class ApiPlatform
         services.AddOpenApiCore();
         services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
         services.ConfigureAll<OpenApiOptions>(ApiDocTransformers.Configure);
+
+        services.AddApiFeatureFlags();   // Microsoft.FeatureManagement + targeting on the caller's Entra identity
 
         services.AddValidation();
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

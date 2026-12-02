@@ -86,5 +86,11 @@ PROBE
   sed -i 's#BindConfiguration(OrdersOptions.SectionName).ValidateOnStart();#BindConfiguration(OrdersOptions.SectionName);#' "$o/OrdersModule.cs"
   arch_test | grep -E "failed OptionsClasses|not validated on start|failed:" | head -3
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
+
+  echo "### 10. A feature flag past its RemoveBy date (rule 16)"
+  cp "$o/OrdersFeatures.cs" /tmp/ordersfeatures.cs.bak
+  sed -i 's/RemoveBy = "[0-9-]*"/RemoveBy = "2020-01-31"/' "$o/OrdersFeatures.cs"
+  arch_test | grep -E "failed FeatureFlags|due for removal|failed:" | head -3
+  cp /tmp/ordersfeatures.cs.bak "$o/OrdersFeatures.cs"; rm -f /tmp/ordersfeatures.cs.bak
   dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
 fi

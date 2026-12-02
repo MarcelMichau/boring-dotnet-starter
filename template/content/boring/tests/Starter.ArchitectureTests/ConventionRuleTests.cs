@@ -93,6 +93,41 @@ public sealed partial class ConventionRuleTests
         return types;
     }
 
+    // Rule 16: every feature-flag constant has [FeatureFlag(Owner, RemoveBy)], and the build fails once RemoveBy has passed.
+    [TestMethod]
+    public void FeatureFlags_HaveAnOwnerAndAnUnexpiredRemovalDate()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        var flags = SolutionAssemblies.InLayer(Layer.Module)
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.Name.EndsWith("Features", StringComparison.Ordinal))
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+            .Where(field => field is { IsLiteral: true } && field.FieldType == typeof(string));
+
+        var violations = flags.SelectMany(field =>
+        {
+            var name = $"{field.DeclaringType!.Name}.{field.Name}";
+            var value = (string)field.GetRawConstantValue()!;
+            var attribute = field.GetCustomAttribute<Starter.Modularity.Features.FeatureFlagAttribute>();
+            if (attribute is null || string.IsNullOrWhiteSpace(attribute.Owner))
+            {
+                return [$"{name} needs [FeatureFlag(Owner = \"<team>\", RemoveBy = \"yyyy-MM-dd\")]"];
+            }
+
+            if (!DateOnly.TryParseExact(attribute.RemoveBy, "yyyy-MM-dd", out var removeBy))
+            {
+                return [$"{name}: RemoveBy '{attribute.RemoveBy}' is not a yyyy-MM-dd date"];
+            }
+
+            return (string[])[
+                .. removeBy < today ? new[] { $"{name} ('{value}') was due for removal on {attribute.RemoveBy}: delete the code path, deploy, then delete the flag" } : [],
+                .. FlagName().IsMatch(value) ? [] : new[] { $"{name}: '{value}' must be <Module>.<Feature> with no ':'" },
+            ];
+        }).ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Feature flags carry an owner and a removal date that hasn't passed (rule 16).");
+    }
+
     // Rule 17: every aggregate root implements IAuditable or is marked [NotAudited] with a justification.
     [TestMethod]
     public void AggregateRoots_AreAuditedOrJustified()
@@ -114,6 +149,9 @@ public sealed partial class ConventionRuleTests
     private static string SubjectOf(Type eventType) =>
         eventType.GetProperty("Subject", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string
             ?? throw new InvalidOperationException($"{eventType.Name} has no static Subject.");
+
+    [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")]
+    private static partial Regex FlagName();
 
     [GeneratedRegex(@"V\d+$")]
     private static partial Regex VersionSuffix();

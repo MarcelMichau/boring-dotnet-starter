@@ -9,6 +9,8 @@ internal union CancelOutcome(OrderCancelled, ConflictError);
 
 internal union ConfirmOutcome(OrderConfirmed, ConflictError);
 
+internal union ExpediteOutcome(OrderExpedited, ConflictError);
+
 /// <summary>
 /// The Order aggregate root. Invariants live here; behaviour that can fail returns a union (design-solution-layout.md).
 /// </summary>
@@ -42,6 +44,9 @@ internal sealed class Order : AggregateRoot
     public DateTimeOffset? CancelledAt { get; private set; }
 
     public string? CancellationReason { get; private set; }
+
+    /// <summary>Express handling, behind the <c>Orders.ExpressCheckout</c> flag.</summary>
+    public bool IsExpress { get; private set; }
 
     public IReadOnlyList<OrderLine> Lines => _lines;
 
@@ -106,6 +111,24 @@ internal sealed class Order : AggregateRoot
         var confirmed = new OrderConfirmed(Id, now);
         Raise(confirmed);
         return confirmed;
+    }
+
+    public ExpediteOutcome Expedite(DateTimeOffset now)
+    {
+        if (Status == OrderStatus.Cancelled)
+        {
+            return AlreadyCancelled();
+        }
+
+        if (IsExpress)
+        {
+            return new ConflictError("orders.already-expedited", $"Order '{Id}' is already express.");
+        }
+
+        IsExpress = true;
+        var expedited = new OrderExpedited(Id, now);
+        Raise(expedited);
+        return expedited;
     }
 
     private ConflictError AlreadyCancelled() => new("orders.already-cancelled", $"Order '{Id}' is already cancelled.");

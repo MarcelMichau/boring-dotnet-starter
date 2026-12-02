@@ -1,3 +1,4 @@
+using Starter.Modularity.Features;
 //#if (sampleModule)
 using Starter.Orders;
 //#endif
@@ -8,6 +9,7 @@ using Starter.Worker.Workflows;
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddFeatureFlags();        // Microsoft.FeatureManagement; contextual targeting from message context
 
 // Modules: one explicit line per module (`dotnet new boring-module` prints it).
 //#if (sampleModule)

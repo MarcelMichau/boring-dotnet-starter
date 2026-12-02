@@ -108,4 +108,29 @@ public sealed class OrderTests
         Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
         Assert.IsEmpty(order.DomainEvents);
     }
+
+    [TestMethod]
+    public void Expedite_WhenPlaced_IsExpressAndRaisesOrderExpedited()
+    {
+        var order = OrderBuilder.Placed().Build();
+
+        var outcome = order.Expedite(_clock.GetUtcNow());
+
+        Assert.IsInstanceOfType<OrderExpedited>(outcome.Value);
+        Assert.IsTrue(order.IsExpress);
+        Assert.AreEqual("orders.order.expedited", ((OrderExpedited)order.DomainEvents.Single()).AuditAction);
+    }
+
+    [TestMethod]
+    [DataRow("cancelled", "orders.already-cancelled")]
+    [DataRow("expedited", "orders.already-expedited")]
+    public void Expedite_WhenCancelledOrAlreadyExpress_ReturnsConflict(string state, string expectedCode)
+    {
+        var order = (state == "cancelled" ? OrderBuilder.Cancelled() : OrderBuilder.Expedited()).Build();
+
+        var outcome = order.Expedite(_clock.GetUtcNow());
+
+        Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
+        Assert.IsEmpty(order.DomainEvents);
+    }
 }

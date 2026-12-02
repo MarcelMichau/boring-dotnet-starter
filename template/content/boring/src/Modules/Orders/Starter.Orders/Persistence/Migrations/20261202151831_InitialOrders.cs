@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Starter.Orders.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202143107_InitialOrders : Migration
+public partial class _20261202151831_InitialOrders : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -64,6 +64,7 @@ public partial class _20261202143107_InitialOrders : Migration
                 ConfirmedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                 CancelledAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                 CancellationReason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                IsExpress = table.Column<bool>(type: "bit", nullable: false),
                 RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
             },
             constraints: table =>

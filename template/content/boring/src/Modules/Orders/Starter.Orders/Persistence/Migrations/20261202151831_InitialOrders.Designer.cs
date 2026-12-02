@@ -12,8 +12,8 @@ using Starter.Orders.Persistence;
 namespace Starter.Orders.Persistence.Migrations;
 
 [DbContext(typeof(OrdersDbContext))]
-[Migration("20261202143107_InitialOrders")]
-partial class _20261202143107_InitialOrders
+[Migration("20261202151831_InitialOrders")]
+partial class _20261202151831_InitialOrders
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -180,6 +180,9 @@ partial class _20261202143107_InitialOrders
                     .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
+
+                b.Property<bool>("IsExpress")
+                    .HasColumnType("bit");
 
                 b.Property<DateTimeOffset>("PlacedAt")
                     .HasColumnType("datetimeoffset");

@@ -13,6 +13,7 @@ using Starter.Orders.Domain;
 using Starter.Orders.Domain.Events;
 using Starter.Orders.Features;
 using Starter.Orders.Features.CancelOrder;
+using Starter.Orders.Features.ExpediteOrder;
 using Starter.Orders.Features.GetOrder;
 using Starter.Orders.Features.GetOrderAudit;
 using Starter.Orders.Features.PlaceOrder;
@@ -44,6 +45,7 @@ public static class OrdersModule
         builder.Services.AddScoped<PlaceOrderHandler>();
         builder.Services.AddScoped<GetOrderHandler>();
         builder.Services.AddScoped<CancelOrderHandler>();
+        builder.Services.AddScoped<ExpediteOrderHandler>();
         builder.Services.AddScoped<GetOrderAuditHandler>();
 
         // Built-in validation: this call lets the validation source generator emit metadata for this assembly's
@@ -60,6 +62,7 @@ public static class OrdersModule
         PlaceOrderEndpoint.Map(orders);
         GetOrderEndpoint.Map(orders);
         CancelOrderEndpoint.Map(orders);
+        ExpediteOrderEndpoint.Map(orders);
         GetOrderAuditEndpoint.Map(orders);
         return api;
     }

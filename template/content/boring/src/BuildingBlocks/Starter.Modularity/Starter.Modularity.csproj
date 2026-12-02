@@ -14,6 +14,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <!-- dotnet ef migrations add <Name> -p src/BuildingBlocks/Starter.Modularity -c PlatformDbContext -o Idempotency/Migrations -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
     <PackageReference Include="Microsoft.Identity.Web" />
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>

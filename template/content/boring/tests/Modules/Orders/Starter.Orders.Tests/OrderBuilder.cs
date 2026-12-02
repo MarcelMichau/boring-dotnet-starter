@@ -15,6 +15,8 @@ internal sealed class OrderBuilder
 
     public static OrderBuilder Confirmed() => new OrderBuilder().Then(order => order.Confirm(PlacedAt.AddMinutes(1)).Value);
 
+    public static OrderBuilder Expedited() => new OrderBuilder().Then(order => order.Expedite(PlacedAt.AddMinutes(1)).Value);
+
     public Order Build()
     {
         var order = (Order)Order.Place("CUST-1", "1 Long Street", [new("SKU-1", 1, 10m)], maxLines: 10, PlacedAt).Value!;
