@@ -97,7 +97,10 @@ Run after `aspire destroy`. Deletes the environment's Entra app registrations by
 
 ## Testing the template
 - Template CI instantiates each supported combination (`sample-module` × `workflows` × `ci`) and runs on the output: build (incl. scripts), all test layers, `aspire publish` for dev and prod, PSRule.
-- Snapshot tests of generated file trees with **Microsoft.TemplateEngine.Authoring.TemplateVerifier**.
+- Snapshot tests of generated file trees with **Microsoft.TemplateEngine.Authoring.TemplateVerifier** (template CI only; generated repos never reference it). S17:
+  - TemplateVerifier 11.x ships no default directory verifier. We plug in a small in-repo one through its documented `WithCustomDirectoryVerifier` hook: it compares the scrubbed output with committed snapshot files using MSTest `Assert`, and `UPDATE_SNAPSHOTS=1` rewrites them. Gap filled: snapshot write/compare. The snapshot folder is excluded from `Compile`.
+  - **Verify stays pinned at 28.12.0** (MIT, TemplateVerifier's minimum) through central transitive pinning, with a Dependabot ignore for `Verify*` ≥ 33. Verify 33+ and Verify.MSTest 33+ are under the Open Source Maintenance Fee EULA, and their build-time SponsorCheck fails builds without a declared sponsorship or exemption. That doesn't fit "no commercial-licence packages". 32.0.1 is the last MIT release.
+  - Revisit if a future TemplateVerifier raises its Verify minimum to 33 or later: then drop TemplateVerifier and assert generated file lists directly.
 - `boring-module`: instantiate `boring --sample-module false`, add two modules, apply the printed registration lines, run the full suite; also assert the architecture test fails when a registration line is missing.
 - `bootstrap.cs --what-if` runs in CI against a fake configuration to keep its planning logic tested.
 

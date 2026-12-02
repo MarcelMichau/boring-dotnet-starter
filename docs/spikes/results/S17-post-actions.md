@@ -65,7 +65,7 @@ exit 1        <- nothing saved
 
 ## Proposed design changes (needs user approval)
 
-**Status (2026-12-02):** 1 and 2 approved and applied to `design-template.md` and `decisions.md`. 3 is pending; see the licence note under it. 4: the bug is already reported as [dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825), open and untriaged since April 2026 on 11.0 preview 2, with the same error message and `--include-references false` suggested as the workaround in a comment. No new issue needed. [dotnet/sdk#56314](https://github.com/dotnet/sdk/issues/56314) covers the default itself.
+**Status (2026-12-02):** 1, 2 and 3 approved and applied to `design-template.md` and `decisions.md` (3: the pin with the custom comparer, over the `OpenSource` exemption or dropping TemplateVerifier). 4: the bug is already reported as [dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825), open and untriaged since April 2026 on 11.0 preview 2, with the same error message and `--include-references false` suggested as the workaround in a comment. No new issue needed. [dotnet/sdk#56314](https://github.com/dotnet/sdk/issues/56314) covers the default itself.
 
 1. **`design-template.md`, `boring-module` post actions:**
    - *Add to solution*: a **run-script** post action (`3A7C4B45-…`) running `dotnet sln <Starter>.slnx add --include-references false <the four projects>` with `applyFileRenamesToArgs: ["args"]`, instead of the built-in add-to-solution post action. The README and template CI run `dotnet new boring-module -n <Name> --allow-scripts yes`. With `--allow-scripts no`, the exact command is printed instead. This replaces the old fallback note about `.slnx` detection.

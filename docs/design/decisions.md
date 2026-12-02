@@ -89,7 +89,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - Managed identity everywhere; no connection-string secrets, no client secrets; Key Vault only when a third-party secret appears.
 - Central Package Management (shared with scripts), NuGet lock files, .slnx, Directory.Build.props, nullable on, warnings as errors, built-in analyzers.
 - Code coverage reported on PRs, not gated.
-- Template tested per switch combination + Microsoft TemplateVerifier snapshots.
+- Template tested per switch combination + Microsoft TemplateVerifier snapshots, with an in-repo directory verifier (MSTest `Assert`); Verify pinned at 28.12.0 (MIT) because Verify 33+ is under a maintenance-fee EULA (S17).
 
 ## Findings (research, Dec 2026 — re-verify during spikes)
 - .NET 11 GA Nov 10 2026 (STS, 2 years); .NET 10 remains LTS (support ends around the same time). Aspire 17 shipped Nov 2026; much of this research cites Aspire 13.x docs.
