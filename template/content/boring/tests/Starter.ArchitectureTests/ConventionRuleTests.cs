@@ -1,8 +1,11 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
+using Starter.Modularity.Jobs;
 using Starter.SharedKernel;
 using Starter.Testing;
 
@@ -62,8 +65,10 @@ public sealed partial class ConventionRuleTests
         using var api = new ApiFactory();
         using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
         using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
-        using var smokeTest = HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", "smoke-test"]);
-        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, smokeTest.Services];
+        // Each job builds its own host with only its own settings: the smoke test, the platform's and the modules' jobs.
+        string[] jobNames = ["smoke-test", .. PlatformJobs.All.Select(job => job.Name), .. ModuleJobs().Select(job => job.Name)];
+        var jobs = jobNames.Select(job => HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", job])).ToList();
+        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
 
         var validatedOnStart = hosts.SelectMany(ValidatedOnStart).ToHashSet();
         Assert.Contains(typeof(Starter.Modularity.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
@@ -78,8 +83,20 @@ public sealed partial class ConventionRuleTests
             ])
             .ToList();
 
+        foreach (var job in jobs)
+        {
+            job.Dispose();
+        }
+
         DependencyRuleTests.AssertNoViolations(violations, "Every options class is validated on start (rule 15).");
     }
+
+    /// <summary>Every module's job descriptions (<c>&lt;Module&gt;Module.Jobs</c>).</summary>
+    private static IEnumerable<JobDescription> ModuleJobs() => SolutionAssemblies.InLayer(Layer.Module)
+        .SelectMany(assembly => assembly.GetExportedTypes())
+        .Select(type => type.GetProperty("Jobs", BindingFlags.Public | BindingFlags.Static)?.GetValue(null))
+        .OfType<IEnumerable<JobDescription>>()
+        .SelectMany(jobs => jobs);
 
     /// <summary>Connection settings that let the hosts register their clients; nothing connects.</summary>
     private static readonly Dictionary<string, string?> FakeWiring = new()
@@ -108,6 +125,48 @@ public sealed partial class ConventionRuleTests
             .ToHashSet();
 
         return types;
+    }
+
+    // Rule 18 (names): our ActivitySources and Meters are named Starter.* (or the host's application name, which is
+    // Starter.<Host>), and our instruments starter.*. Tags are checked at run time by MetricTagRecorder.
+    [TestMethod]
+    public void TelemetryNames_AreUnderTheRootNamespace()
+    {
+        var root = SolutionAssemblies.RootNamespace;
+        var violations = new List<string>();
+        var checkedNames = 0;
+        foreach (var type in SolutionAssemblies.Layers.Keys.SelectMany(assembly => assembly.GetTypes()).Where(type => !type.ContainsGenericParameters))
+        {
+            foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (field.IsLiteral && field.Name == "TelemetryName" && field.GetRawConstantValue() is string constant && !constant.StartsWith($"{root}.", StringComparison.Ordinal))
+                {
+                    violations.Add($"{type.FullName}.{field.Name} = '{constant}' is not {root}.*");
+                }
+
+                if (field.IsLiteral || !(field.FieldType == typeof(ActivitySource) || field.FieldType == typeof(Meter) || typeof(Instrument).IsAssignableFrom(field.FieldType)))
+                {
+                    continue;
+                }
+
+                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle);
+                var (name, expected) = field.GetValue(null) switch
+                {
+                    ActivitySource source => (source.Name, $"{root}."),
+                    Meter meter => (meter.Name, $"{root}."),
+                    Instrument instrument => (instrument.Name, $"{root.ToLowerInvariant()}."),
+                    _ => (null, ""),
+                };
+                checkedNames += name is null ? 0 : 1;
+                if (name is not null && !name.StartsWith(expected, StringComparison.Ordinal))
+                {
+                    violations.Add($"{type.FullName}.{field.Name} is named '{name}', not {expected}*");
+                }
+            }
+        }
+
+        Assert.IsGreaterThan(3, checkedNames, "No telemetry fields were found; this rule would pass vacuously.");
+        DependencyRuleTests.AssertNoViolations(violations, "Telemetry names are under the root namespace (rule 18).");
     }
 
     // Rule 16: every feature-flag constant has [FeatureFlag(Owner, RemoveBy)], and the build fails once RemoveBy has passed.

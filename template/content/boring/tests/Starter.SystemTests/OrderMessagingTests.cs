@@ -79,6 +79,85 @@ public sealed class OrderMessagingTests
             "SELECT COUNT(*) FROM orders.AuditEntries WHERE EntityId = @id AND Action = 'orders.order.confirmed'", ("id", orderId.ToString())));
     }
 
+    [TestMethod]
+    public async Task DeadLetteredMessage_ReplayedByTheJob_IsHandledOnceByItsSubscription()
+    {
+        // The Worker stays stopped until the replay is queued, so the relay can't send the order's own row first.
+        await StopWorkerAsync();
+        Guid orderId;
+        string messageId;
+        await using var client = new ServiceBusClient(await AppFixture.App.GetConnectionStringAsync("messaging", Ct));
+        try
+        {
+            orderId = await PlaceOrderAsync();
+            messageId = await OutboxMessageIdAsync(orderId);
+
+            // What the relay would send, dead-lettered by hand as a consumer giving up on it would.
+            await using var sender = client.CreateSender("orders");
+            await sender.SendMessageAsync(await OutboxCopyAsync(messageId), Ct);
+            await using var receiver = client.CreateReceiver("orders", "orders");
+            var received = await ReceiveAsync(receiver, messageId);
+            await receiver.DeadLetterMessageAsync(received, "test", "dead-lettered by the system test", Ct);
+
+            Assert.AreEqual(0, await AppFixture.RunJobAsync("dlq-replay", Ct));
+        }
+        finally
+        {
+            await RunWorkerCommandAsync(KnownResourceCommands.StartCommand);
+        }
+
+        // The replay carries the original ID, so the consumer's inbox records it once, under the original.
+        await AppFixture.EventuallyAsync(async () => await InboxCountAsync(messageId) == 1, "the Worker to handle the replay", Ct);
+        await using var deadLetters = client.CreateReceiver("orders", "orders", new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
+        Assert.IsFalse(await ContainsAsync(deadLetters, messageId), "The replay job completed the dead letter.");
+        Assert.AreEqual(1, await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM orders.AuditEntries WHERE EntityId = @id AND Action = 'orders.order.confirmed'", ("id", orderId.ToString())));
+    }
+
+    private async Task StopWorkerAsync()
+    {
+        await RunWorkerCommandAsync(KnownResourceCommands.StopCommand);
+        using var stopped = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        stopped.CancelAfter(TimeSpan.FromSeconds(30));
+        await AppFixture.App.ResourceNotifications.WaitForResourceAsync(
+            "worker", [KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.NotStarted], stopped.Token);
+    }
+
+    private async Task<ServiceBusMessage> OutboxCopyAsync(string messageId)
+    {
+        await using var connection = new SqlConnection(await AppFixture.App.GetConnectionStringAsync("app-db", Ct));
+        await connection.OpenAsync(Ct);
+        await using var command = new SqlCommand(
+            "SELECT Type, Payload, OrderingKey, InitiatedBy, TraceParent FROM orders.OutboxMessages WHERE Id = @id", connection);
+        command.Parameters.AddWithValue("id", Guid.Parse(messageId));
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        Assert.IsTrue(await reader.ReadAsync(Ct));
+        return new OutboxMessage
+        {
+            Id = Guid.Parse(messageId),
+            Type = reader.GetString(0),
+            Payload = reader.GetString(1),
+            OrderingKey = reader.GetString(2),
+            InitiatedBy = reader.GetString(3),
+            TraceParent = reader.IsDBNull(4) ? null : reader.GetString(4),
+        }.ToServiceBusMessage();
+    }
+
+    private async Task<ServiceBusReceivedMessage> ReceiveAsync(ServiceBusReceiver receiver, string messageId)
+    {
+        while (true)
+        {
+            var message = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(30), Ct)
+                ?? throw new AssertFailedException($"Message {messageId} never reached the subscription.");
+            if (message.MessageId == messageId)
+            {
+                return message;
+            }
+
+            await receiver.AbandonMessageAsync(message, cancellationToken: Ct);
+        }
+    }
+
     private async Task RunWorkerCommandAsync(string command)
     {
         var resource = AppFixture.App.Services.GetRequiredService<ResourceCommandService>();

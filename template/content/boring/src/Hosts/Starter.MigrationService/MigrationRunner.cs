@@ -9,8 +9,8 @@ namespace Starter.MigrationService;
 
 /// <summary>
 /// In Azure, first writes the shared-settings snapshot (design-configuration.md). Then applies every registered schema's
-/// migrations in registration order (platform first, then each module), joins the app identities to the app_runtime
-/// role (audit grants, design-audit.md), and stops the host so the process exits: exit code 0 on success; an exception
+/// migrations in registration order (platform first, then each module), joins the app and job identities to their
+/// database roles (app_runtime, audit_retention, audit_erase; design-audit.md), and stops the host so the process exits: exit code 0 on success; an exception
 /// fails the run and, in Azure, the job execution.
 /// </summary>
 internal sealed partial class MigrationRunner(
@@ -46,7 +46,10 @@ internal sealed partial class MigrationRunner(
                 await using var connection = new SqlConnection(scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.GetConnectionString());
                 await connection.OpenAsync(stoppingToken);
                 await AppRuntimeRole.EnsureMembersAsync(connection, database.Value.AppPrincipals, stoppingToken);
-                LogRoleMembers(logger, AppRuntimeRole.Name, database.Value.AppPrincipals.Count);
+                foreach (var (role, members) in database.Value.AppPrincipals.CountBy(principal => principal.Role))
+                {
+                    LogRoleMembers(logger, role, members);
+                }
             }
         }
         catch (Exception exception)
@@ -65,7 +68,7 @@ internal sealed partial class MigrationRunner(
     [LoggerMessage(Level = LogLevel.Information, Message = "{Context}: applied {Count} migration(s) {Migrations}")]
     private static partial void LogApplied(ILogger logger, string context, int count, IReadOnlyList<string> migrations);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Role}: {Count} app identit(ies) are members.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Role}: {Count} identit(ies) are members.")]
     private static partial void LogRoleMembers(ILogger logger, string role, int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The migration job failed; the rollout must not continue.")]

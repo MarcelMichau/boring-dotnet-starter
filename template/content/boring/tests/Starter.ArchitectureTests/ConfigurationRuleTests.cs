@@ -109,13 +109,18 @@ public sealed class ConfigurationRuleTests
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
     }
 
-    // The Worker's job mode starts in each Azure environment too (the smoke-test Container Apps Job).
+    // The Worker's job mode starts in each Azure environment too (one Container Apps Job per job). dlq-replay and
+    // audit-erase also need their command-line arguments, given at start.
     [TestMethod]
-    [DataRow("Dev")]
-    [DataRow("Prod")]
-    public async Task SmokeTestJob_AzureEnvironmentSettings_PassStartupValidation(string environment)
+    [DataRow("smoke-test", "Dev")]
+    [DataRow("smoke-test", "Prod")]
+    [DataRow("housekeeping", "Dev")]
+    [DataRow("housekeeping", "Prod")]
+    [DataRow("audit-retention", "Dev")]
+    [DataRow("audit-retention", "Prod")]
+    public async Task Job_AzureEnvironmentSettings_PassStartupValidation(string job, string environment)
     {
-        using var built = HostCapture.Build(HostAssembly("Worker"), s_fakeWiring, environment, ["job", "smoke-test"]);
+        using var built = HostCapture.Build(HostAssembly("Worker"), s_fakeWiring, environment, ["job", job]);
 
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
     }

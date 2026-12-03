@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Starter.Modularity.Jobs;
 
 namespace Starter.Worker.Jobs;
 
@@ -34,7 +35,7 @@ internal sealed partial class SmokeTestOptionsValidator : IValidateOptions<Smoke
 /// Job; a failed execution raises an alert (phase 6). It calls no protected endpoint with a token: assigning app roles
 /// to its identity would need a broader Graph permission (design-api-pipeline.md).
 /// </summary>
-internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptions> options, ILogger<SmokeTest> logger) : IWorkerJob
+internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptions> options, ILogger<SmokeTest> logger) : IJob
 {
     public const string Name = "smoke-test";
 
@@ -102,7 +103,7 @@ internal static class SmokeTestRegistration
             resilience.Retry.MaxRetryAttempts = 6;
             resilience.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(3);
         });
-        builder.Services.AddKeyedTransient<IWorkerJob>(SmokeTest.Name, (provider, _) => provider.GetRequiredService<SmokeTest>());
+        builder.Services.AddKeyedScoped<IJob>(SmokeTest.Name, (provider, _) => provider.GetRequiredService<SmokeTest>());
         return builder;
     }
 }

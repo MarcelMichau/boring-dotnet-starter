@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Starter.Messaging;
 using Starter.Orders.Contracts;
 using Starter.Orders.Contracts.IntegrationEvents;
@@ -41,6 +43,7 @@ public sealed class OrderPlacedConsumerTests
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
         builder.AddOrdersWorker();
+        builder.Logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information);   // Testing's default is Warning
         //#if (workflows)
         builder.Services.AddSingleton<DurableTaskClient>(s_workflows);
         //#endif
@@ -115,6 +118,24 @@ public sealed class OrderPlacedConsumerTests
         var outcome = await DispatchAsync(new IncomingMessage(Guid.NewGuid().ToString(), OrderPlacedV1.Subject, "not json"u8.ToArray(), "someone"));
 
         Assert.IsInstanceOfType<Poison>(outcome.Value);
+    }
+
+    [TestMethod]
+    public async Task OrderPlacedV1_HandlerLogs_CarryTheInitiatorAsEnduserId()
+    {
+        var caller = ApiFactory.NewObjectId();
+        var orderId = await PlaceOrderAsync(caller);
+        var message = await OutboxMessageAsync(orderId);
+        await DispatchAsync(message);
+
+        // A second copy under a new ID: the order is already confirmed, so the consumer logs why it did nothing.
+        var second = await DispatchAsync(message with { MessageId = Guid.NewGuid().ToString() });
+        Assert.IsInstanceOfType<Handled>(second.Value);
+
+        var log = s_worker.Services.GetRequiredService<FakeLogCollector>().GetSnapshot()
+            .Single(record => record.Message.Contains(orderId.ToString(), StringComparison.Ordinal) && record.Message.Contains("not confirmed", StringComparison.Ordinal));
+        var scope = log.Scopes.OfType<IEnumerable<KeyValuePair<string, object?>>>().SelectMany(pairs => pairs).ToList();
+        CollectionAssert.Contains(scope, new KeyValuePair<string, object?>("enduser.id", caller));
     }
 
     private Task<DispatchOutcome> DispatchAsync(IncomingMessage message) =>

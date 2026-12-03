@@ -1,4 +1,5 @@
 using Starter.Messaging;
+using Starter.Modularity.Jobs;
 //#if (sampleModule)
 using Starter.Orders;
 using Starter.Orders.Contracts;
@@ -17,6 +18,14 @@ internal static class Modules
     [
         //#if (sampleModule)
         OrdersModule.Messaging,
+        //#endif
+    ];
+
+    /// <summary>The modules' jobs: one Container Apps Job each (Infrastructure/Jobs.cs).</summary>
+    public static IReadOnlyList<JobDescription> Jobs { get; } =
+    [
+        //#if (sampleModule)
+        .. OrdersModule.Jobs,
         //#endif
     ];
 

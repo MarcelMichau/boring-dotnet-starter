@@ -21,6 +21,7 @@ app.UseExceptionHandler();        // unexpected exceptions -> 500 ProblemDetails
 app.UseStatusCodePages();         // bare 4xx/5xx -> ProblemDetails
 app.UseAppConfigurationRefresh(); // flags + runtime settings refresh from App Configuration in Azure (no-op locally)
 app.UseAuthentication();
+app.UseCallerTelemetry();         // enduser.id, caller type and client app on the request span and its logs
 app.UseAuthorization();
 app.UseRateLimiter();             // after auth: partitions by caller identity
 app.UseRequestTimeouts();

@@ -8,6 +8,7 @@ using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.ServiceBus;
 using Microsoft.Extensions.Hosting;
+using Starter.Modularity.Persistence;
 
 namespace Starter.AppHost.Infrastructure;
 
@@ -119,6 +120,7 @@ internal static class Compute
 
             //#endif
             smokeTest.WithReference(api).WaitFor(api).WithExplicitStart();
+            builder.AddJobs(profile, dependencies, migrations);
             return;
         }
 
@@ -145,11 +147,6 @@ internal static class Compute
 
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
             .WithTelemetryPublisher(telemetry, migrationsIdentity)
-            // The app identities' database users join the role the audit grants are made to (design-audit.md).
-            .WithEnvironment("Database__AppPrincipals__0__Name", apiIdentity.Resource.PrincipalName)
-            .WithEnvironment("Database__AppPrincipals__0__ClientId", apiIdentity.Resource.ClientId)
-            .WithEnvironment("Database__AppPrincipals__1__Name", workerIdentity.Resource.PrincipalName)
-            .WithEnvironment("Database__AppPrincipals__1__ClientId", workerIdentity.Resource.ClientId)
             .PublishAsMigrationJob();
 
         api.WithAzureUserAssignedIdentity(apiIdentity)
@@ -186,6 +183,20 @@ internal static class Compute
                 job.Configuration.ReplicaRetryLimit = 0;   // a failure is a result, not something to retry
             });
 
+
+        // The app and job identities' database users, each in its role (design-audit.md, "Who may write").
+        var principals = new List<DatabasePrincipal>
+        {
+            new(apiIdentity, AppRuntimeRole.Name),
+            new(workerIdentity, AppRuntimeRole.Name),
+        };
+        principals.AddRange(builder.AddJobs(profile, dependencies, migrations));
+        for (var i = 0; i < principals.Count; i++)
+        {
+            migrations.WithEnvironment($"Database__AppPrincipals__{i}__Name", principals[i].Identity.Resource.PrincipalName)
+                .WithEnvironment($"Database__AppPrincipals__{i}__ClientId", principals[i].Identity.Resource.ClientId)
+                .WithEnvironment($"Database__AppPrincipals__{i}__Role", principals[i].Role);
+        }
 
         if (entra is not null)
         {

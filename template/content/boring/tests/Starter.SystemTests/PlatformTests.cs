@@ -34,4 +34,13 @@ public sealed class PlatformTests
             "smoke-test", e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text), TestContext.CancellationToken);
         Assert.AreEqual(0, smokeTest.Snapshot.ExitCode);
     }
+
+    /// <summary>A scheduled job's logic runs when its resource is started (design-testing.md, layer 3).</summary>
+    [TestMethod]
+    [DataRow("housekeeping")]
+    [DataRow("audit-retention")]
+    public async Task ScheduledJob_Started_ExitsWithSuccess(string job)
+    {
+        Assert.AreEqual(0, await AppFixture.RunJobAsync(job, TestContext.CancellationToken));
+    }
 }

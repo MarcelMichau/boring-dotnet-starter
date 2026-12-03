@@ -2,6 +2,7 @@
   <!-- Layer 1 for the platform code: building blocks and the service defaults. No Docker (design-testing.md). -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Telemetry.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />

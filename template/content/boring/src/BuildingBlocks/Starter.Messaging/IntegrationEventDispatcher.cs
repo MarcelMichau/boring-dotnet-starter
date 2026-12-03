@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Starter.SharedKernel;
 
@@ -20,7 +21,8 @@ public sealed class IntegrationEventDispatcher(
     IServiceScopeFactory scopes,
     IHostEnvironment environment,
     IOptions<MessagingOptions> options,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<IntegrationEventDispatcher> logger)
 {
     public const string TelemetryName = "Starter.Messaging";
 
@@ -41,7 +43,13 @@ public sealed class IntegrationEventDispatcher(
         activity?.SetTag("enduser.id", message.InitiatedBy);
 
         var started = clock.GetTimestamp();
-        var outcome = await DispatchCoreAsync(module, message, cancellationToken);
+        DispatchOutcome outcome;
+        // The initiator on every log line of the handling, as on the span (design-observability.md).
+        using (logger.BeginScope<KeyValuePair<string, object?>[]>([new("enduser.id", message.InitiatedBy)]))
+        {
+            outcome = await DispatchCoreAsync(module, message, cancellationToken);
+        }
+
         var outcomeName = outcome switch
         {
             Handled => "handled",

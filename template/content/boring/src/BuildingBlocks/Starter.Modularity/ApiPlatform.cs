@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
@@ -93,7 +94,7 @@ public static class ApiPlatform
 
     /// <summary>
     /// The versioned route group every module maps its endpoints into (<c>api.MapOrders()</c>): <c>/v{version}</c>,
-    /// an authenticated caller, the per-caller rate limit, and caller identity on the request span.
+    /// an authenticated caller and the per-caller rate limit.
     /// </summary>
     public static RouteGroupBuilder MapApi(this IEndpointRouteBuilder endpoints)
     {
@@ -103,12 +104,41 @@ public static class ApiPlatform
             .MapGroup("/v{version:apiVersion}")
             .HasApiVersion(V1)
             .RequireAuthorization()
-            .RequireRateLimiting(PerCallerRateLimitPolicy)
-            .AddEndpointFilter(async (context, next) =>
+            .RequireRateLimiting(PerCallerRateLimitPolicy);
+    }
+
+    /// <summary>
+    /// Caller identity in telemetry (design-observability.md, "Caller identity on spans and logs"): <c>enduser.id</c>
+    /// (the caller's <c>oid</c>), caller type and client app on the request span, and the same values as a logging
+    /// scope around the rest of the pipeline, so every log line of the request carries them (as custom dimensions in
+    /// Application Insights, S12). Place right after <c>UseAuthentication</c>; anonymous requests pass through.
+    /// </summary>
+    public static IApplicationBuilder UseCallerTelemetry(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("Starter.Caller");
+        return app.Use(async (http, next) =>
+        {
+            if (CurrentActor.FromToken(http.User) is not { } caller)
             {
-                TagCaller(context.HttpContext);
-                return await next(context);
-            });
+                await next(http);
+                return;
+            }
+
+            var tags = CallerTags(caller);
+            if (Activity.Current is { } activity)
+            {
+                foreach (var (key, value) in tags)
+                {
+                    activity.SetTag(key, value);
+                }
+            }
+
+            using (logger.BeginScope(tags))
+            {
+                await next(http);
+            }
+        });
     }
 
     /// <summary>
@@ -214,16 +244,10 @@ public static class ApiPlatform
         });
     }
 
-    /// <summary><c>enduser.id</c> (caller <c>oid</c>), caller type and client app on the request span (design-observability.md).</summary>
-    private static void TagCaller(HttpContext http)
-    {
-        if (Activity.Current is not { } activity || CurrentActor.FromToken(http.User) is not { } caller)
-        {
-            return;
-        }
-
-        activity.SetTag("enduser.id", caller.Id);
-        activity.SetTag("starter.caller.type", caller.Type == ActorType.User ? "user" : "service");
-        activity.SetTag("starter.caller.client_app_id", caller.ClientAppId);
-    }
+    private static KeyValuePair<string, object?>[] CallerTags(Actor caller) =>
+    [
+        new("enduser.id", caller.Id),
+        new("starter.caller.type", caller.Type == ActorType.User ? "user" : "service"),
+        new("starter.caller.client_app_id", caller.ClientAppId),
+    ];
 }

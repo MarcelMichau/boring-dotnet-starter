@@ -14,6 +14,7 @@ namespace Starter.Orders.IntegrationTests;
 public static class OrdersApi
 {
     private static SqlServerFixture? s_sql;
+    private static MetricTagRecorder? s_metrics;
     private static ApiFactory? s_api;
 
     public static ApiFactory Api => s_api ?? throw new InvalidOperationException("The assembly fixture didn't start.");
@@ -24,6 +25,7 @@ public static class OrdersApi
     public static async Task StartAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        s_metrics = new MetricTagRecorder();   // rule 18 over every test in the assembly
         try
         {
             s_sql = await SqlServerFixture.StartAsync<TestAppHost.TestAppHost>(context.CancellationToken);
@@ -44,6 +46,10 @@ public static class OrdersApi
     [AssemblyCleanup]
     public static async Task StopAsync()
     {
+        var violations = s_metrics?.Violations ?? [];
+        s_metrics?.Dispose();
+        s_metrics = null;
+
         if (s_api is not null)
         {
             await s_api.DisposeAsync();
@@ -54,6 +60,11 @@ public static class OrdersApi
         {
             await s_sql.DisposeAsync();
             s_sql = null;
+        }
+
+        if (violations.Count > 0)
+        {
+            throw new AssertFailedException($"Metrics keep to rule 18 (starter.* names, allow-listed tags):{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
         }
     }
 

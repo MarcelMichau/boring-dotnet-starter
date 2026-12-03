@@ -1,5 +1,9 @@
 using System.Diagnostics;
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Starter.Orders.Contracts;
 using Starter.Testing;
 
@@ -75,6 +79,25 @@ public sealed class ApiPlatformTests
 
         // The server stops the request activity after the client has the response, so wait for it.
         await tagged.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
+    [TestMethod]
+    public async Task AnyEndpoint_AuthenticatedCaller_LogsCarryEnduserId()
+    {
+        var caller = ApiFactory.NewObjectId();
+        using var api = OrdersApi.Api.WithWebHostBuilder(host => host.ConfigureLogging(logging =>
+            logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information)));   // Testing's default is Warning
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.ForUser(caller, OrdersPermissions.Read));
+
+        using var response = await client.GetAsync(new Uri($"/v1/orders/{Guid.NewGuid()}", UriKind.Relative), Ct);
+
+        // ASP.NET Core's endpoint log runs inside UseCallerTelemetry's scope.
+        var executing = api.Services.GetRequiredService<FakeLogCollector>().GetSnapshot()
+            .First(record => record.Category == "Microsoft.AspNetCore.Routing.EndpointMiddleware");
+        var scope = executing.Scopes.OfType<IEnumerable<KeyValuePair<string, object?>>>().SelectMany(pairs => pairs).ToList();
+        CollectionAssert.Contains(scope, new KeyValuePair<string, object?>("enduser.id", caller));
+        CollectionAssert.Contains(scope, new KeyValuePair<string, object?>("starter.caller.type", "user"));
     }
 
     [TestMethod]

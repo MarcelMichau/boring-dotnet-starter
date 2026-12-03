@@ -45,6 +45,12 @@ public static class AppFixture
             }
         });
 
+        //#if (sampleModule)
+        // dlq-replay's arguments, which Container Apps passes at start (runbooks.md); locally its settings.
+        var replay = builder.Resources.OfType<IResourceWithEnvironment>().Single(resource => resource.Name == "dlq-replay");
+        builder.CreateResourceBuilder(replay).WithEnvironment("DeadLetterReplay__Subscription", "orders/orders");
+
+        //#endif
         s_app = await builder.BuildAsync(timeout.Token);
         try
         {
@@ -67,6 +73,16 @@ public static class AppFixture
             await s_app.DisposeAsync();
             s_app = null;
         }
+    }
+
+    /// <summary>Starts a job resource (explicit start locally) and returns its exit code.</summary>
+    public static async Task<int?> RunJobAsync(string job, CancellationToken cancellationToken)
+    {
+        var started = await App.ResourceCommands.ExecuteCommandAsync(job, KnownResourceCommands.StartCommand, cancellationToken);
+        Assert.IsTrue(started.Success, started.Message);
+        var finished = await App.ResourceNotifications.WaitForResourceAsync(
+            job, e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text), cancellationToken);
+        return finished.Snapshot.ExitCode;
     }
 
     /// <summary>An API client calling as a user with the given scopes.</summary>

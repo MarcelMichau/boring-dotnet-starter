@@ -20,8 +20,10 @@ using Starter.Orders.Features.ExpediteOrder;
 using Starter.Orders.Features.GetOrder;
 using Starter.Orders.Features.GetOrderAudit;
 using Starter.Orders.Features.PlaceOrder;
+using Starter.Modularity.Jobs;
 using Starter.Orders.IntegrationEvents.Consuming;
 using Starter.Orders.IntegrationEvents.Publishing;
+using Starter.Orders.Jobs;
 using Starter.Orders.Persistence;
 //#if (workflows)
 using Starter.Orders.Workflows;
@@ -43,6 +45,12 @@ public static class OrdersModule
     public static MessagingDescription Messaging { get; } = new(
         Topic: Name,
         Subscriptions: [new SubscriptionDescription(Topic: Name, Name: Name, Subjects: [OrderPlacedV1.Subject])]);
+
+    /// <summary>The module's jobs: the AppHost declares a Container Apps Job for each, the Worker runs them.</summary>
+    public static IReadOnlyList<JobDescription> Jobs { get; } =
+    [
+        new(ExpireUnpaidOrdersJob.Name, Schedule: "15 * * * *", JobAccess.Database),
+    ];
 
     /// <summary>The API's registration: endpoints' handlers, options, persistence, outbox publishing.</summary>
     public static IHostApplicationBuilder AddOrders(this IHostApplicationBuilder builder)
@@ -82,6 +90,22 @@ public static class OrdersModule
         //#if (workflows)
         builder.Services.AddScoped<IDomainEventHandler<OrderConfirmed>, StartFulfilmentWhenConfirmed>();
         //#endif
+        return builder;
+    }
+
+    /// <summary>The Worker's job host: the named job from <see cref="Jobs"/> and what it needs.</summary>
+    public static IHostApplicationBuilder AddOrdersJob(this IHostApplicationBuilder builder, string name)
+    {
+        AddCore(builder);
+        switch (name)
+        {
+            case ExpireUnpaidOrdersJob.Name:
+                builder.Services.AddJob<ExpireUnpaidOrdersJob>(name);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(name), name, "Orders has no job with this name.");
+        }
+
         return builder;
     }
 
