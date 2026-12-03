@@ -2,7 +2,7 @@
 
 A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries and patterns first, Azure as the only target, Aspire wherever possible. One API + one Worker, structured as a modular monolith that scales to large, complex domains.
 
-**Current phase: building the template** (8-phase plan; phase 1, the skeleton, and phase 2, the Orders sample module, are done). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
+**Current phase: building the template** (8-phase plan; phases 1–4 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings; see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
 
 ## Where things are
 - `docs/design/decisions.md` — the single summary of every decision, default and research finding. Start here.

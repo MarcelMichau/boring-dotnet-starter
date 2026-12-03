@@ -42,7 +42,13 @@ run_case() {
   for s in scripts/*.cs; do
     if dotnet build "$s" -v q > script.log 2>&1; then printf '%s ok (%s); ' "$s" "$(file -b "$s" | sed 's/, ASCII text//')"; else cat script.log; fail=1; fi
   done; echo
-  dotnet scripts/bootstrap.cs -- --environment dev --what-if 2>&1 | head -1
+  # The scripts' planning paths, with fake IDs: no Azure or GitHub calls (bootstrap runs aspire publish for the roles).
+  local fake="--subscription 00000000-0000-0000-0000-000000000001 --tenant 00000000-0000-0000-0000-000000000002"
+  dotnet tool restore > tools.log 2>&1 || { cat tools.log; fail=1; }
+  dotnet scripts/bootstrap.cs -- --environment dev $fake --location westeurope --oidc-subject repo:acme/shop:environment:dev --what-if > bootstrap.log 2>&1 \
+    && grep -E "roles the AppHost grants|What-if" bootstrap.log | cut -c1-90 || { cat bootstrap.log; fail=1; }
+  dotnet scripts/teardown.cs -- --environment prod $fake --what-if > teardown.log 2>&1 && grep -E "What-if" teardown.log || { cat teardown.log; fail=1; }
+  dotnet scripts/dev-token.cs -- --role Orders.Read.All --what-if > dev-token.log 2>&1 && grep -cE "user-jwts create" dev-token.log | sed 's/^/dev-token what-if lines: /' || { cat dev-token.log; fail=1; }
 }
 
 run_case default
