@@ -19,7 +19,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();        // unexpected exceptions -> 500 ProblemDetails
 app.UseStatusCodePages();         // bare 4xx/5xx -> ProblemDetails
-app.UseFeatureFlagRefresh();      // App Configuration flag refresh in Azure (no-op locally)
+app.UseAppConfigurationRefresh(); // flags + runtime settings refresh from App Configuration in Azure (no-op locally)
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();             // after auth: partitions by caller identity

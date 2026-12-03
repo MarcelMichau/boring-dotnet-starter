@@ -48,6 +48,7 @@ src/
 tests/
   Starter.Testing/                       # shared helpers: SQL fixture, token minting, API factory, auth-matrix
   Starter.ArchitectureTests/             # ArchUnitNET + endpoint-metadata rules
+  Starter.BuildingBlocks.Tests/          # unit: building blocks + service defaults
   Starter.ContractTests/                 # OpenAPI drift, event-schema compatibility
   Modules/Orders/
     Starter.Orders.Tests/                # unit: domain

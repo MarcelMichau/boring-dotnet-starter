@@ -94,3 +94,28 @@ PROBE
   cp /tmp/ordersfeatures.cs.bak "$o/OrdersFeatures.cs"; rm -f /tmp/ordersfeatures.cs.bak
   dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
 fi
+
+echo "### 11. A shared setting also set in a host's appsettings (shared vs host keys)"
+w="src/Hosts/$NS.Worker/appsettings.Dev.json"
+cp "$w" /tmp/worker-dev.json.bak
+printf '{\n  "AzureMonitor": { "SamplingRatio": 0.5 }\n}\n' > "$w"
+arch_test | grep -E "failed SharedSettings_|AzureMonitor:SamplingRatio is in|failed:" | head -3
+cp /tmp/worker-dev.json.bak "$w"; rm -f /tmp/worker-dev.json.bak
+
+echo "### 12. A runtime setting in appsettings.Prod.json (runtime settings come only from App Configuration in Azure)"
+a="src/Hosts/$NS.Api/appsettings.Prod.json"
+cp "$a" /tmp/api-prod.json.bak
+printf '{\n  "Runtime": { "Probe": { "Limit": 5 } }\n}\n' > "$a"
+arch_test | grep -E "failed RuntimeSettings_|sets Runtime:Probe:Limit|failed:" | head -3
+
+echo "### 13. An invalid value in appsettings.Prod.json (Api/Prod startup test)"
+printf '{\n  "Api": { "RequestTimeout": "00:10:00" }\n}\n' > "$a"
+arch_test | grep -E "failed Host_AzureEnvironmentSettings|RequestTimeout|failed:" | head -3
+cp /tmp/api-prod.json.bak "$a"; rm -f /tmp/api-prod.json.bak
+
+echo "### 14. A runtime options class read through IOptions<T> and never registered with AddRuntimeOptions"
+f="src/BuildingBlocks/$NS.Modularity/Probe.cs"
+printf 'using Microsoft.Extensions.Options;\nnamespace %s.Modularity;\ninternal sealed class ProbeRuntimeOptions { public int Limit { get; set; } }\ninternal sealed class ProbeReader(IOptions<ProbeRuntimeOptions> options) { public int Limit => options.Value.Limit; }\n' "$NS" > "$f"
+arch_test | grep -E "failed RuntimeOptions_|ProbeRuntimeOptions is not registered|takes IOptions|failed:" | head -4
+rm -f "$f"
+dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"

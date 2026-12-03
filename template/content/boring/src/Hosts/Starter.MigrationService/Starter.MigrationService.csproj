@@ -12,6 +12,11 @@
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Writes the shared-settings snapshot to App Configuration (no Aspire client integration exists for it). -->
+    <PackageReference Include="Azure.Data.AppConfiguration" />
+    <PackageReference Include="Azure.Identity" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
   </ItemGroup>

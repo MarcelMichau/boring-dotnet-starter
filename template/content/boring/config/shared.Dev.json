@@ -1,0 +1,6 @@
+{
+  "AzureMonitor": {
+    // Dev keeps every trace (design-observability.md, "Sampling"); prod keeps the distro's rate-limited default.
+    "SamplingRatio": 1.0
+  }
+}

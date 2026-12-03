@@ -88,7 +88,7 @@ Take the first answer that applies:
 - Architecture test: every `*Options` class has a validator registered with `ValidateOnStart`.
 
 ## Feature flags — built on Microsoft.FeatureManagement
-**Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware. The MigrationService writes the shared-settings snapshot with `Azure.Data.AppConfiguration` (Aspire's `AddAzureAppConfigurationClient`).
+**Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware. The MigrationService writes the shared-settings snapshot with `Azure.Data.AppConfiguration`. Aspire has no client integration for it, so the job creates the `ConfigurationClient` itself with `DefaultAzureCredential`, the credential Aspire's provider integration uses (phase 4).
 
 **Registration** (in `Starter.Modularity`, shared by API and Worker)
 ```csharp
@@ -170,13 +170,13 @@ builder.Services
 - A revision rollback doesn't roll back runtime settings. That is intended: they belong to the environment, not to a release.
 
 **Refresh**
-- `ConfigureRefresh(refresh => refresh.RegisterAll())` on the `Runtime:*` selection with the same 30-second interval, driven by the existing triggers (API middleware, Worker refresh loop). Phase 4 checks that `RegisterAll` covers only the selected key-values and leaves the immutable snapshot alone.
+- `ConfigureRefresh(refresh => refresh.RegisterAll())` on the `Runtime:*` selection with the same 30-second interval, driven by the existing triggers (API middleware, Worker refresh loop). `RegisterAll` checks only key-value selections for changes; snapshot selections have no change detection (provider 8.6.1 source, verified in phase 4). A detected change reloads every selection, the snapshot included, which returns the same values.
 
 **Code**
 - Each runtime setting is an options class named `*RuntimeOptions`, registered with one helper, `AddRuntimeOptions<T>(section)`, and bound to its `Runtime:<Module>:…` section with the source-generated validator.
 - **Validation keeps the last valid value.** The options library alone would throw `OptionsValidationException` every time an invalid value is read after a refresh. A portal typo would then fail requests with 500s and fail Worker messages until they dead-letter. Instead:
   - At startup, an invalid value fails the revision (`ValidateOnStart`), like other options. The previous revision keeps serving.
-  - On refresh, the helper binds and validates the new section. A valid value replaces the current one. An invalid value is rejected: the app keeps the last valid value, logs a warning that names the key and the validation errors, and increments `starter.runtime_settings.rejected` (dimension: options type).
+  - On refresh, the helper binds and validates the new section. A valid value replaces the current one. An invalid value is rejected: the app keeps the last valid value, logs a warning that names the key and the validation errors, and increments `starter.runtime_settings.rejected` (dimension: options type). Each edit is applied or rejected once: the helper processes the section only when its own key-values changed, because one reload raises several change notifications.
   - Alert #10 ("Runtime setting rejected": counter > 0, Sev3 in prod and dev) links to the runbook. The fix is to correct the value in the store. Until then the app keeps working on the old value.
 - Code reads `IRuntimeOptions<T>.CurrentValue` (our interface, the same shape as `IOptionsMonitor<T>`), reading it once per operation. Reading `IOptions<T>`, `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` of a runtime options class would bypass the fallback.
 
@@ -207,5 +207,5 @@ builder.Services
 - A test asserts that an undefined flag evaluates to off.
 - Architecture tests: options validated on start; flag constants have `Owner` + `RemoveBy` and none are past due; no `IsDevelopment()` outside Hosts (analyzer); no key in both `config/shared*.json` and a host's `appsettings*.json`.
 - Startup test per host: the app starts with `appsettings.Dev.json` + `config/shared.Dev.json` and with `appsettings.Prod.json` + `config/shared.Prod.json`, plus fake wiring values.
-- Unit tests: the AppHost and the MigrationService compute the same snapshot name for the same files; flattening matches the JSON configuration provider.
+- Unit tests (`Starter.BuildingBlocks.Tests`): the AppHost and the MigrationService compute the snapshot name with the same `SharedSettings` code; the name depends only on the key-values; flattening matches the JSON configuration provider. An environment with no shared settings has no snapshot: the AppHost sets no `SharedSettings__Snapshot` and the job writes nothing.
 - Phase 4 verifies in Azure (dev) that the job creates the snapshot over the private endpoint, that a settings-only change creates new revisions, and that an older revision still reads its own snapshot.

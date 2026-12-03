@@ -25,8 +25,21 @@ public static class Extensions
     /// <summary>Outbox, dispatch and inbox spans and the <c>starter.messaging.*</c> metrics (design-observability.md).</summary>
     private const string MessagingTelemetry = "Starter.Messaging";
 
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
+    /// <summary>Runtime-setting rejections (<c>starter.runtime_settings.rejected</c>, design-configuration.md).</summary>
+    private const string ConfigurationTelemetry = "Starter.Configuration";
+
+    /// <summary>
+    /// Adds the service defaults. Configuration comes first (shared settings, runtime settings and flags; see
+    /// <see cref="AppConfiguration"/>), so everything after it, telemetry included, sees the shared settings.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="sharedSettingsFromFiles">
+    /// Read shared settings from <c>config/shared*.json</c> even in Azure, without App Configuration as a source. Only
+    /// the MigrationService passes true: it writes the snapshot the other hosts load.
+    /// </param>
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, bool sharedSettingsFromFiles = false) where TBuilder : IHostApplicationBuilder
     {
+        builder.AddAppConfiguration(sharedSettingsFromFiles);
         builder.ConfigureOpenTelemetry();
         builder.AddDefaultHealthChecks();
 
@@ -51,6 +64,7 @@ public static class Extensions
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics
                 .AddMeter(MessagingTelemetry)
+                .AddMeter(ConfigurationTelemetry)
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation())
@@ -70,8 +84,8 @@ public static class Extensions
         }
 
         // Azure: the Azure Monitor OpenTelemetry Distro to Application Insights (the AppHost injects the connection
-        // string). Prod keeps the distro's rate-limited sampling; appsettings.Dev.json sets AzureMonitor:SamplingRatio
-        // to 1.0, which replaces it (design-observability.md, "Sampling"). Entra-only ingestion waits for spike S12.
+        // string). Prod keeps the distro's rate-limited sampling; the shared setting AzureMonitor:SamplingRatio
+        // (config/shared.Dev.json: 1.0) replaces it (design-observability.md, "Sampling"). Entra-only ingestion waits for spike S12.
         if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
         {
             var samplingRatio = builder.Configuration.GetValue<float?>("AzureMonitor:SamplingRatio");

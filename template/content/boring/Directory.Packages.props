@@ -47,6 +47,12 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Configuration">
+    <!-- The MigrationService writes the shared-settings snapshot (design-configuration.md). -->
+    <PackageVersion Include="Azure.Data.AppConfiguration" Version="1.11.2" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Data">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
@@ -75,6 +81,7 @@
 
   <ItemGroup Label="Testing">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
   </ItemGroup>

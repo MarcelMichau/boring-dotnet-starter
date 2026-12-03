@@ -23,6 +23,7 @@ Scope: what is tested where, with which tools, how tests get real dependencies, 
 tests/
   Starter.Testing/                       # shared helpers (class library, not a test project)
   Starter.ArchitectureTests/             # structure & conventions (ArchUnitNET) — no Docker
+  Starter.BuildingBlocks.Tests/          # unit: building blocks + service defaults — no Docker
   Starter.ContractTests/                 # OpenAPI + integration-event schemas  — no Docker
   Modules/Orders/
     Starter.Orders.Tests/                # unit: domain                         — no Docker

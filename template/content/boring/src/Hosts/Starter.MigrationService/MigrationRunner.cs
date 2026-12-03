@@ -8,8 +8,10 @@ using Starter.Modularity.Persistence;
 namespace Starter.MigrationService;
 
 /// <summary>
-/// Applies every registered schema's migrations in registration order (platform first, then each module), joins the
-/// app identities to the app_runtime role (audit grants, design-audit.md), then stops the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job execution.
+/// In Azure, first writes the shared-settings snapshot (design-configuration.md). Then applies every registered schema's
+/// migrations in registration order (platform first, then each module), joins the app identities to the app_runtime
+/// role (audit grants, design-audit.md), and stops the host so the process exits: exit code 0 on success; an exception
+/// fails the run and, in Azure, the job execution.
 /// </summary>
 internal sealed partial class MigrationRunner(
     IEnumerable<IDatabaseMigration> migrations,
@@ -26,6 +28,12 @@ internal sealed partial class MigrationRunner(
 
         try
         {
+            // Azure: the shared-settings snapshot the new revisions load, before anything else changes.
+            if (services.GetService<SharedSettingsSnapshot>() is { } sharedSettings)
+            {
+                await sharedSettings.EnsureAsync(stoppingToken);
+            }
+
             foreach (var migration in migrations)
             {
                 var applied = await migration.ApplyAsync(services, stoppingToken);
@@ -60,6 +68,6 @@ internal sealed partial class MigrationRunner(
     [LoggerMessage(Level = LogLevel.Information, Message = "{Role}: {Count} app identit(ies) are members.")]
     private static partial void LogRoleMembers(ILogger logger, string role, int count);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Migrations failed; the rollout must not continue.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The migration job failed; the rollout must not continue.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 }

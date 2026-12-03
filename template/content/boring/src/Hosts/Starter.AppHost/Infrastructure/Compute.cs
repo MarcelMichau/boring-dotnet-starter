@@ -7,6 +7,7 @@ using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.ServiceBus;
+using Microsoft.Extensions.Hosting;
 
 namespace Starter.AppHost.Infrastructure;
 
@@ -100,6 +101,23 @@ internal static class Compute
         var workerIdentity = builder.AddAzureUserAssignedIdentity("worker-identity");
         var migrationsIdentity = builder.AddAzureUserAssignedIdentity("migrations-identity");
 
+        // Shared settings (design-configuration.md): every app gets the snapshot name, so a settings-only change gives
+        // every app a new revision. The migration job writes the snapshot, so it alone gets Data Owner.
+        var sharedSettings = SharedSettings.SnapshotNameFor(SharedSettings.Read(profile.AppEnvironment));
+        if (sharedSettings is not null)
+        {
+            foreach (var app in new IResourceBuilder<IResourceWithEnvironment>[] { migrations, api, worker })
+            {
+                app.WithEnvironment("SharedSettings__Snapshot", sharedSettings);
+            }
+        }
+
+        if (configuration.AppConfiguration is { } appConfiguration)
+        {
+            migrations.WithReference(appConfiguration)
+                .WithRoleAssignments(appConfiguration, AppConfigurationBuiltInRole.AppConfigurationDataOwner);
+        }
+
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
             // The app identities' database users join the role the audit grants are made to (design-audit.md).
             .WithEnvironment("Database__AppPrincipals__0__Name", apiIdentity.Resource.PrincipalName)
@@ -162,7 +180,10 @@ internal static class Compute
             });
         });
 
-    /// <summary>App Configuration Data Reader (flags) and Key Vault Secrets User; nothing else on either store.</summary>
+    /// <summary>
+    /// App Configuration Data Reader (flags, runtime settings and the shared-settings snapshot) and Key Vault Secrets
+    /// User; nothing else on either store.
+    /// </summary>
     private static IResourceBuilder<T> WithReadOnlyConfiguration<T>(this IResourceBuilder<T> app, ConfigurationStores stores)
         where T : IResourceWithEnvironment
     {

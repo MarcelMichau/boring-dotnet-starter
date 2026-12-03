@@ -1,0 +1,6 @@
+{
+  // Shared settings: read by more than one host (design-configuration.md, "Where does a setting go?").
+  // Locally and in tests every host reads this file and config/shared.{Environment}.json directly. In Azure the
+  // MigrationService job writes them to App Configuration as one immutable snapshot per settings version, and each
+  // app revision loads its own snapshot at startup. A key lives here or in a host's appsettings*.json, never both.
+}

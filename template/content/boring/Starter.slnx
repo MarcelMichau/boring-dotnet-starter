@@ -9,6 +9,14 @@
     <File Path="NuGet.config" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/config/">
+    <File Path="config/shared.Dev.json" />
+    <File Path="config/shared.json" />
+    <File Path="config/shared.Prod.json" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/runbooks.md" />
+  </Folder>
   <Folder Name="/scripts/">
     <File Path="scripts/bootstrap.cs" />
     <File Path="scripts/dev-token.cs" />
@@ -37,6 +45,7 @@
   <!--#endif -->
   <Folder Name="/tests/">
     <Project Path="tests/Starter.ArchitectureTests/Starter.ArchitectureTests.csproj" />
+    <Project Path="tests/Starter.BuildingBlocks.Tests/Starter.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Starter.SystemTests/Starter.SystemTests.csproj" />
     <Project Path="tests/Starter.TestAppHost/Starter.TestAppHost.csproj" />
     <Project Path="tests/Starter.Testing/Starter.Testing.csproj" />

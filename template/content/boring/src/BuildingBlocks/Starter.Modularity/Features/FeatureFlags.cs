@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Metadata;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.AzureAppConfiguration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -38,30 +37,22 @@ public sealed record RequiredFeatureMetadata(string Feature);
 /// </summary>
 public static class FeatureFlags
 {
-    /// <summary>The connection name the AppHost wires in Azure (<c>ConnectionStrings__config</c>).</summary>
-    public const string ConnectionName = "config";
-
-    /// <summary>How often flags refresh from App Configuration (the library's default).</summary>
+    /// <summary>How often the Worker's loop asks App Configuration to refresh (the provider's own interval is the same).</summary>
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// A key no one writes. App Configuration holds feature flags only; selecting this keeps the provider from loading
-    /// every unlabelled key-value, which it does by default. Gap filled: the provider has no "flags only" switch.
-    /// </summary>
-    internal const string NoKeyValues = "__feature-flags-only__";
 
     /// <summary>
     /// The Worker's registration. The built-in <c>ContextualTargetingFilter</c> serves Microsoft.Targeting when code passes
     /// a <c>TargetingContext</c> (e.g. built from a message's <c>initiated-by</c>); otherwise flags evaluate without one.
-    /// In Azure, flags come from App Configuration and a background loop refreshes them (no requests drive it here).
+    /// In Azure, the service defaults add App Configuration (flags and runtime settings) and a background loop
+    /// refreshes it, since no requests drive refresh here.
     /// </summary>
     public static IHostApplicationBuilder AddFeatureFlags(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddFeatureManagement();
-        if (builder.AddAppConfigurationFlags())
+        if (builder.Services.Any(service => service.ServiceType == typeof(IConfigurationRefresherProvider)))
         {
-            builder.Services.AddHostedService<FeatureFlagRefresher>();
+            builder.Services.AddHostedService<AppConfigurationRefresher>();
         }
 
         return builder;
@@ -69,39 +60,22 @@ public static class FeatureFlags
 
     /// <summary>
     /// The API's registration: <c>TargetingFilter</c> with the caller's Entra identity (called by AddApiPlatform). In
-    /// Azure, flags come from App Configuration and requests trigger refresh (<see cref="UseFeatureFlagRefresh"/>).
+    /// Azure, requests trigger App Configuration refresh (<see cref="UseAppConfigurationRefresh"/>).
     /// </summary>
     internal static IHostApplicationBuilder AddApiFeatureFlags(this IHostApplicationBuilder builder)
     {
         builder.Services.AddFeatureManagement().WithTargeting<EntraTargetingContextAccessor>();
-        builder.AddAppConfigurationFlags();
         return builder;
     }
 
-    /// <summary>Request-driven flag refresh from App Configuration; nothing when flags come from appsettings (local, tests).</summary>
-    public static IApplicationBuilder UseFeatureFlagRefresh(this IApplicationBuilder app)
+    /// <summary>
+    /// Request-driven refresh of App Configuration flags and runtime settings; nothing when the host has no App
+    /// Configuration source (local, tests), where both come from appsettings and test configuration.
+    /// </summary>
+    public static IApplicationBuilder UseAppConfigurationRefresh(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
         return app.ApplicationServices.GetService<IConfigurationRefresherProvider>() is null ? app : app.UseAzureAppConfiguration();
-    }
-
-    /// <summary>
-    /// Azure App Configuration as a source of feature flags only (Microsoft Feature Management schema), through Aspire's
-    /// client integration with the app's managed identity. Dev and prod only: locally and in tests flags come from
-    /// the <c>feature_management</c> section in appsettings. Returns whether it was added.
-    /// </summary>
-    private static bool AddAppConfigurationFlags(this IHostApplicationBuilder builder)
-    {
-        if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(ConnectionName)))
-        {
-            return false;
-        }
-
-        builder.AddAzureAppConfiguration(ConnectionName, configureOptions: options => options
-            .Select(NoKeyValues)
-            .UseFeatureFlags(flags => flags.SetRefreshInterval(RefreshInterval)));
-        builder.Services.AddAzureAppConfiguration();
-        return true;
     }
 
     /// <summary>
@@ -148,10 +122,11 @@ internal sealed class EntraTargetingContextAccessor(IHttpContextAccessor httpCon
 }
 
 /// <summary>
-/// Refreshes App Configuration flags in hosts without requests (the Worker). Gap filled: the library's refresh is
-/// triggered by middleware or explicit <c>TryRefreshAsync</c> calls (design-configuration.md, "Refresh").
+/// Refreshes App Configuration flags and runtime settings in hosts without requests (the Worker). Gap filled: the
+/// library's refresh is triggered by middleware or explicit <c>TryRefreshAsync</c> calls (design-configuration.md,
+/// "Refresh"). The shared-settings snapshot never changes, so refresh leaves it alone.
 /// </summary>
-internal sealed partial class FeatureFlagRefresher(IConfigurationRefresherProvider refreshers, TimeProvider clock, ILogger<FeatureFlagRefresher> logger)
+internal sealed partial class AppConfigurationRefresher(IConfigurationRefresherProvider refreshers, TimeProvider clock, ILogger<AppConfigurationRefresher> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -169,6 +144,6 @@ internal sealed partial class FeatureFlagRefresher(IConfigurationRefresherProvid
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing feature flags from {Endpoint} failed; keeping the last values.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing flags and runtime settings from {Endpoint} failed; keeping the last values.")]
     private static partial void LogRefreshFailed(ILogger logger, Uri? endpoint);
 }
