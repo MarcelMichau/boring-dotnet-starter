@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);ASPIREPIPELINES001;ASPIREAZURE001;ASPIRECOMPUTE001;ASPIREAZURE003;ASPIREDURABLETASK001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.AppContainers" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.ApplicationInsights" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.OperationalInsights" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.AppConfiguration" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Azure.Functions" Version="17.0.0" />
+  </ItemGroup>
+</Project>

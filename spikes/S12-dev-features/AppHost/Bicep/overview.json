@@ -1,0 +1,72 @@
+{
+  "title": "Spike overview",
+  "uid": "spike-overview",
+  "schemaVersion": 39,
+  "time": { "from": "now-3h", "to": "now" },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      { "name": "ds", "label": "Data source", "type": "datasource", "query": "grafana-azure-monitor-datasource", "current": {} }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Messages handled per module",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "${ds}" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "customMetrics\n| where $__timeFilter(timestamp)\n| where name == 'starter.messaging.handled'\n| extend module = tostring(customDimensions.module)\n| summarize handled = sum(valueSum) by bin(timestamp, 1m), module\n| order by timestamp asc",
+            "resources": [ "__APPINSIGHTS_ID__" ],
+            "resultFormat": "time_series"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Outbox pending",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "${ds}" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "customMetrics\n| where $__timeFilter(timestamp)\n| where name == 'starter.outbox.pending'\n| summarize pending = max(valueMax) by bin(timestamp, 1m)\n| order by timestamp asc",
+            "resources": [ "__APPINSIGHTS_ID__" ],
+            "resultFormat": "time_series"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Worker replicas",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "${ds}" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Monitor",
+          "azureMonitor": {
+            "resources": [
+              { "subscription": "__SUBSCRIPTION__", "resourceGroup": "__RESOURCE_GROUP__", "metricNamespace": "microsoft.app/containerapps", "resourceName": "worker" }
+            ],
+            "metricNamespace": "microsoft.app/containerapps",
+            "metricName": "Replicas",
+            "aggregation": "Maximum",
+            "timeGrain": "auto"
+          }
+        }
+      ]
+    }
+  ]
+}

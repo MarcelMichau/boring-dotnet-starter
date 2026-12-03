@@ -1,5 +1,6 @@
 # Boring .NET Starter — Decisions (updated 2026-12-03)
 
+> 2026-12-03 (phase 6 spikes, approved): Durable Task Scheduler gets a private endpoint (public access off) in both environments, Consumption SKU in both by default (Dedicated opt-in), its own Bicep in Azure (Aspire's integration is emulator-only), and Durable Task Data Contributor for the Worker; orchestrations start with a deterministic ID plus dedupe statuses (S13, S11). The Azure Monitor distro runs with `EnableTraceBasedLogsSampler = false` (an exporter bug drops logs inside spans on .NET 11), `enduser.id` on logs is a custom dimension, and monitoring resources are Bicep templates referenced by the AppHost (S12). KEDA rules (S10) and the Grafana dashboard (S15) as designed.
 > 2026-12-03 (phase 5, approved): PSRule runs from `.ps-rule/analyse.ps1` with environment-scoped `SuppressionGroup`s in `.ps-rule/` (S14). Prod's App Configuration has purge protection. The smoke test is one scheduled job that deploys also start, calls the API by its in-environment name, and takes its protected path from `Smoke:ProtectedPath` (S16).
 > 2026-12-03: runtime settings added (approved): operator-owned values in App Configuration under `Runtime:`, refreshed, last valid value kept on a bad edit, alert #10. Settings placement follows the decision order in `design-configuration.md`.
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
@@ -46,7 +47,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Stale flags | Build fails once a flag's `RemoveBy` date passes |
 | Telemetry backend | OpenTelemetry → Aspire dashboard locally; Azure Monitor OpenTelemetry Distro → Application Insights (Entra-only ingestion) in Azure |
 | Trace sampling | dev 100%; prod distro default (rate-limited, ~5 traces/s per instance) |
-| Telemetry identity | `enduser.id` = caller's Entra `oid` on spans and logs, plus caller type and client app ID |
+| Telemetry identity | `enduser.id` = caller's Entra `oid` on spans (Application Insights `user_AuthenticatedId`) and logs (a log scope value, `customDimensions["enduser.id"]`, S12), plus caller type and client app ID |
 | Dashboards | Azure Monitor dashboards with Grafana, as code from the AppHost ("Starter overview") + built-ins |
 | Audit trail | Per-module `AuditEntries` table written by the SaveChanges interceptor in the same transaction; automatic for aggregates (`[NotAudited]` opt-out); records actor + on-behalf-of; classified property values never stored |
 | Audit storage | Normal table, insert-only for app identities (`DENY UPDATE, DELETE`); not a ledger table |

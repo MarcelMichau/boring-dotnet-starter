@@ -58,7 +58,8 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
 - **SQL deployment script extras**: with a private endpoint on SQL, Aspire adds a storage account for the script's file share. It has its own `file` private endpoint and `privatelink.file.core.windows.net` zone, a script identity with Storage File Data Privileged Contributor, and `allowSharedKeyAccess: true`, which deployment scripts require. Public access stays disabled (S02).
 - Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod). The internal prod environment also gets a private zone for its default domain (`WithInternalLoadBalancer`).
 - No NAT gateway by default; a parameter turns one on for a static egress IP.
-- Still public (managed identity, no keys) in both environments: container registry (GitHub-hosted runners push to it), Application Insights/Log Analytics ingestion, Durable Task Scheduler (private endpoint support checked in spike S13).
+- Still public (managed identity, no keys) in both environments: container registry (GitHub-hosted runners push to it), Application Insights/Log Analytics ingestion.
+- Durable Task Scheduler: a private endpoint (group `scheduler`, zone `privatelink.durabletask.io`) with public network access disabled, in dev and prod. It works on the Consumption SKU (S13).
 - Connecting a corporate network (hub peering, VPN, ExpressRoute, DNS forwarding) is the landing zone's job. The template outputs VNet IDs and address spaces.
 
 ## Cost notes on dev private endpoints
@@ -81,7 +82,8 @@ Starter.AppHost/
     Caching.cs               # Azure Managed Redis, private endpoint
     Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints,
                              # shared-settings snapshot name (SharedSettings__Snapshot)
-    Workflows.cs             # Durable Task Scheduler (only with --workflows)
+    Workflows.cs             # Durable Task Scheduler (only with --workflows): Aspire's emulator locally; in Azure a Bicep
+                             # template (scheduler, task hub, role, private endpoint), because Aspire's DTS integration doesn't publish (S13)
     Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
     Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, jobs,
                              # scale rules, identities, ASPNETCORE_ENVIRONMENT per profile
@@ -110,11 +112,11 @@ builder.Build().Run();
 | Concern | dev (cost-optimised) | prod |
 |---|---|---|
 | Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned (vCores parameter), zone-redundant |
-| Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant |
+| Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant (Premium's default in a region with zones; nothing to set, S11) |
 | Azure Managed Redis | Smallest SKU, no HA | HA enabled, zone-redundant |
 | App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only, purge protection on |
 | Key Vault | Standard | Standard, purge protection on |
-| Durable Task Scheduler | Cheapest SKU | Dedicated SKU |
+| Durable Task Scheduler | Consumption | Consumption by default; Dedicated with `Parameters__dts_capacity_units` (1–3). Zone redundancy (3 CUs) depends on the region: `southafricanorth` reported none (S11) |
 | ACA environment | External, no zone redundancy | Internal, zone redundancy on |
 | API ingress | External + IP allow rules (`Parameters__dev_allowed_ips`, one `ipSecurityRestrictions` rule per entry, added with `PublishAsAzureContainerApp` because Aspire has no ingress IP API) | Environment-internal VIP |
 | API replicas | min 0, max 2 | min 2, max parameter |
@@ -125,7 +127,7 @@ builder.Build().Run();
 
 ## Identity & access
 - One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
-- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver; `dlq-replay` gets only Service Bus. The API has no Service Bus role. The migration job gets **App Configuration Data Owner**, because it writes and archives the shared-settings snapshot (`design-configuration.md`). App Configuration has no narrower built-in role for that.
+- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, S13); `dlq-replay` gets only Service Bus. The API has no Service Bus role. The migration job gets **App Configuration Data Owner**, because it writes and archives the shared-settings snapshot (`design-configuration.md`). App Configuration has no narrower built-in role for that.
 - People who toggle flags or change runtime settings get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
 - SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see `design-audit.md`).
 - Container registry: admin user off, pulls via managed identity.

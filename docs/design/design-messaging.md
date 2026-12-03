@@ -111,7 +111,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - KEDA `azure-servicebus` scale rule per subscription, authenticated with the Worker's managed identity.
 
 ## Long workflows
-- A consumer that starts a Durable Task orchestration uses a deterministic instance ID (e.g. `fulfil-order-{orderId}`), so a redelivered message can't start it twice.
+- A consumer that starts a Durable Task orchestration uses a deterministic instance ID (e.g. `fulfil-order-{orderId}`) **and** dedupe statuses `Pending, Running, Completed, Failed`, and treats `OrchestrationAlreadyExistsException` as handled, so a redelivered message can't start it twice. Without dedupe statuses a completed instance is restarted (S13). Re-running a failed instance is a deliberate act (new ID or purge), never a side effect of redelivery.
 
 ## Event versioning
 - Additive, optional fields: change the record in place.

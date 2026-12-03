@@ -16,8 +16,8 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 
 ## Wiring (Starter.ServiceDefaults)
 - `AddServiceDefaults()` configures OpenTelemetry logging, metrics and tracing with OTLP export (Aspire dashboard locally).
-- In Azure (`APPLICATIONINSIGHTS_CONNECTION_STRING` present, injected by the AppHost from an `AddAzureApplicationInsights` resource): `.UseAzureMonitor(o => o.Credential = <app's managed identity>)`.
-- **Entra-only ingestion**: Application Insights local auth disabled; each app identity gets *Monitoring Metrics Publisher* on the Application Insights resource.
+- In Azure (`APPLICATIONINSIGHTS_CONNECTION_STRING` present, injected by the AppHost from an `AddAzureApplicationInsights` resource): `.UseAzureMonitor(o => { o.Credential = <app's user-assigned identity>; o.EnableTraceBasedLogsSampler = false; })`. The exporter (1.10.0) drops every log written inside a sampled span on .NET 11 ([Azure/azure-sdk-for-net#65038](https://github.com/Azure/azure-sdk-for-net/issues/65038)); turning the log sampler off fixes it and matches "logs aren't sampled" (S12).
+- **Entra-only ingestion**: Application Insights local auth disabled; each app identity gets *Monitoring Metrics Publisher* on the Application Insights resource. Aspire has no role-assignment API for Application Insights, so the AppHost adds them with `ConfigureInfrastructure` (S12).
 - `service.name` = Aspire resource name (`api`, `worker`, `orders-expire-unpaid`, …) → Application Insights cloud role name.
 - Health-check requests (`/health/*`) excluded from tracing.
 
@@ -41,6 +41,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 
 **Caller identity on spans and logs**
 - `enduser.id` = caller's `oid` (users and services), plus caller type (`user` / `service`) and client app ID (`azp`).
+- On spans it becomes Application Insights' `user_AuthenticatedId`. On logs it's a log scope value, so it lands in `customDimensions["enduser.id"]`, not `user_AuthenticatedId`; runbook queries use the custom dimension (S12).
 - Added by a small enrichment middleware in the API; in the Worker, taken from the message's `initiated-by` application property.
 - Privacy note: `oid` is a pseudonymous identifier but still personal data (GDPR/POPIA); it's covered by telemetry retention (dev 30 days, prod 90 days) and documented in `docs/data-handling.md`.
 
@@ -74,7 +75,9 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 - Application Insights availability tests need a public endpoint; prod's API is internal-only.
 - The **`smoke-test` Container Apps Job also runs on a schedule** (every 5 minutes) inside each environment: `/health/ready` + 401-without-token. A failed execution raises an alert. It calls the API by its in-environment name and skips the 401 check when there's no module (`design-environments.md`, S16).
 
-## Alerts (as code, `Infrastructure/Observability.cs`)
+## Alerts (as code, `Infrastructure/Observability.cs` + Bicep)
+Alerts, action groups, diagnostic settings and the dashboard are Bicep templates under `Infrastructure/Bicep/`, referenced by the AppHost (Azure.Provisioning.Monitor is beta). Signals (S12): Container Apps Jobs' `Executions` metric with `state = Failed` (#1, #6); `RestartCount` (#7); Service Bus `DeadletteredMessages` by `EntityName` (#5); SQL `cpu_percent` / `log_write_percent` (#8); log alerts (`scheduledQueryRules`) on `customMetrics` for OpenTelemetry metrics (#4, #10) and on `requests` (#2, #3); the workspace's `Usage` table (#9). Replica counts use the `Replicas` metric's Average (its primary aggregation, Maximum, under-reports; S10).
+
 | # | Signal | Condition (defaults, all parameters) | Severity prod / dev |
 |---|---|---|---|
 | 1 | Scheduled smoke test | Any failed execution | Sev1 / Sev3 |
