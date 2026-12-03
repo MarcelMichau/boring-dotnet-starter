@@ -28,7 +28,13 @@ builder.AddOrdersWorker();
 //#endif
 //#if (workflows)
 
-builder.AddWorkflows();           // Durable Task Scheduler worker (Workflows/)
+// Durable Task Scheduler worker and client (Workflows/), with each module's orchestrations: one line per module.
+builder.AddWorkflows(workflows =>
+{
+    //#if (sampleModule)
+    workflows.AddOrdersWorkflows();
+    //#endif
+});
 //#endif
 
 await builder.Build().RunAsync();

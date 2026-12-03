@@ -72,6 +72,24 @@ internal sealed record EnvironmentProfile
     /// <summary>Log Analytics daily ingestion cap in GB (dev); none in prod, which alerts instead.</summary>
     public double? LogDailyCapGb { get; init; }
 
+    /// <summary>Alert #9: daily billable Log Analytics ingestion in MB (<c>Parameters__ingestion_alert_mb</c>).</summary>
+    public int IngestionAlertMb { get; init; } = 5000;
+
+    /// <summary>Comma-separated emails for the action group (<c>Parameters__alert_emails</c>); empty means none.</summary>
+    public string AlertEmails { get; init; } = "";
+
+    /// <summary>Prod only: an action group webhook, e.g. an incident tool (<c>Parameters__alert_webhook</c>).</summary>
+    public string AlertWebhook { get; init; } = "";
+
+    /// <summary>
+    /// Durable Task Scheduler capacity units (<c>Parameters__dts_capacity_units</c>): 0 = Consumption (the default in both
+    /// environments, S11), 1-3 = Dedicated. Zone redundancy needs 3 and depends on the region.
+    /// </summary>
+    public int DtsCapacityUnits { get; init; }
+
+    /// <summary>KEDA's backlog target per Worker replica, per subscription (S10).</summary>
+    public int MessagesPerReplica { get; init; } = 10;
+
     /// <summary>A NAT gateway for a static egress IP (<c>Parameters__nat_gateway=true</c>). Off by default.</summary>
     public bool NatGateway { get; init; }
 
@@ -97,6 +115,7 @@ internal sealed record EnvironmentProfile
         WorkerMaxReplicas = 2,
         LogRetentionDays = 30,
         LogDailyCapGb = 1,
+        IngestionAlertMb = 800,   // 80% of the dev daily cap
     };
 
     public static readonly EnvironmentProfile Prod = new()
@@ -140,6 +159,11 @@ internal sealed record EnvironmentProfile
             WorkerMaxReplicas = configuration.GetValue("Parameters:worker_max_replicas", profile.WorkerMaxReplicas),
             LogRetentionDays = configuration.GetValue("Parameters:log_retention_days", profile.LogRetentionDays),
             NatGateway = configuration.GetValue("Parameters:nat_gateway", profile.NatGateway),
+            IngestionAlertMb = configuration.GetValue("Parameters:ingestion_alert_mb", profile.IngestionAlertMb),
+            AlertEmails = configuration["Parameters:alert_emails"] ?? profile.AlertEmails,
+            AlertWebhook = configuration["Parameters:alert_webhook"] ?? profile.AlertWebhook,
+            DtsCapacityUnits = configuration.GetValue("Parameters:dts_capacity_units", profile.DtsCapacityUnits),
+            MessagesPerReplica = configuration.GetValue("Parameters:messages_per_replica", profile.MessagesPerReplica),
         };
     }
 }

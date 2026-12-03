@@ -7,7 +7,8 @@
 #:package Microsoft.Graph
 
 // One-time Azure (and GitHub) setup per environment (design-template.md, "bootstrap.cs"):
-//   1. resource group rg-<app>-<env>;
+//   1. the resource providers the AppHost's resources need (the deploy identity can't register them), and the
+//      resource group rg-<app>-<env>;
 //   2. the deploy identity: a user-assigned managed identity with a GitHub OIDC federated credential;
 //   3. Contributor + Role Based Access Control Administrator on the resource group, the latter conditioned to the roles
 //      the AppHost grants (read from `aspire publish` output);
@@ -93,8 +94,10 @@ root.SetAction(async (parse, cancellationToken) =>
     }
 
     Out.Detail($"OIDC subject {subject}");
-    var roles = AspireRoles.Published(env);
+    var published = AspireRoles.Published(env);
+    var roles = published.Roles;
     Out.Detail($"roles the AppHost grants ({roles.Count}): {string.Join(", ", roles.Select(Plan.RoleName))}");
+    Out.Detail($"resource providers it needs ({published.ResourceProviders.Count}): {string.Join(", ", published.ResourceProviders)}");
     plan.Print(subject, roles);
     if (parse.GetValue(whatIf))
     {
@@ -106,7 +109,9 @@ root.SetAction(async (parse, cancellationToken) =>
     var arm = new ArmClient(credential, subscriptionId.ToString());
     var sub = arm.GetSubscriptionResource(SubscriptionResource.CreateResourceIdentifier(subscriptionId.ToString()));
 
-    Out.Step($"1. Resource group {plan.ResourceGroup}");
+    Out.Step($"1. Resource providers and resource group {plan.ResourceGroup}");
+    // The deploy identity is Contributor on its resource group only, which can't register providers on the subscription.
+    await Arm.EnsureProvidersRegisteredAsync(sub, published.ResourceProviders, cancellationToken);
     var group = (await sub.GetResourceGroups().CreateOrUpdateAsync(WaitUntil.Completed, plan.ResourceGroup,
         new ResourceGroupData(new AzureLocation(plan.Location)) { Tags = { ["app"] = Plan.AppName, ["environment"] = env } }, cancellationToken)).Value;
 
@@ -184,7 +189,7 @@ return await root.Parse(args).InvokeAsync();
 /// <summary>Every role the AppHost grants is in the deploy identity's RBAC Administrator condition (run as that identity).</summary>
 static async Task<int> CheckRolesAsync(Plan plan, Guid tenantId, CancellationToken cancellationToken)
 {
-    var roles = AspireRoles.Published(plan.Environment);
+    var roles = AspireRoles.Published(plan.Environment).Roles;
     var credential = new DefaultAzureCredential(new DefaultAzureCredentialOptions { TenantId = tenantId.ToString() });
     var arm = new ArmClient(credential, plan.Subscription.ToString());
     var group = arm.GetResourceGroupResource(ResourceGroupResource.CreateResourceIdentifier(plan.Subscription.ToString(), plan.ResourceGroup));
@@ -221,6 +226,8 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
     /// <summary>Readable names for the built-in roles the template's AppHost grants; others show as their ID.</summary>
     public static string RoleName(string id) => id switch
     {
+        "0ad04412-c4d5-4796-b79c-f76d14c8d402" => "Durable Task Data Contributor",
+        "3913510d-42f4-4e42-8a64-420c390055eb" => "Monitoring Metrics Publisher",
         "4633458b-17de-408a-b874-0445c86b69e6" => "Key Vault Secrets User",
         "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0" => "Azure Service Bus Data Receiver",
         "516239f1-63e1-4d78-a4de-a74fb236a071" => "App Configuration Data Reader",
@@ -258,7 +265,7 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
     public void Print(string subject, IReadOnlyCollection<string> roles)
     {
         Out.Step($"Plan for {Environment}");
-        Out.Detail($"1. resource group {ResourceGroup} in {Location} (subscription {Subscription})");
+        Out.Detail($"1. the resource providers above, registered on subscription {Subscription}; resource group {ResourceGroup} in {Location}");
         Out.Detail($"2. managed identity {IdentityName}; federated credential 'github' for {subject}");
         Out.Detail($"3. Contributor and Role Based Access Control Administrator on {ResourceGroup}; the latter may assign/delete only the {roles.Count} roles above");
         Out.Detail("4. Microsoft Graph Application.ReadWrite.OwnedBy for the identity (needs an admin)");
@@ -270,16 +277,23 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
     }
 }
 
-/// <summary>The role definitions the AppHost assigns, read from <c>aspire publish</c> for the environment (S03).</summary>
+/// <summary>What the AppHost deploys for an environment, read from <c>aspire publish</c>.</summary>
+/// <param name="Roles">The role definitions it assigns (S03).</param>
+/// <param name="ResourceProviders">The resource providers its resources need registered on the subscription.</param>
+sealed record PublishedModel(IReadOnlyList<string> Roles, IReadOnlyList<string> ResourceProviders);
+
 static partial class AspireRoles
 {
+    [GeneratedRegex(@"^resource \w+ '(?<namespace>Microsoft\.[A-Za-z]+)/", RegexOptions.Multiline)]
+    private static partial Regex ResourceType();
+
     [GeneratedRegex(@"roleDefinitions',\s*'(?<id>[0-9a-fA-F-]{36})'")]
     private static partial Regex RoleDefinition();
 
     [GeneratedRegex(@"roleDefinitionId:")]
     private static partial Regex RoleDefinitionProperty();
 
-    public static IReadOnlyList<string> Published(string environment)
+    public static PublishedModel Published(string environment)
     {
         var appHost = Directory.EnumerateFiles(Path.Combine(Repository.Root(), "src", "Hosts"), "*.AppHost.csproj", SearchOption.AllDirectories).Single();
         var output = Directory.CreateTempSubdirectory("bootstrap-publish-");
@@ -296,7 +310,11 @@ static partial class AspireRoles
                     $"aspire publish produced {assignments} role assignment(s) but only {literal} with a literal role definition ID; the condition can't be derived.");
             }
 
-            return roles;
+            // Microsoft.Graph is the Bicep extension for the Entra templates, not a resource provider.
+            var providers = bicep.SelectMany(text => ResourceType().Matches(text)).Select(match => match.Groups["namespace"].Value)
+                .Where(name => !name.Equals("Microsoft.Graph", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            return new PublishedModel(roles, providers);
         }
         finally
         {
@@ -307,6 +325,33 @@ static partial class AspireRoles
 
 static class Arm
 {
+    /// <summary>Registers each provider that isn't yet, and waits (up to 10 minutes) until all are registered.</summary>
+    public static async Task EnsureProvidersRegisteredAsync(SubscriptionResource subscription, IEnumerable<string> providers, CancellationToken cancellationToken)
+    {
+        foreach (var name in providers)
+        {
+            var provider = (await subscription.GetResourceProviderAsync(name, cancellationToken: cancellationToken)).Value;
+            if (string.Equals(provider.Data.RegistrationState, "Registered", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Out.Detail($"registering {name}");
+            await provider.RegisterAsync(cancellationToken: cancellationToken);
+            var deadline = DateTimeOffset.UtcNow.AddMinutes(10);
+            while (!string.Equals((await subscription.GetResourceProviderAsync(name, cancellationToken: cancellationToken)).Value.Data.RegistrationState,
+                       "Registered", StringComparison.OrdinalIgnoreCase))
+            {
+                if (DateTimeOffset.UtcNow > deadline)
+                {
+                    throw new TimeoutException($"{name} is still registering after 10 minutes; rerun the script later.");
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+        }
+    }
+
     /// <summary>
     /// The subscription's tenant, from the unauthenticated challenge ARM returns: its <c>WWW-Authenticate</c> header names
     /// the tenant's authority. Works whatever tenant the Azure CLI defaults to.

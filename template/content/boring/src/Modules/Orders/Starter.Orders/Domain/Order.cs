@@ -10,6 +10,10 @@ internal union CancelOutcome(OrderCancelled, ConflictError);
 internal union ConfirmOutcome(OrderConfirmed, ConflictError);
 
 internal union ExpediteOutcome(OrderExpedited, ConflictError);
+//#if (workflows)
+
+internal union ShipOutcome(OrderShipped, ConflictError);
+//#endif
 
 /// <summary>
 /// The Order aggregate root. Invariants live here; behaviour that can fail returns a union (design-solution-layout.md).
@@ -101,6 +105,10 @@ internal sealed class Order : AggregateRoot
                 return AlreadyCancelled();
             case OrderStatus.Confirmed:
                 return new ConflictError("orders.already-confirmed", $"Order '{Id}' is already confirmed.");
+            //#if (workflows)
+            case OrderStatus.Shipped:
+                return new ConflictError("orders.already-confirmed", $"Order '{Id}' is already confirmed and shipped.");
+            //#endif
             case OrderStatus.Placed:
                 break;
         }
@@ -131,5 +139,31 @@ internal sealed class Order : AggregateRoot
         return expedited;
     }
 
+    //#if (workflows)
+    /// <summary>Ships a confirmed order: the last step of the fulfilment workflow.</summary>
+    public ShipOutcome Ship(DateTimeOffset now)
+    {
+        switch (Status)
+        {
+            case OrderStatus.Cancelled:
+                return AlreadyCancelled();
+            case OrderStatus.Shipped:
+                return new ConflictError("orders.already-shipped", $"Order '{Id}' is already shipped.");
+            case OrderStatus.Placed:
+                return new ConflictError(NotConfirmedCode, $"Order '{Id}' isn't confirmed yet.");
+            case OrderStatus.Confirmed:
+                break;
+        }
+
+        Status = OrderStatus.Shipped;
+        var shipped = new OrderShipped(Id, now);
+        Raise(shipped);
+        return shipped;
+    }
+
+    /// <summary>Shipping before confirmation is refused with this code; the workflow retries it.</summary>
+    public const string NotConfirmedCode = "orders.not-confirmed";
+
+    //#endif
     private ConflictError AlreadyCancelled() => new("orders.already-cancelled", $"Order '{Id}' is already cancelled.");
 }

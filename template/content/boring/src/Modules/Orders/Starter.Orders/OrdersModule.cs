@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Builder;
+//#if (workflows)
+using Microsoft.DurableTask;
+//#endif
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +23,9 @@ using Starter.Orders.Features.PlaceOrder;
 using Starter.Orders.IntegrationEvents.Consuming;
 using Starter.Orders.IntegrationEvents.Publishing;
 using Starter.Orders.Persistence;
+//#if (workflows)
+using Starter.Orders.Workflows;
+//#endif
 
 namespace Starter.Orders;
 
@@ -73,9 +79,21 @@ public static class OrdersModule
         AddCore(builder);
         builder.Services.AddModuleMessaging<OrdersDbContext>(Messaging);
         builder.Services.AddIntegrationEventHandler<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>(Name);
+        //#if (workflows)
+        builder.Services.AddScoped<IDomainEventHandler<OrderConfirmed>, StartFulfilmentWhenConfirmed>();
+        //#endif
         return builder;
     }
 
+    //#if (workflows)
+    /// <summary>The Worker's Durable Task registration: the fulfilment workflow and its activity.</summary>
+    public static DurableTaskRegistry AddOrdersWorkflows(this DurableTaskRegistry workflows)
+    {
+        ArgumentNullException.ThrowIfNull(workflows);
+        return workflows.AddOrchestrator<FulfilOrderOrchestration>().AddActivity<ShipOrderActivity>();
+    }
+
+    //#endif
     /// <summary>The MigrationService's registration: the <c>orders</c> schema's migrations.</summary>
     public static IHostApplicationBuilder AddOrdersMigrations(this IHostApplicationBuilder builder)
     {

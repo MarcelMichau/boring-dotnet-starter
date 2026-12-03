@@ -16,6 +16,12 @@
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
   </ItemGroup>
+  <!--#if (workflows) -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.DurableTask.Client.AzureManaged" />
+    <PackageReference Include="Microsoft.DurableTask.Worker.AzureManaged" />
+  </ItemGroup>
+  <!--#endif -->
   <!--#if (sampleModule) -->
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" />

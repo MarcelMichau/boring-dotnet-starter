@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
 using System.Text;
+//#if (workflows)
+using Microsoft.DurableTask.Client;
+//#endif
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +11,9 @@ using Starter.Messaging;
 using Starter.Orders.Contracts;
 using Starter.Orders.Contracts.IntegrationEvents;
 using Starter.Orders.Domain;
+//#if (workflows)
+using Starter.Orders.Workflows;
+//#endif
 using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
@@ -20,6 +26,9 @@ namespace Starter.Orders.IntegrationTests;
 public sealed class OrderPlacedConsumerTests
 {
     private static IHost s_worker = null!;
+    //#if (workflows)
+    private static readonly RecordingWorkflowClient s_workflows = new();
+    //#endif
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -32,6 +41,9 @@ public sealed class OrderPlacedConsumerTests
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
         builder.AddOrdersWorker();
+        //#if (workflows)
+        builder.Services.AddSingleton<DurableTaskClient>(s_workflows);
+        //#endif
         s_worker = builder.Build();
     }
 
@@ -54,6 +66,13 @@ public sealed class OrderPlacedConsumerTests
         Assert.AreEqual("service", audit.ActorType);
         Assert.AreEqual(caller, audit.OnBehalfOfId);
         Assert.IsTrue(await InboxHasAsync(message.MessageId));
+        //#if (workflows)
+
+        // The confirmation starts the order's fulfilment workflow, on behalf of the same caller.
+        var started = s_workflows.Started[FulfilOrderOrchestration.InstanceIdFor(orderId)];
+        Assert.AreEqual(nameof(FulfilOrderOrchestration), started.Name.Name);
+        Assert.AreEqual(new FulfilOrder(orderId, caller), started.Input);
+        //#endif
     }
 
     [TestMethod]

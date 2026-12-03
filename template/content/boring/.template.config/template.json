@@ -56,13 +56,17 @@
       "modifiers": [
         {
           "condition": "(!sampleModule)",
-          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs", "contracts/**", "openapi/v1.json" ]
+          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs", "tests/Starter.SystemTests/OrderWorkflowTests.cs", "contracts/**", "openapi/v1.json" ]
         },
         {
           "condition": "(!workflows)",
           "exclude": [
             "src/Hosts/Starter.AppHost/Infrastructure/Workflows.cs",
-            "src/Hosts/Starter.Worker/Workflows/**"
+            "src/Hosts/Starter.AppHost/Infrastructure/Bicep/workflows.bicep",
+            "src/Hosts/Starter.Worker/Workflows/**",
+            "src/Modules/Orders/Starter.Orders/Workflows/**",
+            "src/Modules/Orders/Starter.Orders/Domain/Events/OrderShipped.cs",
+            "tests/Starter.SystemTests/OrderWorkflowTests.cs"
           ]
         },
         {

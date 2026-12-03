@@ -133,4 +133,32 @@ public sealed class OrderTests
         Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
         Assert.IsEmpty(order.DomainEvents);
     }
+    //#if (workflows)
+
+    [TestMethod]
+    public void Ship_WhenConfirmed_IsShippedAndRaisesOrderShipped()
+    {
+        var order = OrderBuilder.Confirmed().Build();
+
+        var outcome = order.Ship(_clock.GetUtcNow());
+
+        Assert.IsInstanceOfType<OrderShipped>(outcome.Value);
+        Assert.AreEqual(OrderStatus.Shipped, order.Status);
+        Assert.AreEqual("orders.order.shipped", ((OrderShipped)order.DomainEvents[^1]).AuditAction);
+    }
+
+    [TestMethod]
+    [DataRow("placed", Order.NotConfirmedCode)]
+    [DataRow("cancelled", "orders.already-cancelled")]
+    public void Ship_WhenNotConfirmed_ReturnsConflict(string state, string expectedCode)
+    {
+        var order = (state == "placed" ? OrderBuilder.Placed() : OrderBuilder.Cancelled()).Build();
+        var raised = order.DomainEvents.Count;
+
+        var outcome = order.Ship(_clock.GetUtcNow());
+
+        Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
+        Assert.HasCount(raised, order.DomainEvents);
+    }
+    //#endif
 }

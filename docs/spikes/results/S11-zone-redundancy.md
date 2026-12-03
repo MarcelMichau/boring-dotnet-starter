@@ -54,4 +54,4 @@ Then:
 - the environment, deleted directly;
 - `rg-spike-11` itself.
 
-The teardown result is recorded below.
+A subscription query afterwards confirmed that `rg-spike-11` no longer exists.

@@ -7,6 +7,13 @@
     <!-- dotnet ef migrations add <Name> -p src/Modules/Orders/Starter.Orders -o Persistence/Migrations -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
+  <!--#if (workflows) -->
+  <ItemGroup>
+    <!-- The fulfilment workflow (Workflows/): orchestration and activity types, and the client the consumer starts it with. -->
+    <PackageReference Include="Microsoft.DurableTask.Client" />
+    <PackageReference Include="Microsoft.DurableTask.Worker" />
+  </ItemGroup>
+  <!--#endif -->
   <ItemGroup>
     <ProjectReference Include="..\Starter.Orders.Contracts\Starter.Orders.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />

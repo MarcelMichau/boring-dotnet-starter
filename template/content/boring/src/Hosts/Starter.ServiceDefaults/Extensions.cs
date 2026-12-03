@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -85,12 +86,24 @@ public static class Extensions
 
         // Azure: the Azure Monitor OpenTelemetry Distro to Application Insights (the AppHost injects the connection
         // string). Prod keeps the distro's rate-limited sampling; the shared setting AzureMonitor:SamplingRatio
-        // (config/shared.Dev.json: 1.0) replaces it (design-observability.md, "Sampling"). Entra-only ingestion waits for spike S12.
+        // (config/shared.Dev.json: 1.0) replaces it (design-observability.md, "Sampling").
         if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
         {
             var samplingRatio = builder.Configuration.GetValue<float?>("AzureMonitor:SamplingRatio");
+            var clientId = builder.Configuration["AZURE_CLIENT_ID"];
             builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
             {
+                // Entra-only ingestion: Application Insights has local auth off, and the app's user-assigned identity
+                // (AZURE_CLIENT_ID, set by the AppHost) holds Monitoring Metrics Publisher (S12).
+                if (!string.IsNullOrEmpty(clientId))
+                {
+                    options.Credential = new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(clientId));
+                }
+
+                // Logs aren't sampled (design-observability.md). The exporter's trace-based log sampler also drops every
+                // log written inside a sampled span on .NET 11 (Azure/azure-sdk-for-net#65038, S12).
+                options.EnableTraceBasedLogsSampler = false;
+
                 if (samplingRatio is { } ratio)
                 {
                     options.SamplingRatio = ratio;

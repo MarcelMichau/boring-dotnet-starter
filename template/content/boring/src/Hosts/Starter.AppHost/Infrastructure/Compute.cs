@@ -18,7 +18,14 @@ internal sealed record AppDependencies(
     IResourceBuilder<AzureManagedRedisResource> Cache,
     ConfigurationStores Configuration,
     Telemetry Telemetry,
-    EntraRegistrations? Entra);
+    EntraRegistrations? Entra)
+{
+    //#if (workflows)
+    /// <summary>The Durable Task Scheduler the Worker hosts orchestrations on.</summary>
+    public WorkflowsBackend? Workflows { get; init; }
+
+    //#endif
+}
 
 internal static class Compute
 {
@@ -104,6 +111,13 @@ internal static class Compute
         {
             api.WithReference(database);
             worker.WithReference(database);
+            //#if (workflows)
+            if (dependencies.Workflows is { } localWorkflows)
+            {
+                worker.WithWorkflows(localWorkflows, identity: null);
+            }
+
+            //#endif
             smokeTest.WithReference(api).WaitFor(api).WithExplicitStart();
             return;
         }
@@ -130,6 +144,7 @@ internal static class Compute
         }
 
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
+            .WithTelemetryPublisher(telemetry, migrationsIdentity)
             // The app identities' database users join the role the audit grants are made to (design-audit.md).
             .WithEnvironment("Database__AppPrincipals__0__Name", apiIdentity.Resource.PrincipalName)
             .WithEnvironment("Database__AppPrincipals__0__ClientId", apiIdentity.Resource.ClientId)
@@ -138,21 +153,32 @@ internal static class Compute
             .PublishAsMigrationJob();
 
         api.WithAzureUserAssignedIdentity(apiIdentity)
+            .WithTelemetryPublisher(telemetry, apiIdentity)
             .WithRuntimeDatabase(database)
             .WithReadOnlyConfiguration(configuration)
             .WithScale(profile.ApiMinReplicas, profile.ApiMaxReplicas);
 
         worker.WithAzureUserAssignedIdentity(workerIdentity)
+            .WithTelemetryPublisher(telemetry, workerIdentity)
             .WithRuntimeDatabase(database)
             .WithReadOnlyConfiguration(configuration)
             .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver)
             // The Worker's audit actor is its managed identity (design-audit.md, "Actors").
             .WithEnvironment("Messaging__ActorId", workerIdentity.Resource.PrincipalId)
-            .WithScale(profile.WorkerMinReplicas, profile.WorkerMaxReplicas);
+            .WithScale(profile.WorkerMinReplicas, profile.WorkerMaxReplicas)
+            .WithServiceBusScaleRules(serviceBus, workerIdentity, profile.MessagesPerReplica);
+        //#if (workflows)
+        if (dependencies.Workflows is { } workflows)
+        {
+            worker.WithWorkflows(workflows, workerIdentity);
+        }
+        //#endif
 
         // The API's app name, not its environment FQDN: dev's ingress IP allow list blocks FQDN calls even from inside
         // the environment, and app-name calls skip it (S16). The schedule runs in UTC.
-        smokeTest.WithAzureUserAssignedIdentity(builder.AddAzureUserAssignedIdentity($"{SmokeTestName}-identity"))
+        var smokeTestIdentity = builder.AddAzureUserAssignedIdentity($"{SmokeTestName}-identity");
+        smokeTest.WithAzureUserAssignedIdentity(smokeTestIdentity)
+            .WithTelemetryPublisher(telemetry, smokeTestIdentity)
             .WithEnvironment("Smoke__ApiBaseAddress", $"http://{api.Resource.Name}")
             .PublishAsScheduledAzureContainerAppJob("*/5 * * * *", (_, job) =>
             {
@@ -160,13 +186,6 @@ internal static class Compute
                 job.Configuration.ReplicaRetryLimit = 0;   // a failure is a result, not something to retry
             });
 
-        foreach (var app in new IResourceBuilder<IResourceWithEnvironment>[] { migrations, api, worker, smokeTest })
-        {
-            if (telemetry.Insights is not null)
-            {
-                app.WithReference(telemetry.Insights);
-            }
-        }
 
         if (entra is not null)
         {
@@ -228,6 +247,42 @@ internal static class Compute
         {
             containerApp.Template.Scale.MinReplicas = minReplicas;
             containerApp.Template.Scale.MaxReplicas = maxReplicas;
+        });
+
+    /// <summary>
+    /// KEDA scales the Worker on its subscriptions' backlogs (design-messaging.md, S10): one <c>azure-servicebus</c> rule per
+    /// subscription in <see cref="Modules.Messaging"/>, read with the Worker's own identity (it holds Data Receiver), so
+    /// there is no connection string. Gap filled: Aspire has no scale-rule API, so the rules go through
+    /// <c>PublishAsAzureContainerApp</c>.
+    /// </summary>
+    private static IResourceBuilder<DotnetProjectResource> WithServiceBusScaleRules(
+        this IResourceBuilder<DotnetProjectResource> worker,
+        IResourceBuilder<AzureServiceBusResource> serviceBus,
+        IResourceBuilder<AzureUserAssignedIdentityResource> identity,
+        int messagesPerReplica) =>
+        worker.PublishAsAzureContainerApp((infra, containerApp) =>
+        {
+            var namespaceName = serviceBus.Resource.NameOutputReference.AsProvisioningParameter(infra);
+            var identityId = identity.Resource.Id.AsProvisioningParameter(infra);
+            foreach (var subscription in Modules.Messaging.SelectMany(module => module.Subscriptions))
+            {
+                containerApp.Template.Scale.Rules.Add(new ContainerAppScaleRule
+                {
+                    Name = $"sb-{subscription.Topic}-{subscription.Name}",
+                    Custom = new ContainerAppCustomScaleRule
+                    {
+                        CustomScaleRuleType = "azure-servicebus",
+                        Metadata =
+                        {
+                            ["namespace"] = namespaceName,
+                            ["topicName"] = subscription.Topic,
+                            ["subscriptionName"] = subscription.Name,
+                            ["messageCount"] = messagesPerReplica.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        },
+                        Identity = identityId,
+                    },
+                });
+            }
         });
 
     /// <summary>

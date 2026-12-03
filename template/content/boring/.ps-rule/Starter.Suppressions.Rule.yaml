@@ -74,23 +74,6 @@ spec:
     equals: sql-store
 
 ---
-# Synopsis: Temporary until phase 6 (S12) adds Entra-only Application Insights ingestion and the diagnostic settings (App Configuration Audit, Key Vault AuditEvent, Service Bus and SQL audit logs) to Log Analytics. Remove this group then.
-apiVersion: github.com/microsoft/PSRule/v1
-kind: SuppressionGroup
-metadata:
-  name: Starter.Phase6.Monitoring
-spec:
-  rule:
-    - Azure.AppInsights.LocalAuth
-    - Azure.AppConfig.AuditLogs
-    - Azure.KeyVault.Logs
-    - Azure.ServiceBus.AuditLogs
-    - Azure.SQL.Auditing
-  if:
-    field: type
-    exists: true
-
----
 # Synopsis: Documented dev differences (design-environments.md #1 and #6): an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.
 apiVersion: github.com/microsoft/PSRule/v1
 kind: SuppressionGroup

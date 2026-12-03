@@ -33,7 +33,9 @@ public sealed class OrderMessagingTests
             await ScalarAsync<DateTimeOffset?>("SELECT SentAt FROM orders.OutboxMessages WHERE Id = @id", ("id", Guid.Parse(messageId))) is not null,
             "the relay's send marker and the consumer's inbox row", Ct);
 
-        Assert.AreEqual("Confirmed", await ScalarAsync<string>("SELECT Status FROM orders.Orders WHERE Id = @id", ("id", orderId)));
+        // Confirmed by the consumer; the fulfilment workflow may already have shipped it (OrderWorkflowTests).
+        var status = await ScalarAsync<string>("SELECT Status FROM orders.Orders WHERE Id = @id", ("id", orderId));
+        Assert.IsTrue(status is "Confirmed" or "Shipped", $"Status was {status}.");
     }
 
     [TestMethod]

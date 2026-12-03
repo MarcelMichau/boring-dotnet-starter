@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Azure.Messaging.ServiceBus;
@@ -31,7 +32,19 @@ public sealed partial class OutboxRelay<TDbContext>(
     private static readonly Meter s_meter = new(IntegrationEventDispatcher.TelemetryName);
     private static readonly Counter<long> s_relayed = s_meter.CreateCounter<long>("starter.outbox.relayed", description: "Outbox rows sent to Service Bus.");
 
+    // Backlog per module, measured by the replica that holds the module's relay lock (the others report nothing for it).
+    private static readonly ConcurrentDictionary<string, Backlog> s_backlog = new(StringComparer.Ordinal);
+    private static readonly ObservableGauge<long> s_pending = s_meter.CreateObservableGauge(
+        "starter.outbox.pending", () => s_backlog.Select(entry => new Measurement<long>(entry.Value.Pending, new KeyValuePair<string, object?>("module", entry.Key))),
+        description: "Unsent outbox rows.");
+    private static readonly ObservableGauge<double> s_oldestAge = s_meter.CreateObservableGauge(
+        "starter.outbox.oldest_pending_age", () => s_backlog.Select(entry => new Measurement<double>(entry.Value.OldestAgeSeconds, new KeyValuePair<string, object?>("module", entry.Key))),
+        unit: "s", description: "Age of the oldest unsent outbox row (alert #4, outbox stuck).");
+
+    private static readonly TimeSpan s_backlogInterval = TimeSpan.FromSeconds(15);
+
     private readonly MessagingOptions _options = options.Value;
+    private DateTimeOffset _backlogMeasuredAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -49,12 +62,21 @@ public sealed partial class OutboxRelay<TDbContext>(
                 }
 
                 LogRelaying(logger, module, topic);
-                while (!stoppingToken.IsCancellationRequested && await held.IsHeldAsync(stoppingToken))
+                try
                 {
-                    if (await RelayBatchAsync(sender, stoppingToken) == 0)
+                    while (!stoppingToken.IsCancellationRequested && await held.IsHeldAsync(stoppingToken))
                     {
-                        await Task.Delay(_options.RelayPollInterval, clock, stoppingToken);
+                        var sent = await RelayBatchAsync(sender, stoppingToken);
+                        await MeasureBacklogAsync(stoppingToken);
+                        if (sent == 0)
+                        {
+                            await Task.Delay(_options.RelayPollInterval, clock, stoppingToken);
+                        }
                     }
+                }
+                finally
+                {
+                    s_backlog.TryRemove(module, out _);   // the next lock holder reports it
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -141,6 +163,32 @@ public sealed partial class OutboxRelay<TDbContext>(
 
         return rows.Count;
     }
+
+    /// <summary>The module's unsent rows and the oldest one's age, at most every 15 seconds (metrics export every 60).</summary>
+    private async Task MeasureBacklogAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (now - _backlogMeasuredAt < s_backlogInterval)
+        {
+            return;
+        }
+
+        _backlogMeasuredAt = now;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
+        using (SuppressInstrumentationScope.Begin())
+        {
+            var unsent = db.Set<OutboxMessage>().Where(row => row.SentAt == null);
+            var pending = await unsent.LongCountAsync(cancellationToken);
+            var oldest = pending == 0 ? (DateTimeOffset?)null : await unsent.MinAsync(row => (DateTimeOffset?)row.OccurredAt, cancellationToken);
+            s_backlog[module] = new Backlog(pending, oldest is { } at ? Math.Max(0, (now - at).TotalSeconds) : 0);
+        }
+
+        GC.KeepAlive(s_pending);
+        GC.KeepAlive(s_oldestAge);
+    }
+
+    private sealed record Backlog(long Pending, double OldestAgeSeconds);
 
     private async Task SendAsync(ServiceBusSender sender, ServiceBusMessageBatch batch, List<OutboxMessage> rows, CancellationToken cancellationToken)
     {

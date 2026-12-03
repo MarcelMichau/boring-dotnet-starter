@@ -76,7 +76,7 @@
 ## Cleanup done
 
 After S10, S13 and S15 too:
-- I deleted `rg-spike-12`;
+- I deleted the apps and jobs, then the environment directly, then `rg-spike-12`. A subscription query afterwards confirmed it no longer exists;
 - I removed my temporary Monitoring Metrics Publisher assignment along with it, since it was scoped to the resource group's Application Insights.
 
 The Microsoft.DurableTask and Microsoft.Dashboard resource providers stay registered on the subscription; registration costs nothing.

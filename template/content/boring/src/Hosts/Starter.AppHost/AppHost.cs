@@ -14,9 +14,22 @@ var serviceBus = builder.AddMessaging(profile, network, Modules.Messaging);
 var cache = builder.AddCaching(profile, network);
 var configuration = builder.AddConfiguration(profile, network);
 //#if (workflows)
-builder.AddWorkflows(profile);
+var workflows = builder.AddWorkflows(profile, network);                         // Durable Task Scheduler; emulator locally
 //#endif
 
-builder.AddCompute(profile, new AppDependencies(database, serviceBus, cache, configuration, telemetry, entra));
+builder.AddCompute(profile, new AppDependencies(database, serviceBus, cache, configuration, telemetry, entra)
+{
+    //#if (workflows)
+    Workflows = workflows,
+    //#endif
+});
+
+// Azure: audit logs, SQL auditing, alerts #1-#10 and the Grafana dashboard (design-observability.md).
+if (configuration is { AppConfiguration: { } appConfiguration, KeyVault: { } keyVault })
+{
+    builder.AddMonitoring(profile, telemetry, new MonitoredResources(
+        keyVault, appConfiguration, serviceBus, builder.CreateResourceBuilder(database.Resource.Parent),
+        database.Resource.DatabaseName, Identity.ApiName, Compute.SmokeTestName));
+}
 
 builder.Build().Run();
