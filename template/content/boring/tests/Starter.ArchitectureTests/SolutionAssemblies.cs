@@ -38,14 +38,19 @@ internal static class SolutionAssemblies
     public static DirectoryInfo RepositoryRoot { get; } = FindRepositoryRoot();
 
     /// <summary>Assembly names of the module projects a host's project file references (used or not).</summary>
-    public static IReadOnlyList<string> ModuleProjectReferences(Assembly host)
+    public static IReadOnlyList<string> ModuleProjectReferences(Assembly host) =>
+        ModuleProjectReferences(RepositoryRoot.EnumerateFiles($"{NameOf(host)}.csproj", SearchOption.AllDirectories).Single());
+
+    /// <summary>Assembly names of the module projects a project file references (used or not).</summary>
+    public static IReadOnlyList<string> ModuleProjectReferences(FileInfo project)
     {
-        var name = NameOf(host);
-        var project = RepositoryRoot.EnumerateFiles($"{name}.csproj", SearchOption.AllDirectories).Single();
+        ArgumentNullException.ThrowIfNull(project);
         var modulesFolder = Path.Combine(RepositoryRoot.FullName, "src", "Modules") + Path.DirectorySeparatorChar;
 
         return [.. XDocument.Load(project.FullName).Descendants("ProjectReference")
-            .Select(reference => Path.GetFullPath(Path.Combine(project.DirectoryName!, reference.Attribute("Include")!.Value.Replace('\\', Path.DirectorySeparatorChar))))
+            .Select(reference => reference.Attribute("Include")?.Value)   // an Update item adds metadata, not a reference
+            .OfType<string>()
+            .Select(include => Path.GetFullPath(Path.Combine(project.DirectoryName!, include.Replace('\\', Path.DirectorySeparatorChar))))
             .Where(path => path.StartsWith(modulesFolder, StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileNameWithoutExtension)
             .Where(projectName => !projectName!.EndsWith(".Contracts", StringComparison.Ordinal))

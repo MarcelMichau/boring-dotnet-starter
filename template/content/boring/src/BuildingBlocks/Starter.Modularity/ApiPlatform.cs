@@ -18,6 +18,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
+using Starter.Modularity.Audit;
 using Starter.Modularity.Features;
 using Starter.Modularity.Idempotency;
 using Starter.Modularity.Persistence;
@@ -77,7 +78,11 @@ public static class ApiPlatform
         builder.AddApplicationCache();   // HybridCache, Redis L2 when wired
 
         services.AddValidation();
-        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditJsonContext.Default);   // every module's audit endpoint
+        });
 
         AddRateLimiting(services);
         services.AddRequestTimeouts();

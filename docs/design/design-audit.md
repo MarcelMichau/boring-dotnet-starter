@@ -64,7 +64,8 @@ Table per module schema, e.g. `orders.AuditEntries`:
 - `Reason` fields are free text: modules must not put personal data in them (code review + documented convention).
 
 ## Reading the audit trail
-- Each module exposes, e.g., `GET /v1/orders/{id}/audit`: cursor-paginated, newest first.
+- Each module exposes, e.g., `GET /v1/orders/{id}/audit`: cursor-paginated, newest first. A module from `boring-module` starts with a module-wide `GET /v1/<module>/audit?entityType=&entityId=`, since it has no entity yet.
+- Paging, the cursor and the response (`AuditPage`; each entry carries `entityType` and `entityId`) are shared in `Starter.Modularity.Audit.AuditTrail`, so every module's endpoint behaves alike (approved 2026-12-03, phase 7).
 - Protected by a dedicated permission per module (`Orders.Audit.Read` scope / `Orders.Audit.Read.All` app role) — audit access is separate from data access; generated into the Entra app registration like every other permission.
 - No cross-module audit query in the API; cross-module investigations go through the database or a later export.
 

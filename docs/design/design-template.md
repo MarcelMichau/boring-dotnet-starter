@@ -53,11 +53,16 @@ Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial mi
 dotnet new boring-module -n Billing --allow-scripts yes
 ```
 1. Add the four projects to `Acme.Shop.slnx` with a **run-script** post action: `dotnet sln Acme.Shop.slnx add --include-references false <the four projects>`. The built-in "add projects to solution" post action can't be used. `.slnx` detection works, but `dotnet sln add` defaults to `--include-references true`, and that fails (and saves nothing) whenever a referenced project, such as a building block, is already in a solution folder ([dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825)). The post action can't pass the flag. Run-script post actions need `--allow-scripts yes`. Without it, `dotnet new` prompts, and with stdin closed (CI) it loops forever, so the README and template CI always pass it. `--allow-scripts no` skips the step and prints the exact command.
-2. Add project references from `Api`, `Worker`, `MigrationService` and `ArchitectureTests` with the built-in "add reference" post action: `targetFiles` = the existing host project, `reference` = the new module project with `applyFileRenamesToArgs: ["reference"]`. The processor first searches for a project file in the output folder and its parents, so the template must run from the repository root, where there is none.
+2. Add project references from `Api`, `Worker`, `MigrationService` and `AppHost` with the built-in "add reference" post action: `targetFiles` = the existing host project, `reference` = the new module project with `applyFileRenamesToArgs: ["reference"]`. The processor first searches for a project file in the output folder and its parents, so the template must run from the repository root, where there is none. The AppHost reads the module (`Modules.cs`) but doesn't run it: one `<ProjectReference Update="..\..\Modules\**\*.csproj" IsAspireProjectResource="false" />` in its project file covers references added later. `ArchitectureTests` needs no reference: it loads the modules through the hosts (approved 2026-12-03, phase 7).
 3. Restore.
-4. **Print the registration lines** to add (`builder.AddBilling()` in Api and Worker, `api.MapBilling()`, AppHost messaging/jobs), via the "display manual instructions" post action with `applyFileRenamesToManualInstructions: true`, so the real module name appears. Post-action arguments and instructions aren't substituted without these flags.
+4. **Print the registration lines** to add, via the "display manual instructions" post action with `applyFileRenamesToManualInstructions: true`, so the real module name appears. Post-action arguments and instructions aren't substituted without these flags. The lines:
+   - Api: `builder.AddBilling()`, `api.MapBilling()`;
+   - Worker: `builder.AddBillingWorker()`, `workflows.AddBillingWorkflows()` (with `--workflows`), and the jobs loop in `Jobs/WorkerJobs.cs`;
+   - MigrationService: `builder.AddBillingMigrations()`;
+   - AppHost `Modules.cs`: `BillingModule.Messaging`, `.. BillingModule.Jobs`, `.. BillingPermissions.All`;
+   - then `UPDATE_SNAPSHOTS=1` for the contract tests (the OpenAPI document gains the module's endpoints).
 
-**Safety net**: architecture test — every module project referenced by a host has its `Add*` / `Map*` / messaging description registered in that host. The build fails with a message naming the missing line.
+**Safety net**: architecture tests. Every module project referenced by a host has that host's own registration methods called: `Add<M>`/`Map<M>` in the Api, `Add<M>Worker` (plus `Add<M>Job` and `Add<M>Workflows` when declared) in the Worker, `Add<M>Migrations` in the MigrationService. Every module the AppHost references is listed in its `Modules.cs`. The tests fail with a message naming the missing line (approved 2026-12-03, phase 7).
 
 ## Scripts (.NET file-based apps)
 ```

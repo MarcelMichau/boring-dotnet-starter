@@ -425,6 +425,8 @@
           "id",
           "occurredAt",
           "action",
+          "entityType",
+          "entityId",
           "actorId",
           "actorType",
           "clientAppId",
@@ -444,6 +446,12 @@
             "format": "date-time"
           },
           "action": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
             "type": "string"
           },
           "actorId": {

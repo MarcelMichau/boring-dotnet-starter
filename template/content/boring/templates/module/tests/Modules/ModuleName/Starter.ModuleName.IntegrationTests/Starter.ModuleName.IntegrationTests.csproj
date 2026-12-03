@@ -1,0 +1,13 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- Layer 2: the real API in-process against real SQL Server (one container per assembly via Aspire). Needs Docker. -->
+  <PropertyGroup>
+    <!-- Class-level parallelism: every test creates its own data, so classes share one database safely. -->
+    <MSTestParallelizeScope>ClassLevel</MSTestParallelizeScope>
+    <MSTestParallelizeWorkers>0</MSTestParallelizeWorkers>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Modules\ModuleName\Starter.ModuleName\Starter.ModuleName.csproj" />
+    <ProjectReference Include="..\..\..\Starter.Testing\Starter.Testing.csproj" />
+    <ProjectReference Include="..\..\..\Starter.TestAppHost\Starter.TestAppHost.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The ModuleName module's stable public surface: integration events, permissions. BCL + Messaging only (rule 3). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />
+  </ItemGroup>
+</Project>

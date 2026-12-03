@@ -40,4 +40,8 @@
     <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
   <!--#endif -->
+  <ItemGroup>
+    <!-- Modules added later (`dotnet new boring-module` references them from here) are read, not run, too. -->
+    <ProjectReference Update="..\..\Modules\**\*.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
 </Project>

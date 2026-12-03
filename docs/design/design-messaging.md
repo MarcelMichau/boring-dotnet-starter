@@ -118,5 +118,5 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - Breaking change: new type `OrderPlacedV2` with Subject `orders.order-placed.v2`; publish both until every consumer has moved, then retire V1.
 
 ## Local development & tests
-- Service Bus emulator via `RunAsEmulator()`; topology from the same AppHost declaration.
+- Service Bus emulator via `RunAsEmulator()`; topology from the same AppHost declaration. The emulator refuses a topic without subscriptions, so locally such a topic (a new module's) gets a `no-subscribers` subscription with the filter `1=0`; Azure keeps none (approved 2026-12-03, phase 7).
 - Tests (see `design-testing.md`) assert: place order → Billing inbox row; duplicate delivery handled once; poison → dead-lettered; replay → handled once by the target only; ordered subscription keeps order; `initiated-by` reaches the consumer's audit entry and span.

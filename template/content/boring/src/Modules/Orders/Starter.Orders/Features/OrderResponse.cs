@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using Starter.Modularity;
 using Starter.Orders.Domain;
 using Starter.Orders.Features.CancelOrder;
-using Starter.Orders.Features.GetOrderAudit;
 using Starter.Orders.Features.PlaceOrder;
 
 namespace Starter.Orders.Features;
@@ -49,5 +48,4 @@ internal sealed record VersionedOrder(OrderResponse Order, string ETag)
 [JsonSerializable(typeof(OrderResponse))]
 [JsonSerializable(typeof(PlaceOrderRequest))]
 [JsonSerializable(typeof(CancelOrderRequest))]
-[JsonSerializable(typeof(AuditPage))]
 internal sealed partial class OrdersJsonContext : JsonSerializerContext;

@@ -1,0 +1,9 @@
+<Project Sdk="MSTest.Sdk">
+  <!-- Layer 1: the ModuleName domain. No DbContext, no DI container, no Docker (design-testing.md). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Modules\ModuleName\Starter.ModuleName\Starter.ModuleName.csproj" />
+  </ItemGroup>
+</Project>

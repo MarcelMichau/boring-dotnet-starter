@@ -8,5 +8,6 @@ src/Modules/<Module>/
   Starter.<Module>.Contracts/   # public surface: integration events, permissions, query API
 ```
 
-Add a module with `dotnet new boring-module -n <Module>` from the repository root, then add the registration lines it prints.
+Add a module from the repository root with `dotnet new boring-module -n <Module> --allow-scripts yes` (install it first with
+`dotnet new install ./templates/module`; see the README), then add the registration lines it prints.
 The architecture tests fail until every module a host references is registered in that host.

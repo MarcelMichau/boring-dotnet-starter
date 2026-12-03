@@ -69,6 +69,40 @@ UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests
 A breaking change to a published event (a removed or retyped property, a newly required one) fails even then: publish
 a new version of the event instead (`OrderPlacedV2`).
 
+## Add a module
+
+The repository carries its own module template, `boring-module`, with this solution's names already in it. Install it
+once per machine, then run it from the repository root:
+
+```
+dotnet new install ./templates/module
+dotnet new boring-module -n Billing --allow-scripts yes
+```
+
+It creates `src/Modules/Billing/` (the module and its `.Contracts` project) and `tests/Modules/Billing/` (unit and
+integration tests). The module starts with:
+
+- the `billing` schema with outbox, inbox and audit tables, and its initial migration;
+- the topic `billing`, with no subscriptions yet;
+- the permissions `Billing.Read`, `Billing.Write` and `Billing.Audit.Read`;
+- `GET /v1/billing/audit`;
+- an options class with its validator.
+
+`--with-example` adds one feature end to end: an aggregate, create and get endpoints, their migration and tests.
+
+The template then:
+
+1. adds the four projects to the solution;
+2. references the module from the API, the Worker, the MigrationService and the AppHost;
+3. restores;
+4. prints the registration lines to add to each host.
+
+The architecture tests fail, naming the missing line, until the module is registered everywhere. Then accept the new
+OpenAPI document as above.
+
+`--allow-scripts yes` lets it run `dotnet sln add`. Without it, `dotnet new` asks first, and `--allow-scripts no` prints
+the command instead. Run it from the repository root: it adds the project references by searching upwards from there.
+
 ## Settings
 
 Where a setting lives is decided by who owns it (`docs/runbooks.md` lists the ones people change in Azure):

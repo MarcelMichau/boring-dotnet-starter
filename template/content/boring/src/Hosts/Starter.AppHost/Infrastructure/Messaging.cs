@@ -85,6 +85,38 @@ internal static class Messaging
             {
                 // The emulator refuses duplicate detection windows over 5 minutes; Azure keeps the design's 10.
                 topic!["Properties"]!["DuplicateDetectionHistoryTimeWindow"] = "PT5M";
+
+                // The emulator refuses a topic without subscriptions ("At least one subscription required per topic"),
+                // which a new module's topic is until something subscribes. Locally it gets one that matches nothing;
+                // Azure keeps none.
+                if (topic["Subscriptions"] is not JsonArray { Count: > 0 })
+                {
+                    topic["Subscriptions"] = new JsonArray(new JsonObject
+                    {
+                        ["Name"] = NoSubscribers,
+                        ["Properties"] = new JsonObject
+                        {
+                            ["DeadLetteringOnMessageExpiration"] = false,
+                            ["DefaultMessageTimeToLive"] = "PT1H",
+                            ["LockDuration"] = "PT1M",
+                            ["MaxDeliveryCount"] = 1,
+                            ["ForwardDeadLetteredMessagesTo"] = "",
+                            ["ForwardTo"] = "",
+                            ["RequiresSession"] = false,
+                        },
+                        ["Rules"] = new JsonArray(new JsonObject
+                        {
+                            ["Name"] = "$Default",
+                            ["Properties"] = new JsonObject
+                            {
+                                ["FilterType"] = "Sql",
+                                ["SqlFilter"] = new JsonObject { ["SqlExpression"] = "1=0" },
+                            },
+                        }),
+                    });
+                    continue;
+                }
+
                 foreach (var node in topic!["Subscriptions"]?.AsArray() ?? [])
                 {
                     var subscription = subscriptions.Single(s =>
@@ -109,6 +141,9 @@ internal static class Messaging
 
         return bus;
     }
+
+    /// <summary>The emulator-only subscription of a topic nothing subscribes to yet (it matches no message).</summary>
+    private const string NoSubscribers = "no-subscribers";
 
     // Resource names must be unique across the model; a module's own subscription shares its topic's name.
     private static string TopicResourceName(string topic) => $"{topic}-topic";

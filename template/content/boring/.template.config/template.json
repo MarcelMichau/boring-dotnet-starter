@@ -43,6 +43,10 @@
   },
   "sources": [
     {
+      "rename": {
+        "templates/module/_template.config/template.json.in": "templates/module/.template.config/template.json",
+        "templates/module/_template.config/dotnetcli.host.json.in": "templates/module/.template.config/dotnetcli.host.json"
+      },
       "exclude": [
         "**/[Bb]in/**",
         "**/[Oo]bj/**",

@@ -12,7 +12,7 @@ param scopes string
 param docsClientId string
 
 var apiUniqueName = '${appName}-api-${environmentName}'
-var scopeList = json(scopes)
+var scopeList = filter(json(scopes), s => !empty(s))   // as in entra.bicep: PSRule's expansion of json('[]')
 
 resource api 'Microsoft.Graph/applications@v1.0' = {
   uniqueName: apiUniqueName
@@ -23,7 +23,7 @@ resource api 'Microsoft.Graph/applications@v1.0' = {
     preAuthorizedApplications: [
       {
         appId: docsClientId
-        delegatedPermissionIds: [for s in scopeList: s.id]
+        delegatedPermissionIds: map(scopeList, s => s.id)
       }
     ]
   }

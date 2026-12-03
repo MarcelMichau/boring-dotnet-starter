@@ -18,10 +18,13 @@ param containerAppsDomain string = ''
 var apiUniqueName = '${appName}-api-${environmentName}'
 var docsUniqueName = '${appName}-docs-${environmentName}'
 var deployDocsClient = !empty(apiAppName)
-var permissionList = json(empty(permissions) ? '[]' : permissions)
+// filter(): with no modules yet ('[]'), PSRule's template expansion yields an array holding one empty array, which
+// would fail its expansion of the scopes below. In Azure the filter changes nothing.
+var permissionList = filter(json(empty(permissions) ? '[]' : permissions), p => !empty(p))
 
-// Stable IDs: guid() is deterministic, so redeploys keep every scope and role ID.
-var scopes = [for p in permissionList: {
+// Stable IDs: guid() is deterministic, so redeploys keep every scope and role ID. map() rather than a for loop:
+// PSRule's template expansion fails on a copy loop over an empty array (a repository with no modules yet).
+var scopes = map(permissionList, p => {
   id: guid(apiUniqueName, 'scope', p.scope)
   value: p.scope
   type: 'User'
@@ -30,7 +33,15 @@ var scopes = [for p in permissionList: {
   adminConsentDescription: 'Allows ${p.scope} on behalf of the signed-in user.'
   userConsentDisplayName: p.scope
   userConsentDescription: 'Allows ${p.scope} on your behalf.'
-}]
+})
+var appRoles = map(permissionList, p => {
+  id: guid(apiUniqueName, 'role', p.appRole)
+  value: p.appRole
+  displayName: p.appRole
+  description: 'Allows ${p.scope} for a service.'
+  allowedMemberTypes: ['Application']
+  isEnabled: true
+})
 
 resource api 'Microsoft.Graph/applications@v1.0' = {
   uniqueName: apiUniqueName
@@ -44,14 +55,7 @@ resource api 'Microsoft.Graph/applications@v1.0' = {
     // Pre-authorising the docs client happens in entra-preauth.bicep: Graph rejects pre-authorising a scope in the
     // request that adds it (S04).
   }
-  appRoles: [for p in permissionList: {
-    id: guid(apiUniqueName, 'role', p.appRole)
-    value: p.appRole
-    displayName: p.appRole
-    description: 'Allows ${p.scope} for a service.'
-    allowedMemberTypes: ['Application']
-    isEnabled: true
-  }]
+  appRoles: appRoles
 }
 
 resource apiPrincipal 'Microsoft.Graph/servicePrincipals@v1.0' = {

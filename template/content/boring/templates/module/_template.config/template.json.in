@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Starter",
+  "classifications": [ "Modular Monolith", "Module" ],
+  "identity": "Starter.Templates.Module",
+  "name": "Boring module (Starter)",
+  "description": "Adds a module to this repository: the module and its Contracts project, their unit and integration tests, the schema with outbox, inbox and audit tables, and the audit endpoint. Run it from the repository root.",
+  "shortName": "boring-module",
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "ModuleName",
+  "preferNameDirectory": false,
+  "symbols": {
+    "withExample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Add one example feature end to end: an aggregate, create and get endpoints, its migration, and unit and integration tests."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!withExample)",
+          "exclude": [
+            "src/Modules/ModuleName/Starter.ModuleName/Domain/**",
+            "src/Modules/ModuleName/Starter.ModuleName/Features/CreateModuleNameItem/**",
+            "src/Modules/ModuleName/Starter.ModuleName/Features/GetModuleNameItem/**",
+            "src/Modules/ModuleName/Starter.ModuleName/Features/ModuleNameItemResponse.cs",
+            "src/Modules/ModuleName/Starter.ModuleName/Persistence/Configurations/**",
+            "src/Modules/ModuleName/Starter.ModuleName/Persistence/Migrations/*_AddModuleNameItems*.cs",
+            "tests/Modules/ModuleName/Starter.ModuleName.Tests/ModuleNameItemTests.cs",
+            "tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/ItemRequests.cs",
+            "tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/ItemTests.cs"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    { "path": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj" },
+    { "path": "src/Modules/ModuleName/Starter.ModuleName.Contracts/Starter.ModuleName.Contracts.csproj" },
+    { "path": "tests/Modules/ModuleName/Starter.ModuleName.Tests/Starter.ModuleName.Tests.csproj" },
+    { "path": "tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/Starter.ModuleName.IntegrationTests.csproj" }
+  ],
+  "postActions": [
+    {
+      "id": "add-to-solution",
+      "description": "Add the module's four projects to Starter.slnx (with --include-references false: the default fails when a referenced building block is already in a solution folder, dotnet/sdk#53825).",
+      "manualInstructions": [ { "text": "Run 'dotnet sln Starter.slnx add --include-references false src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj src/Modules/ModuleName/Starter.ModuleName.Contracts/Starter.ModuleName.Contracts.csproj tests/Modules/ModuleName/Starter.ModuleName.Tests/Starter.ModuleName.Tests.csproj tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/Starter.ModuleName.IntegrationTests.csproj'" } ],
+      "actionId": "3A7C4B45-1F5D-4A30-959A-51B88E82B5D2",
+      "args": {
+        "executable": "dotnet",
+        "args": "sln Starter.slnx add --include-references false src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj src/Modules/ModuleName/Starter.ModuleName.Contracts/Starter.ModuleName.Contracts.csproj tests/Modules/ModuleName/Starter.ModuleName.Tests/Starter.ModuleName.Tests.csproj tests/Modules/ModuleName/Starter.ModuleName.IntegrationTests/Starter.ModuleName.IntegrationTests.csproj",
+        "redirectStandardOutput": false,
+        "redirectStandardError": false
+      },
+      "applyFileRenamesToArgs": [ "args" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-api",
+      "description": "Reference the module from the API.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.Api/Starter.Api.csproj'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.Api/Starter.Api.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-worker",
+      "description": "Reference the module from the Worker.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.Worker/Starter.Worker.csproj'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.Worker/Starter.Worker.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-migrations",
+      "description": "Reference the module from the MigrationService.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.MigrationService/Starter.MigrationService.csproj'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.MigrationService/Starter.MigrationService.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-apphost",
+      "description": "Reference the module from the AppHost (its messaging, jobs and permissions; not run).",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.AppHost/Starter.AppHost.csproj'" } ],
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "args": {
+        "targetFiles": [ "src/Hosts/Starter.AppHost/Starter.AppHost.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "restore",
+      "description": "Restore the solution (and write the new projects' lock files).",
+      "manualInstructions": [ { "text": "Run 'dotnet restore Starter.slnx'" } ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "args": { "files": [ "Starter.slnx" ] },
+      "continueOnError": true
+    },
+    {
+      "id": "register",
+      "description": "Register the module in each host. The architecture tests fail until every line is in.",
+      "manualInstructions": [
+        {
+          "text": "Register ModuleName in each host (the architecture tests fail until you do):\n  src/Hosts/Starter.Api/Program.cs: using Starter.ModuleName;  builder.AddModuleName();  api.MapModuleName();\n  src/Hosts/Starter.Worker/Program.cs: using Starter.ModuleName;  builder.AddModuleNameWorker();\n      and, where the Worker calls builder.AddWorkflows(workflows => { ... }): workflows.AddModuleNameWorkflows();\n  src/Hosts/Starter.Worker/Jobs/WorkerJobs.cs, in Registrations() before 'return jobs;':\n      foreach (var job in ModuleNameModule.Jobs) { jobs[job.Name] = builder => builder.AddModuleNameJob(job.Name); }\n  src/Hosts/Starter.MigrationService/Program.cs: using Starter.ModuleName;  builder.AddModuleNameMigrations();\n  src/Hosts/Starter.AppHost/Modules.cs: using Starter.ModuleName; using Starter.ModuleName.Contracts;\n      ModuleNameModule.Messaging,  .. ModuleNameModule.Jobs,  .. ModuleNamePermissions.All,  (one line in each list)\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests"
+        }
+      ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    }
+  ]
+}
