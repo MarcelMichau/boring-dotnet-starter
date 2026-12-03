@@ -103,6 +103,27 @@
   - `teardown.cs --what-if` and `dev-token.cs` (user and service tokens, decoded) worked.
 - `eng/verify-template.sh` passed all six cases. The default, no-workflows, no-CI and skip-restore cases passed 117 tests each; no-sample and minimal passed 47 each. Each built with zero warnings. Each built all three scripts and ran their `--what-if`; bootstrap's what-if ran `aspire publish` in the generated repository. The README's Markdown conditionals rendered for `--ci none`. The README's resource-group example then showed the template's lowercase substitution (`rg-acme.shop-<env>`), so it now describes the name instead.
 
+## Azure run (2026-12-03, approved)
+
+- **First bootstrap** (`bootstrap.cs --environment dev`, `southafricanorth`), checked independently afterwards with `az`, Graph and `gh`:
+  - it created `rg-starter-dev` and `id-starter-dev-deploy`, with the immutable-subject federated credential;
+  - it assigned Contributor and the conditioned RBAC Administrator;
+  - it granted Graph `Application.ReadWrite.OwnedBy` (the caller is an admin);
+  - it set the seven variables on a new `dev` GitHub Environment;
+  - the propagation wait finished without timing out.
+- **Rerun**: every step reported "already" and no assignment was added.
+- **GitHub variable names**: GitHub stores them in upper case (`AZURE__LOCATION`). .NET configuration keys are case-insensitive, so this is harmless. Phase 5's workflow should read them as `vars.Azure__Location`, which GitHub matches case-insensitively.
+- **Teardown**:
+  - it found no app registrations (nothing had been deployed) and deleted the resource group, which took about 5 minutes;
+  - deleting the identity removed its service principal and with it the Graph grant;
+  - it deleted the GitHub variables (`gh variable delete` matched them case-insensitively);
+  - a second teardown found nothing left to do.
+  - The empty `dev` GitHub Environment remains, as designed: teardown removes only the variables.
+- **Not covered**:
+  - The app-registration purge and the Container Apps environment path need a deployed environment.
+  - So do the snapshot over the private endpoint, new revisions on a settings-only change, and an older revision reading its own snapshot.
+  - These move to the phase 8 end-to-end run.
+
 ## Deferred
 
 | Work | Dependency |
@@ -110,5 +131,5 @@
 | App Configuration `Audit` diagnostic setting to Log Analytics. Azure.Provisioning.Monitor is still beta (1.0.0-beta.2), so it lands with the other monitoring resources | S12, phase 6 |
 | Alert #10 (runtime setting rejected) as code | S12, phase 6, with the other alerts |
 | The deploy workflow's role-coverage check, which reuses bootstrap's `aspire publish` parsing | Phase 5 |
-| Azure runs: bootstrap and teardown against a real subscription; the snapshot written over the private endpoint; a settings-only change creating new revisions; an older revision reading its own snapshot | Needs approval to create resources |
+| A deployed environment: the snapshot over the private endpoint, new revisions on a settings-only change, an older revision reading its own snapshot, teardown's app-registration purge and environment deletion | Phase 8 end-to-end run |
 | Whether App Configuration accepts an empty snapshot is unknown; it's avoided by not creating one | — |
