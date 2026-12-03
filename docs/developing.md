@@ -40,7 +40,7 @@ The template is built in eight phases:
 7. `boring-module` and template CI
 8. End-to-end validation in Azure
 
-Phases 1–5 are done. Each phase ends with a note in [docs/build/](build/), whose Deferred table hands work to later phases. When a phase lands, update the Implemented column of the feature table in the [README](../README.md).
+Phases 1–6 are done. Each phase ends with a note in [docs/build/](build/), whose Deferred table hands work to later phases. When a phase lands, update the Implemented column of the feature table in the [README](../README.md).
 
 ## Spikes
 

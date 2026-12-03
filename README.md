@@ -31,23 +31,23 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | Data and messaging | Azure SQL through EF Core, one schema per module; migrations run as a job before new revisions go live | Yes |
 | | Azure Service Bus with a transactional outbox and inbox, one topic per module, opt-in ordering through sessions | Yes |
 | | HybridCache with Azure Managed Redis | Yes |
-| | Long-running workflows on Durable Task Scheduler (`--workflows`) | Not yet (phase 6); the switch exists |
-| | Scheduled and manual jobs: outbox and idempotency cleanup, dead-letter replay, audit retention and erasure | Not yet (phase 6) |
-| | KEDA scaling of the Worker on Service Bus | Not yet (phase 6) |
+| | Long-running workflows on Durable Task Scheduler (`--workflows`) | Yes |
+| | Scheduled and manual jobs: outbox and idempotency cleanup, dead-letter replay, audit retention and erasure | Yes |
+| | KEDA scaling of the Worker on Service Bus | Yes |
 | Configuration | Validated settings: host settings per host, shared settings deployed as an immutable App Configuration snapshot | Yes |
 | | Feature flags on Microsoft.FeatureManagement and App Configuration; the build fails once a flag passes its removal date | Yes |
-| | Runtime settings people change without a deploy; an invalid edit keeps the last valid value | Partly: the alert lands in phase 6 |
+| | Runtime settings people change without a deploy; an invalid edit keeps the last valid value | Yes |
 | Audit | Business audit trail written in the same transaction, insert-only for the apps, sensitive values never stored | Yes |
-| Observability | OpenTelemetry to the Aspire dashboard locally and to Application Insights in Azure; caller identity on telemetry; log redaction | Partly: Entra-only ingestion lands in phase 6 |
-| | Ten alerts as code, each with a runbook entry | Not yet (phase 6) |
-| | Azure Monitor dashboards with Grafana, as code | Not yet (phase 6) |
+| Observability | OpenTelemetry to the Aspire dashboard locally and to Application Insights in Azure; caller identity on telemetry; log redaction | Yes |
+| | Ten alerts as code, each with a runbook entry | Yes |
+| | Azure Monitor dashboards with Grafana, as code | Partly: deployed in a spike; rendering checked in phase 8 |
 | Azure | Container Apps (workload profiles) in a VNet with private endpoints, the same topology in dev and prod | Yes |
-| | Zone redundancy in prod | Partly: set on SQL and the environment, verified in phase 6 |
+| | Zone redundancy in prod | Yes |
 | | Chiseled, non-root container images from SDK container publishing | Yes |
 | | `bootstrap.cs` and `teardown.cs`: deploy identity with an OIDC federated credential, constrained RBAC, idempotent, `--what-if` | Yes |
 | CI/CD | GitHub Actions (`--ci github`): build and test on PRs, deploy dev from `main`, prod after approval | Partly: CI runs on GitHub; the first real deploy is in phase 8 |
 | | PSRule for Azure on the generated infrastructure, blocking | Yes |
-| | Smoke tests in the environment after each deploy and every 5 minutes | Partly: the failure alert lands in phase 6 |
+| | Smoke tests in the environment after each deploy and every 5 minutes | Yes |
 | | Dependabot, CodeQL and code coverage | Yes |
 | Engineering | Central Package Management, lock files, package source mapping, warnings as errors, pinned .NET tools | Yes |
 | | MSTest 4 with real SQL Server and the Service Bus emulator through Aspire, plus architecture tests | Yes |

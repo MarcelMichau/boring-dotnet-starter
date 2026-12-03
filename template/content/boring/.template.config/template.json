@@ -66,7 +66,8 @@
             "src/Hosts/Starter.Worker/Workflows/**",
             "src/Modules/Orders/Starter.Orders/Workflows/**",
             "src/Modules/Orders/Starter.Orders/Domain/Events/OrderShipped.cs",
-            "tests/Starter.SystemTests/OrderWorkflowTests.cs"
+            "tests/Starter.SystemTests/OrderWorkflowTests.cs",
+            "tests/Modules/Orders/Starter.Orders.IntegrationTests/RecordingWorkflowClient.cs"
           ]
         },
         {

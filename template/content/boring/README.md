@@ -30,6 +30,14 @@ dotnet aspire run
 
 The AppHost starts SQL Server, Redis and the Service Bus emulator, applies the migrations (`migrations`), then starts
 the API and the Worker. The Aspire dashboard shows logs, traces and metrics. Scalar is at `/scalar/` on the API.
+<!--#if (workflows) -->
+The Worker hosts the Durable Task workflows; locally they run on the Durable Task Scheduler emulator, whose dashboard
+the `workflows` resource links.
+<!--#endif -->
+
+The jobs are resources you start from the dashboard: `housekeeping`, `audit-retention`, `audit-erase`, `dlq-replay`,
+`smoke-test` and each module's jobs. In Azure each is a Container Apps Job, on a schedule or started by hand
+(`docs/runbooks.md`).
 
 Every API endpoint needs a token. Locally the API trusts development tokens from `scripts/dev-token.cs`: scopes for a
 user caller, app roles (a permission plus `.All`) for a service caller, as Entra issues them:
@@ -101,6 +109,8 @@ It also creates the GitHub Environment and its variables: the deploy identity's 
 location and resource group. There are no secrets. Pushing to `main` deploys dev; prod waits for a reviewer.
 <!--#endif -->
 
+It also registers the resource providers the AppHost's resources need on the subscription; the deploy identity can't.
+
 Deploys run `aspire deploy --environment <env> --non-interactive` as the deploy identity. They build the images, apply
 the infrastructure, run the migration job (which also writes the shared-settings snapshot), then roll out the API and
 the Worker. After each deploy, and every 5 minutes, the `smoke-test` Container Apps Job checks the API from inside the
@@ -118,6 +128,20 @@ GitHub Actions runs:
 - `codeql.yml`: CodeQL for C#. Code scanning needs a public repository or GitHub Code Security.
 - Dependabot: weekly NuGet, GitHub Actions and .NET SDK updates, at least 14 days old.
 <!--#endif -->
+
+Each environment gets alerts, an action group and a "Starter overview" dashboard (Azure Monitor > Dashboards with
+Grafana). Every alert links to its section in `docs/runbooks.md`. Optional settings, as GitHub Environment variables
+(or environment variables for a local `aspire deploy`):
+
+- `Parameters__alert_emails`: comma-separated addresses the alerts go to.
+- `Parameters__alert_webhook` (prod): a webhook for an incident tool.
+<!--#if (workflows) -->
+- `Parameters__dts_capacity_units` (1–3): a Dedicated Durable Task Scheduler instead of Consumption.
+<!--#endif -->
+- `Parameters__sql_vcores`, `Parameters__api_max_replicas`, `Parameters__worker_max_replicas`,
+  `Parameters__log_retention_days`, `Parameters__ingestion_alert_mb`, `Parameters__messages_per_replica`.
+
+`docs/data-handling.md` lists where personal data goes and how long it stays.
 
 To remove an environment, including the Entra app registrations that deleting the resource group leaves behind:
 

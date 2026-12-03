@@ -1,7 +1,169 @@
 # Runbooks
 
-One section per alert, plus the operational settings people change in Azure. Alert descriptions link here
-(`docs/runbooks.md#<alert>`).
+One section per alert, plus the operational procedures and the settings people change in Azure. Each alert's
+description links to its section here (`docs/runbooks.md#<alert>`). Alerts go to the environment's action group,
+`alerts-<env>`: the addresses in the GitHub Environment variable `Parameters__alert_emails` (comma-separated), and in
+prod also the webhook in `Parameters__alert_webhook`. Alerts, the action group and the "Starter overview" dashboard
+(Azure Monitor > Dashboards with Grafana) are deployed with the environment; change them in
+`src/Hosts/Starter.AppHost/Infrastructure/`, never in the portal.
+
+Useful queries run in the environment's Log Analytics workspace (Application Insights tables: `requests`, `traces`,
+`customMetrics`; Container Apps tables: `ContainerAppConsoleLogs_CL`, `ContainerAppSystemLogs_CL`). A caller's or
+initiator's object ID is `user_AuthenticatedId` on requests and `customDimensions["enduser.id"]` on log lines.
+
+| Alert | Severity prod / dev |
+| --- | --- |
+| [Smoke test failed](#smoke-test-failed) | Sev1 / Sev3 |
+| [API server errors](#api-server-errors) | Sev2 / Sev3 |
+| [API latency](#api-latency) | Sev3 / none |
+| [Outbox stuck](#outbox-stuck) | Sev2 / Sev3 |
+| [Dead letters](#dead-letters) | Sev2 / Sev3 |
+| [Job failed](#job-failed) | Sev2 / Sev3 |
+| [Crash loop](#crash-loop) | Sev2 / Sev3 |
+| [SQL pressure](#sql-pressure) | Sev3 / none |
+| [Ingestion volume](#ingestion-volume) | Sev3 / Sev3 |
+| [Runtime setting rejected](#runtime-setting-rejected) | Sev3 / Sev3 |
+
+## Smoke test failed
+
+**Alert:** an execution of the `smoke-test` job failed. It runs every 5 minutes and after each deploy, from inside the
+environment: `/health/ready` must answer 200 and a protected endpoint 401 without a token.
+
+**What to do:**
+1. Read the execution's log: `ContainerAppConsoleLogs_CL | where ContainerJobName_s == "smoke-test"`. Each check logs
+   its path, the status it got and the one it expected.
+2. `/health/ready` failing: the API is down or a dependency (SQL, Redis, App Configuration) is unhealthy. Check the
+   API's replicas and logs, and its latest revision: a bad deploy can be rolled back by activating the previous revision.
+3. The 401 check failing with 200: the endpoint lost its authorization. Treat it as a security incident: roll back first.
+4. Start the job again once fixed: `az containerapp job start -g <rg> -n smoke-test`.
+
+## API server errors
+
+**Alert:** more than 1% of the API's requests answered 5xx over 5 minutes.
+
+**What to do:**
+1. `requests | where cloud_RoleName == "api" and toint(resultCode) >= 500 | summarize count() by name, resultCode`
+   shows which endpoints fail; `exceptions` and `traces` with the same `operation_Id` show why.
+2. A dependency outage (SQL, Redis) shows in `dependencies` with `success == false`.
+3. Started with a deploy: roll back to the previous revision, then fix forward.
+
+## API latency
+
+**Alert (prod):** the API's 95th percentile response time was above 1 second over 15 minutes.
+
+**What to do:**
+1. `requests | where cloud_RoleName == "api" | summarize percentile(duration, 95) by name` finds the slow endpoints;
+   their `dependencies` show where the time goes (usually SQL).
+2. SQL pressure at the same time: see [SQL pressure](#sql-pressure).
+3. Replicas at their maximum: raise `Parameters__api_max_replicas` and redeploy.
+
+## Outbox stuck
+
+**Alert:** a module's oldest unsent outbox row has waited more than 120 seconds for 5 minutes
+(`starter.outbox.oldest_pending_age`). Integration events aren't reaching Service Bus, so other modules are behind.
+
+**What to do:**
+1. Is the Worker running? Its replicas, and `Relaying the <module> outbox failed` warnings in its logs.
+2. Service Bus unreachable or throttled: the relay's `send <topic>` spans fail. Check the namespace's health and the
+   Worker identity's Data Sender role.
+3. One row failing again and again (`LastError` on the row in `<module>.OutboxMessages`): a message too large or
+   malformed. Rows go out in order, so it blocks the module's later events. Fix the cause; the relay retries the row.
+
+## Dead letters
+
+**Alert:** a subscription has dead-lettered messages (`DeadletteredMessages` by entity). A consumer gave up on them:
+poison messages, or `MaxDeliveryCount` (10) exceeded.
+
+**What to do:**
+1. Look without changing anything (Service Bus Explorer in the portal, or the replay job's dry run, below). The
+   dead-letter reason says why.
+2. Fix the cause (a bug, a missing record, a dependency that was down).
+3. Replay: [Dead-letter replay](#dead-letter-replay). A message already handled is completed as a duplicate by the
+   consumer's inbox, so replaying is safe.
+
+## Job failed
+
+**Alert:** an execution of a job other than `smoke-test` failed (non-zero exit, or it ran over its 30-minute limit).
+The alert's dimension names the job. Failed executions aren't retried.
+
+**What to do:**
+1. `ContainerAppConsoleLogs_CL | where ContainerJobName_s == "<job>"` shows the execution's log; the job logs what it
+   did and the exception if it failed.
+2. Scheduled jobs (`housekeeping`, `audit-retention`, module jobs) run again on their schedule; start one now with
+   `az containerapp job start -g <rg> -n <job>` once the cause is fixed.
+3. `migrations` failing stops the deploy; see the deploy workflow's log. The previous revisions keep serving.
+
+## Crash loop
+
+**Alert:** a container app's replicas terminated with a non-zero exit code more than 3 times in 15 minutes.
+
+**What to do:**
+1. `ContainerAppSystemLogs_CL | where ContainerAppName_s == "<app>"` shows the restarts;
+   `ContainerAppConsoleLogs_CL` the app's last lines before each.
+2. Startup failures are usually configuration: an invalid setting fails `ValidateOnStart` and names it.
+3. A new revision crashing: activate the previous revision, then fix forward.
+
+## SQL pressure
+
+**Alert (prod):** the database's CPU or log IO stayed above 80% for 15 minutes.
+
+**What to do:**
+1. Query Performance Insight in the portal finds the expensive queries; `dependencies` with `type == "SQL"` in
+   Application Insights shows which endpoints send them.
+2. Missing index: add it in a migration. Sustained load: raise `Parameters__sql_vcores` and redeploy.
+
+## Ingestion volume
+
+**Alert:** the workspace ingested more than `Parameters__ingestion_alert_mb` (dev 800, prod 5000) MB of billable data
+in a day. Dev's workspace stops ingesting at its 1 GB daily cap.
+
+**What to do:**
+1. `Usage | where IsBillable | summarize sum(Quantity) by DataType` finds the table; for `AppTraces`/`traces`,
+   group by `cloud_RoleName` and category.
+2. Noisy logs: raise the category's level in the host's `appsettings.json`. Too many traces in prod: the distro's
+   rate-limited sampling applies; lower `AzureMonitor:SamplingRatio` only if you set one.
+
+## Erasure request
+
+A person asks to be forgotten. Their Entra object ID (`oid`) appears in the audit trail as `ActorId` or `OnBehalfOfId`
+and in telemetry as `enduser.id` (data-handling.md).
+
+1. Find their object ID: `az ad user show --id <upn> --query id -o tsv`.
+2. Erase it from every module's audit trail, as the `audit-erase` job (its role may change only the actor columns).
+   The job's arguments are given at start, as `Key=Value` so the Azure CLI doesn't read them as its own options:
+
+   ```
+   image=$(az containerapp job show -g <rg> -n audit-erase --query "properties.template.containers[0].image" -o tsv)
+   az containerapp job start -g <rg> -n audit-erase --image "$image" --container-name audit-erase \
+     --args job audit-erase "AuditErase:ActorId=<oid>"
+   ```
+
+   The execution's log lists how many values changed per module, never the ID itself. The history of what changed
+   stays; who changed it reads `erased`.
+3. Telemetry isn't erased: it expires with the workspace's retention (dev 30 days, prod 90 days).
+4. Record the request and the execution name where your organisation keeps erasure records.
+
+## Dead-letter replay
+
+Replays one subscription's dead letters to that subscription alone, each as a copy that keeps its original message
+ID, so the consumer's inbox handles it at most once.
+
+1. Dry run, which lists what would be replayed. The job's arguments are given at start, as `Key=Value` so the Azure
+   CLI doesn't read them as its own options (`--subscription` is one):
+
+   ```
+   image=$(az containerapp job show -g <rg> -n dlq-replay --query "properties.template.containers[0].image" -o tsv)
+   az containerapp job start -g <rg> -n dlq-replay --image "$image" --container-name dlq-replay \
+     --args job dlq-replay "DeadLetterReplay:Subscription=<topic>/<subscription>" "DeadLetterReplay:DryRun=true"
+   ```
+
+2. Replay: the same without `DryRun`, optionally narrowed with `DeadLetterReplay:Subject=<subject>`,
+   `DeadLetterReplay:Since=<ISO 8601 time>` and `DeadLetterReplay:Max=<n>` (default 100). From a terminal, the Worker
+   also takes `job dlq-replay --subscription <topic>/<subscription> [--subject] [--since] [--max] [--dry-run]`.
+
+3. The execution's log counts the replays per subject. Messages that don't match stay in the dead-letter queue.
+
+Locally, start `dlq-replay` from the Aspire dashboard after setting `DeadLetterReplay__Subscription` on it.
 
 ## Runtime settings
 

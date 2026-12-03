@@ -139,3 +139,20 @@ if [ -d "src/Modules/Orders" ]; then
   git checkout -- contracts 2>/dev/null || true
   dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
 fi
+
+echo "### 17. A meter outside the root namespace (rule 18, names)"
+f="src/BuildingBlocks/$NS.Messaging/Probe.cs"
+printf 'namespace %s.Messaging;\ninternal static class Probe { internal static readonly System.Diagnostics.Metrics.Meter Meter = new("Probe.Metrics"); }\n' "$NS" > "$f"
+arch_test | grep -E "failed TelemetryNames_|Probe.Metrics|failed:" | head -3
+rm -f "$f"
+dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+
+if [ -d "src/Modules/Orders" ]; then
+  echo "### 18. A high-cardinality metric tag (rule 18, tags: an outbox row ID on starter.outbox.relayed)"
+  r="src/BuildingBlocks/$NS.Messaging/OutboxRelay.cs"
+  cp "$r" /tmp/relay.cs.bak
+  sed -i 's/{ "module", module }, { "subject", subject.Key }/{ "module", module }, { "subject", subject.Key }, { "message.id", subject.First().Id.ToString() }/' "$r"
+  dotnet test --project "tests/Modules/Orders/$NS.Orders.IntegrationTests" 2>&1 | grep -E "rule 18|message.id|failed:" | head -3
+  cp /tmp/relay.cs.bak "$r"; rm -f /tmp/relay.cs.bak
+  dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+fi
