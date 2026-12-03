@@ -103,6 +103,7 @@ The emulator refuses a topic without subscriptions ("At least one subscription r
 ## Findings
 - **The Service Bus emulator needs a subscription on every topic** (see above).
 - **PSRule expands `json('[]')` wrongly** (see above).
+- **Lock files after adding a module.** The hosts' and tests' `packages.lock.json` gain the module, and CI (`CI=true`) restores in locked mode. The first template CI run failed the module cases on this, which local runs hadn't caught. The verify script now restores as a developer's machine would, and the generated README says to commit the updated lock files.
 - **`ProjectReference Update` with a glob applies to references added later in the file,** so `dotnet reference add` from a post action needs no follow-up edit. The architecture tests' project-file reader skips `Update` items.
 - **Using `dotnet new install <folder>` in the global hive** shadows the packaged template. Use `--debug:custom-hive <dir>` (with the option and its value as separate arguments) for development installs.
 

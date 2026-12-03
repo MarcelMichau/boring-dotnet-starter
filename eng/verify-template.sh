@@ -48,6 +48,8 @@ add_modules() {
     python3 "$REPO/eng/register-module.py" . Acme.Shop "$name" || return 1
   done
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
+  # The hosts' lock files gain the new projects, as on a developer's machine (CI=true restores in locked mode).
+  dotnet restore Acme.Shop.slnx -p:RestoreLockedMode=false -v q > module-restore.log 2>&1 || { tail -20 module-restore.log; return 1; }
   dotnet build Acme.Shop.slnx -v q > module-build.log 2>&1 || { grep -E " error " module-build.log | sort -u | head -20; return 1; }
   UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests --no-build > module-contracts.log 2>&1 || { tail -30 module-contracts.log; return 1; }
 }

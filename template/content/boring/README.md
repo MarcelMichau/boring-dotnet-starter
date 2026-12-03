@@ -98,7 +98,8 @@ The template then:
 4. prints the registration lines to add to each host.
 
 The architecture tests fail, naming the missing line, until the module is registered everywhere. Then accept the new
-OpenAPI document as above.
+OpenAPI document as above, and commit the new projects with the hosts' and tests' updated `packages.lock.json` files:
+CI restores in locked mode.
 
 `--allow-scripts yes` lets it run `dotnet sln add`. Without it, `dotnet new` asks first, and `--allow-scripts no` prints
 the command instead. Run it from the repository root: it adds the project references by searching upwards from there.
