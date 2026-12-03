@@ -56,7 +56,7 @@ Table per module schema, e.g. `orders.AuditEntries`:
 
 ## Retention
 - **`audit-retention` scheduled Container Apps Job** (daily, from the Worker project): deletes entries older than the retention period, in small batches per module, logging counts per module.
-- Retention period: `Audit:RetentionDays` per environment — prod 2557 days (7 years), dev 90 days — in `appsettings.{Environment}.json`.
+- Retention period: `Audit:RetentionDays` per environment — prod 2557 days (7 years), dev 90 days — in the Worker's `appsettings.{Environment}.json` (a host setting; the retention job runs on the Worker image).
 
 ## Personal data & erasure
 - Values of classified properties are never stored, so the only personal data in an audit entry is `ActorId` / `OnBehalfOfId` (Entra object IDs) and anything a module puts in `Reason`.

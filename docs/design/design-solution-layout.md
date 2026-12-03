@@ -20,6 +20,7 @@ ps-rule.yaml                 # PSRule for Azure options + justified suppressions
 .editorconfig                # incl. [scripts/*.cs]: LF, UTF-8 without BOM (shebang)
 .gitattributes               # scripts/*.cs eol=lf
 .github/workflows/           # ci.yml (PRs), deploy.yml (aspire deploy: dev, prod)
+config/                      # shared settings: shared.json + shared.{Environment}.json (→ App Configuration snapshot in Azure)
 openapi/                     # committed, build-generated OpenAPI documents (v1.json)
 contracts/                   # committed integration-event JSON Schemas
 scripts/                     # .NET file-based apps: bootstrap.cs, teardown.cs, dev-token.cs
@@ -32,7 +33,7 @@ src/
     Starter.Api/             # composition root only: auth, versioning, OpenAPI, Scalar, module registration
     Starter.Worker/          # composition root only: consumers, outbox relay, workflows, job runner
                              # (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase)
-    Starter.MigrationService/# applies every module's EF migrations, then exits
+    Starter.MigrationService/# writes the shared-settings snapshot (Azure), applies every module's EF migrations, then exits
   BuildingBlocks/
     Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
                              # ICurrentActor/IActorContext interfaces

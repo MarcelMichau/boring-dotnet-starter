@@ -35,3 +35,5 @@ The AppHost composes the local, dev and prod profiles. Locally it runs SQL Serve
 | PSRule over the publish artifacts and the deployment workflow | S14, phase 5 |
 | Grafana dashboard | S15 |
 | Audit retention and erasure, outbox cleanup, DLQ replay, and scheduled smoke job | Job work in phase 6 |
+| Shared settings in App Configuration (design change approved 2026-12-03): `config/shared*.json`, the snapshot writer in the MigrationService, `SharedSettings__Snapshot` on every app, `SelectSnapshot` in ServiceDefaults, Data Owner for the migration identity, and the move of `AzureMonitor:SamplingRatio` from the hosts' files. The "flags only" code comments and the `__feature-flags-only__` select go then | Phase 4 |
+| Runtime settings (approved 2026-12-03): `Select("Runtime:*")` with `RegisterAll` refresh (check it leaves the snapshot alone), `AddRuntimeOptions<T>` / `IRuntimeOptions<T>` with last-valid-value fallback, the rejection counter and alert #10, App Configuration audit logs to Log Analytics (verify the category), runbook list, architecture and unit tests. No sample runtime setting unless Orders needs one | Phase 4 |

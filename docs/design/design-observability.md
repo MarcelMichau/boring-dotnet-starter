@@ -46,7 +46,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 
 **Sampling**
 - Distro default: rate-limited, ~5 traces/second per instance; parent-based, so a sampled request stays fully sampled across API → Worker.
-- dev: fixed ratio 1.0 (100%) via `appsettings.Dev.json`. prod: distro default.
+- dev: fixed ratio 1.0 (100%) via `AzureMonitor:SamplingRatio` in `config/shared.Dev.json`, a shared setting every host reads (`design-configuration.md`). prod: distro default.
 - Logs aren't sampled and carry the trace ID, so errors are never lost even when their trace isn't sampled.
 
 ## Metrics
@@ -86,6 +86,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 | 7 | Crash loops | Container Apps replica restarts > 3 in 15 min | Sev2 / Sev3 |
 | 8 | SQL pressure | CPU or log IO > 80% for 15 min | Sev3 / — |
 | 9 | Ingestion volume | Daily Log Analytics ingestion above threshold | Sev3 / Sev3 |
+| 10 | Runtime setting rejected | `starter.runtime_settings.rejected` > 0 (an App Configuration edit failed validation; the app kept the last valid value) | Sev3 / Sev3 |
 
 - Action groups: dev → team email; prod → team email + a parameterised webhook.
 - Each alert description links to `docs/runbooks.md#<alert>`; the template ships a short runbook per alert.

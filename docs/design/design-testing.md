@@ -122,7 +122,7 @@ API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyze
   - A compatibility checker fails outright on breaking changes to an existing version: removed properties, changed types, newly required properties. Breaking changes must go into a new `V2` type.
 
 ## Layer 6 — Startup & database tests
-- Each host (API, Worker, MigrationService) starts with `appsettings.Dev.json` and with `appsettings.Prod.json` plus fake wiring values → invalid per-environment settings fail options validation in CI, not during a deploy.
+- Each host (API, Worker, MigrationService) starts with `appsettings.Dev.json` + `config/shared.Dev.json` and with `appsettings.Prod.json` + `config/shared.Prod.json`, plus fake wiring values → invalid per-environment settings fail options validation in CI, not during a deploy.
 - Database permission tests: app identities can't update/delete audit rows; the retention job deletes only expired rows; the erase job only pseudonymises actor columns.
 
 ## Layer 7 — Infrastructure checks (PSRule for Azure)

@@ -25,7 +25,7 @@ A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries
 - Commit per spike with a clear message; don't push or create remote resources (repos, environments) without asking.
 
 ## Stack (summary — details in `docs/design/decisions.md`)
-- .NET 11, C# 15 (unions for expected failures), minimal APIs, EF Core + Azure SQL (schema per module), Azure Service Bus (outbox/inbox), Durable Task Scheduler, Azure Container Apps (workload profiles, custom VNet), Entra ID (Microsoft.Identity.Web), Microsoft.FeatureManagement + App Configuration (flags only), Azure Monitor OpenTelemetry Distro, Asp.Versioning 10, Scalar, MSTest 4 + Microsoft.Testing.Platform + Aspire.Hosting.Testing, ArchUnitNET, PSRule for Azure, GitHub Actions + `aspire deploy`.
+- .NET 11, C# 15 (unions for expected failures), minimal APIs, EF Core + Azure SQL (schema per module), Azure Service Bus (outbox/inbox), Durable Task Scheduler, Azure Container Apps (workload profiles, custom VNet), Entra ID (Microsoft.Identity.Web), Microsoft.FeatureManagement + App Configuration (flags, plus shared settings as per-deploy snapshots), Azure Monitor OpenTelemetry Distro, Asp.Versioning 10, Scalar, MSTest 4 + Microsoft.Testing.Platform + Aspire.Hosting.Testing, ArchUnitNET, PSRule for Azure, GitHub Actions + `aspire deploy`.
 
 ## Prerequisites on this workstation
 - .NET 11 SDK, Aspire CLI (latest), Docker (or another OCI runtime), Azure CLI (`az login`), GitHub CLI (`gh auth login`).

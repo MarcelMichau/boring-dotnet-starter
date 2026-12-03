@@ -1,5 +1,7 @@
-# Boring .NET Starter — Decisions (updated 2026-12-02)
+# Boring .NET Starter — Decisions (updated 2026-12-03)
 
+> 2026-12-03: runtime settings added (approved): operator-owned values in App Configuration under `Runtime:`, refreshed, last valid value kept on a bad edit, alert #10. Settings placement follows the decision order in `design-configuration.md`.
+> 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
 
 Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-plan.md`.
@@ -33,9 +35,12 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Browser callers | None in the initial phase (no CORS) |
 | Idempotency | `Idempotency-Key` required on create-style POST endpoints; records kept 24h |
 | Concurrency | ETag (SQL rowversion) on reads; `If-Match` required on every state change to an existing resource (428 missing, 412 stale) |
-| Static settings | Repo files: `appsettings.json` + `appsettings.{Environment}.json`; validated options, `ValidateOnStart` |
+| Settings | All in the repo, validated options, `ValidateOnStart`. Host settings in each host's `appsettings.json` + `appsettings.{Environment}.json`. Shared settings (read by more than one host) in `config/shared.json` + `config/shared.{Environment}.json`. A key is one or the other, never both (architecture test) |
+| Runtime settings | Few operator-owned values changed without a deploy (e.g. notification recipients): App Configuration key-values under `Runtime:`, written by people (Data Owner) and never by deploys; refreshed every 30s; missing key = code default; read through `IRuntimeOptions<T>`, which keeps the last valid value when an edit fails validation and raises alert #10; not rolled back with revisions |
+| Settings placement | Secret → Key Vault; infrastructure output → AppHost environment variables; changed by people without a deploy → App Configuration (flag or runtime setting); otherwise code-owned → host `appsettings*` or `config/shared*` |
+| Shared settings in Azure | App Configuration snapshot `shared-<hash>`: written by the MigrationService job inside the VNet before new revisions (`run-migrations` step), selected by each revision via `SharedSettings__Snapshot` at startup, no refresh; rollback to a recent revision also rolls back its settings; job archives all but the newest 10 |
 | Environment names | Apps run as `Development` (local), `Testing` (tests), `Dev`, `Prod`; environment-name checks banned outside Hosts |
-| Feature flags | Microsoft.FeatureManagement (documented capabilities first), Microsoft Feature Management schema; Azure App Configuration holds flags only, toggled at runtime, never written by deploys; targeting on `oid` + groups/roles |
+| Feature flags | Microsoft.FeatureManagement (documented capabilities first), Microsoft Feature Management schema; flags live in Azure App Configuration, toggled at runtime, never written by deploys; targeting on `oid` + groups/roles |
 | Flag access | dev App Configuration: private endpoint + public access with Entra-only auth (toggle from laptop); prod: private only. ARM Private Link spike (S19) to try removing the dev exception |
 | Stale flags | Build fails once a flag's `RemoveBy` date passes |
 | Telemetry backend | OpenTelemetry → Aspire dashboard locally; Azure Monitor OpenTelemetry Distro → Application Insights (Entra-only ingestion) in Azure |
@@ -83,10 +88,10 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - One user-assigned managed identity per compute resource, explicit least-privilege role assignments.
 - Smoke tests run as a Container Apps Job inside the environment (after each deploy and every 5 minutes): health + 401-without-token check.
 - Migrations applied by a dedicated migration service in Aspire locally and a Container Apps Job in Azure; migrations must be backward compatible. S05: `aspire deploy` doesn't run manual jobs or honour `WaitForCompletion`; a custom `run-migrations` pipeline step runs the job before the apps' container app steps and stops the rollout on failure.
-- App Configuration: Developer tier in dev (Free has no Private Link), Standard in prod; access keys disabled.
+- App Configuration: Developer tier in dev (Free has no Private Link), Standard in prod; access keys disabled. The migration identity gets Data Owner (it writes the shared-settings snapshot); the API and Worker get Data Reader.
 - Logging via source-generated `[LoggerMessage]` only; personal data redacted with Microsoft.Extensions.Compliance.Redaction; console logging off in Azure.
 - Custom metrics for the messaging path (outbox pending/age, handled by outcome, duration); low-cardinality dimensions from an allow-list.
-- Nine alerts as code, each with a runbook entry; dev Log Analytics daily cap, no cap in prod.
+- Ten alerts as code, each with a runbook entry; dev Log Analytics daily cap, no cap in prod.
 - Feature-flag evaluations traced via the `Microsoft.FeatureManagement` ActivitySource added to OpenTelemetry.
 - Managed identity everywhere; no connection-string secrets, no client secrets; Key Vault only when a third-party secret appears.
 - Central Package Management (shared with scripts), NuGet lock files, .slnx, Directory.Build.props, nullable on, warnings as errors, built-in analyzers.
@@ -112,7 +117,9 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - Container Apps IP restrictions: all rules must be the same type (allow or deny); internal environments accept private addresses only.
 - Private endpoints are billed per hour + per GB processed — small but not free.
 - App Configuration Free tier has no Private Link; Developer tier allows 1 private endpoint.
-- Deploying App Configuration key-values to a private-only store needs Azure Resource Management Private Link (plus pass-through auth / private-link delegation) — why static settings stay in repo files.
+- Deploying App Configuration key-values to a private-only store through ARM needs Azure Resource Management Private Link (plus pass-through auth / private-link delegation). That is why shared settings are written from inside the VNet by the MigrationService job instead.
+- App Configuration snapshots are immutable and can't be deleted, only archived. Archived snapshots expire after the retention period (default 7 days on Free/Developer, 30 on Standard/Premium). The limit is 1 MB per snapshot, with total snapshot storage of 500 MB on Developer and 1 GB on Standard. The provider loads one with `SelectSnapshot(name)`, which stops it from loading the default unlabelled key-values. Creating a snapshot needs `snapshots/write` + `keyvalues/read` (Data Owner).
+- Microsoft.Identity.Web 4.18 defaults to the `AzureAd` configuration section. The name is only a parameter, and the library has no `EntraId` default or alias. Aspire 17's Entra ID integration (`Aspire.Hosting.Azure.EntraId`, preview) injects `AzureAd__*` into .NET projects.
 - App Configuration emulator exists and Aspire can run it (`RunAsEmulator()`).
 - Microsoft.FeatureManagement: flags readable from any `IConfiguration` source; default refresh 30s; default ASP.NET Core targeting accessor uses `Identity.Name` + role claims (we supply an Entra `oid`/groups accessor); evaluations emit `FeatureFlag` events on the `Microsoft.FeatureManagement` ActivitySource; no documented minimal API gate or flag lifecycle features.
 - Azure Monitor Distro uses rate-limited sampling by default (5 traces/s); supports Entra auth via `Credential`.

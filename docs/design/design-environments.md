@@ -79,7 +79,8 @@ Starter.AppHost/
     Migrations.cs            # MigrationService: manual Container Apps Job + `run-migrations` pipeline step
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
     Caching.cs               # Azure Managed Redis, private endpoint
-    Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
+    Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints,
+                             # shared-settings snapshot name (SharedSettings__Snapshot)
     Workflows.cs             # Durable Task Scheduler (only with --workflows)
     Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
     Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, jobs,
@@ -124,8 +125,8 @@ builder.Build().Run();
 
 ## Identity & access
 - One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
-- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver; `dlq-replay` gets only Service Bus. The API has no Service Bus role.
-- People who toggle flags get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
+- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver; `dlq-replay` gets only Service Bus. The API has no Service Bus role. The migration job gets **App Configuration Data Owner**, because it writes and archives the shared-settings snapshot (`design-configuration.md`). App Configuration has no narrower built-in role for that.
+- People who toggle flags or change runtime settings get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
 - SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see `design-audit.md`).
 - Container registry: admin user off, pulls via managed identity.
 - **Container images** (phase 3): built by the .NET SDK's container publishing under `aspire deploy`, with no Dockerfiles. Hosts set `ContainerFamily` to `resolute-chiseled-extra` for the .NET 11 images on Ubuntu 26.04. Chiseled images omit the shell and package manager. The `-extra` variant keeps ICU and time zone data for SqlClient and `TimeProvider`/`DateTimeOffset` work. Images run as the SDK's default non-root `app` user. Phase 3 verifies that Aspire's container build honours the property and that the apps, jobs and Container Apps probes work on the chiseled image. [Microsoft's .NET 11 ASP.NET image tags](https://github.com/dotnet/dotnet-docker/blob/main/README.aspnet.md#full-tag-listing)
@@ -161,6 +162,7 @@ deploy.yml   (push to main)
   - `aspire deploy` deploys a manual job but never runs it, and `WaitForCompletion` only orders local `aspire run`. The AppHost keeps `WaitForCompletion(migrations)` for local runs.
   - A custom pipeline step, `run-migrations` (`builder.Pipeline.AddStep`), depends on `provision-<migrations>-containerapp` and is required by every `provision-<api|worker>-containerapp`. It starts a job execution through ARM (`Azure.ResourceManager.AppContainers`), polls it, and throws unless it ends `Succeeded`. The deploy, and with it the rollout, stops, and the previous revisions keep serving.
   - The job sets `ReplicaRetryLimit = 0`, so a bad migration isn't retried blindly, and an explicit `ReplicaTimeout`.
+  - Before migrating, the job writes the shared-settings snapshot `shared-<hash>` to App Configuration over its private endpoint, or skips it if the snapshot already exists (`design-configuration.md`). A failed write fails the job, and the rollout stops the same way.
   - The step uses the same credential source Aspire uses for provisioning, so CI and a local `aspire deploy` behave the same.
   - A failed deploy still updates the job definition to the new image. The next successful deploy overwrites it, and the job is manual, so nothing runs it by accident.
   - `aspire deploy --list-steps` reports the step's dependency as unknown, because per-resource compute steps only exist once a deploy starts. A real deploy resolves it.
