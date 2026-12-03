@@ -8,19 +8,28 @@ Agents working in this repository follow [AGENTS.md](../AGENTS.md); the rules th
 |---|---|
 | `template/Boring.Templates.csproj` | The template package. |
 | `template/content/boring/` | The `boring` template. It's a buildable solution (`Starter.slnx`); `Starter` is replaced by the name given to `dotnet new`. |
+| `template/content/boring/templates/module/` | The `boring-module` template each generated repository carries. `ModuleName` is replaced by the name given to `dotnet new boring-module`. |
+| `template/tests/` | Snapshot tests of the `boring` template's output (TemplateVerifier). |
 | `docs/design/` | The settled design: `decisions.md` summarises it, with one detailed doc per area. |
 | `docs/build/` | One note per build phase: what landed, choices made inside the design, and deferred work. |
 | `docs/spikes/` | The spike plan and one result file per spike. |
 | `spikes/` | Throwaway code for each spike. |
 | `eng/` | Verification scripts. |
+| `.github/workflows/template-ci.yml` | Template CI: the snapshot tests, and `eng/verify-template.sh` for each case with PSRule and actionlint. |
 
 ## Working on the template
 
 Work on `template/content/boring/` as an ordinary solution: build, test and run it with `dotnet aspire run`. Template syntax (`//#if`, `<!--#if -->`) appears only where a switch changes the output, so the source still compiles.
 
+The module template under `templates/module/` isn't in the solution. Its `ModuleNameModule.cs` and test files compile once generated. Its own conditionals (`#if (withExample)`) are wrapped in `//-:cnd:noEmit` … `//+:cnd:noEmit`, so the outer template leaves them for `boring-module`. The `workflows` conditionals belong to the outer template. Its configuration is `_template.config/*.json.in`, renamed on generation (S17).
+
 Before committing, run:
 
-- `eng/verify-template.sh <work dir outside the repository>`. It packs and installs the template, then creates every switch combination. Each one must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+- `eng/verify-template.sh <work dir outside the repository> [case ...]`. It packs and installs the template, then creates every switch combination. Each one must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+  - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed lines with `eng/register-module.py`. They then run everything again and check that a missing registration line fails the architecture tests.
+  - `VERIFY_INFRA=1` adds `aspire publish` for dev and prod, PSRule for Azure, and actionlint. These need pwsh with the PSRule modules, and actionlint or Docker.
+  - Template CI runs one case per job.
+- `dotnet test --project template/tests/Boring.Templates.Tests`. It compares the generated file tree, and the files the switches shape, with `Snapshots/`. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.
 - `eng/negative-checks.sh template/content/boring Starter`. It breaks each guard rail in turn (architecture rules, analyzers, settings rules), checks that the build or tests fail, and then restores the tree. Run it against a generated solution by passing that solution's directory and name.
 
 ## Design changes
@@ -40,7 +49,7 @@ The template is built in eight phases:
 7. `boring-module` and template CI
 8. End-to-end validation in Azure
 
-Phases 1–6 are done. Each phase ends with a note in [docs/build/](build/), whose Deferred table hands work to later phases. When a phase lands, update the Implemented column of the feature table in the [README](../README.md).
+Phases 1–7 are done. Each phase ends with a note in [docs/build/](build/), whose Deferred table hands work to later phases. When a phase lands, update the Implemented column of the feature table in the [README](../README.md).
 
 ## Spikes
 

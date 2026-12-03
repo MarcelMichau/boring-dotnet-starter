@@ -1,0 +1,57 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="BannedSymbols.EnvironmentChecks.txt" />
+    <File Path="BannedSymbols.txt" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="NuGet.config" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/config/">
+    <File Path="config/shared.Dev.json" />
+    <File Path="config/shared.json" />
+    <File Path="config/shared.Prod.json" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/runbooks.md" />
+  </Folder>
+  <Folder Name="/scripts/">
+    <File Path="scripts/bootstrap.cs" />
+    <File Path="scripts/dev-token.cs" />
+    <File Path="scripts/Directory.Build.props" />
+    <File Path="scripts/teardown.cs" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Acme.Shop.Messaging/Acme.Shop.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/Acme.Shop.Modularity/Acme.Shop.Modularity.csproj" />
+    <Project Path="src/BuildingBlocks/Acme.Shop.SharedKernel/Acme.Shop.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj" />
+    <Project Path="src/Hosts/Acme.Shop.AppHost/Acme.Shop.AppHost.csproj" />
+    <Project Path="src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj" />
+    <Project Path="src/Hosts/Acme.Shop.ServiceDefaults/Acme.Shop.ServiceDefaults.csproj" />
+    <Project Path="src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Orders/">
+    <Project Path="src/Modules/Orders/Acme.Shop.Orders.Contracts/Acme.Shop.Orders.Contracts.csproj" />
+    <Project Path="src/Modules/Orders/Acme.Shop.Orders/Acme.Shop.Orders.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Acme.Shop.ArchitectureTests/Acme.Shop.ArchitectureTests.csproj" />
+    <Project Path="tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/Acme.Shop.ContractTests/Acme.Shop.ContractTests.csproj" />
+    <Project Path="tests/Acme.Shop.SystemTests/Acme.Shop.SystemTests.csproj" />
+    <Project Path="tests/Acme.Shop.TestAppHost/Acme.Shop.TestAppHost.csproj" />
+    <Project Path="tests/Acme.Shop.Testing/Acme.Shop.Testing.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/" />
+  <Folder Name="/tests/Modules/Orders/">
+    <Project Path="tests/Modules/Orders/Acme.Shop.Orders.IntegrationTests/Acme.Shop.Orders.IntegrationTests.csproj" />
+    <Project Path="tests/Modules/Orders/Acme.Shop.Orders.Tests/Acme.Shop.Orders.Tests.csproj" />
+  </Folder>
+</Solution>

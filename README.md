@@ -23,7 +23,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | Architecture | Modular monolith: one API and one Worker, two projects per module, cross-module references fail the build | Yes |
 | | Expected failures as C# 15 unions with exhaustive switches; no Result or mediator library | Yes |
 | | Orders sample module (`--sample-module`) | Yes |
-| | `boring-module` item template that adds a module with names baked in | Not yet (phase 7) |
+| | `boring-module` item template that adds a module with names baked in | Yes |
 | API | Minimal APIs, URL-segment versioning (Asp.Versioning), OpenAPI 3.2 and Scalar | Yes |
 | | Microsoft Entra ID: scopes for users, app roles for services, app registrations as Bicep, local tokens from `dev-token.cs` | Yes |
 | | `Idempotency-Key` on create requests, ETag and `If-Match` concurrency, rate limiting, request timeouts, ProblemDetails | Yes |
@@ -51,7 +51,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Dependabot, CodeQL and code coverage | Yes |
 | Engineering | Central Package Management, lock files, package source mapping, warnings as errors, pinned .NET tools | Yes |
 | | MSTest 4 with real SQL Server and the Service Bus emulator through Aspire, plus architecture tests | Yes |
-| | Template verification across every switch combination | Partly: the script exists; snapshots and CI land in phase 7 |
+| | Template verification across every switch combination: snapshots, builds and tests, added modules, PSRule and actionlint | Partly: passes locally; template CI hasn't run on GitHub yet |
 
 Each feature's design is in [docs/design/decisions.md](docs/design/decisions.md).
 

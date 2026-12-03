@@ -32,8 +32,8 @@ The name becomes the solution name, the project prefix and the namespace root. I
 
 | Switch | Default | Effect |
 |---|---|---|
-| `--sample-module` | `true` | Includes the Orders sample module with its contracts, tests, consumer, workflow, job, audit and flag. `false` leaves `src/Modules` empty. |
-| `--workflows` | `true` | Includes Durable Task Scheduler (not built yet, phase 6). |
+| `--sample-module` | `true` | Includes the Orders sample module with its contracts, tests, consumer, workflow, job, audit and flag. `false` leaves `src/Modules` empty, ready for `boring-module`. |
+| `--workflows` | `true` | Includes the Durable Task Scheduler: the Azure resource and local emulator, the Worker's registration and the sample workflow. |
 | `--ci` | `github` | `github` adds GitHub Actions, the PSRule config and the GitHub steps in `scripts/bootstrap.cs`. `none` adds no CI/CD files. |
 | `--skip-restore` | `false` | Skips the restore after creation. |
 
@@ -45,6 +45,7 @@ The generated solution has its own `README.md`, which covers:
 
 - the local run (`dotnet aspire run`) and development tokens;
 - tests;
+- adding a module with `boring-module`, the module template the repository carries;
 - where each kind of setting belongs;
 - setting up an Azure environment with `scripts/bootstrap.cs`, deploying, and tearing it down with `scripts/teardown.cs`.
 

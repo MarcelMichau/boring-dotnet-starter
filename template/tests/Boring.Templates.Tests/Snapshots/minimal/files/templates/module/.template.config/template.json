@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Acme.Shop",
+  "classifications": [ "Modular Monolith", "Module" ],
+  "identity": "Acme.Shop.Templates.Module",
+  "name": "Boring module (Acme.Shop)",
+  "description": "Adds a module to this repository: the module and its Contracts project, their unit and integration tests, the schema with outbox, inbox and audit tables, and the audit endpoint. Run it from the repository root.",
+  "shortName": "boring-module",
+  "tags": { "language": "C#", "type": "item" },
+  "sourceName": "ModuleName",
+  "preferNameDirectory": false,
+  "symbols": {
+    "withExample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Add one example feature end to end: an aggregate, create and get endpoints, its migration, and unit and integration tests."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!withExample)",
+          "exclude": [
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Domain/**",
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Features/CreateModuleNameItem/**",
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Features/GetModuleNameItem/**",
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Features/ModuleNameItemResponse.cs",
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Persistence/Configurations/**",
+            "src/Modules/ModuleName/Acme.Shop.ModuleName/Persistence/Migrations/*_AddModuleNameItems*.cs",
+            "tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/ModuleNameItemTests.cs",
+            "tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/ItemRequests.cs",
+            "tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/ItemTests.cs"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    { "path": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj" },
+    { "path": "src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj" },
+    { "path": "tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.ModuleName.Tests.csproj" },
+    { "path": "tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/Acme.Shop.ModuleName.IntegrationTests.csproj" }
+  ],
+  "postActions": [
+    {
+      "id": "add-to-solution",
+      "description": "Add the module's four projects to Acme.Shop.slnx (with --include-references false: the default fails when a referenced building block is already in a solution folder, dotnet/sdk#53825).",
+      "manualInstructions": [ { "text": "Run 'dotnet sln Acme.Shop.slnx add --include-references false src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.ModuleName.Tests.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/Acme.Shop.ModuleName.IntegrationTests.csproj'" } ],
+      "actionId": "<guid>",
+      "args": {
+        "executable": "dotnet",
+        "args": "sln Acme.Shop.slnx add --include-references false src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.ModuleName.Tests.csproj tests/Modules/ModuleName/Acme.Shop.ModuleName.IntegrationTests/Acme.Shop.ModuleName.IntegrationTests.csproj",
+        "redirectStandardOutput": false,
+        "redirectStandardError": false
+      },
+      "applyFileRenamesToArgs": [ "args" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-api",
+      "description": "Reference the module from the API.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj'" } ],
+      "actionId": "<guid>",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-worker",
+      "description": "Reference the module from the Worker.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj'" } ],
+      "actionId": "<guid>",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-migrations",
+      "description": "Reference the module from the MigrationService.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj'" } ],
+      "actionId": "<guid>",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "reference-from-apphost",
+      "description": "Reference the module from the AppHost (its messaging, jobs and permissions; not run).",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.AppHost/Acme.Shop.AppHost.csproj'" } ],
+      "actionId": "<guid>",
+      "args": {
+        "targetFiles": [ "src/Hosts/Acme.Shop.AppHost/Acme.Shop.AppHost.csproj" ],
+        "referenceType": "project",
+        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
+      },
+      "applyFileRenamesToArgs": [ "reference" ],
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    },
+    {
+      "id": "restore",
+      "description": "Restore the solution (and write the new projects' lock files).",
+      "manualInstructions": [ { "text": "Run 'dotnet restore Acme.Shop.slnx'" } ],
+      "actionId": "<guid>",
+      "args": { "files": [ "Acme.Shop.slnx" ] },
+      "continueOnError": true
+    },
+    {
+      "id": "register",
+      "description": "Register the module in each host. The architecture tests fail until every line is in.",
+      "manualInstructions": [
+        {
+          "text": "Register ModuleName in each host (the architecture tests fail until you do):\n  src/Hosts/Acme.Shop.Api/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleName();  api.MapModuleName();\n  src/Hosts/Acme.Shop.Worker/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleNameWorker();\n      and, where the Worker calls builder.AddWorkflows(workflows => { ... }): workflows.AddModuleNameWorkflows();\n  src/Hosts/Acme.Shop.Worker/Jobs/WorkerJobs.cs, in Registrations() before 'return jobs;':\n      foreach (var job in ModuleNameModule.Jobs) { jobs[job.Name] = builder => builder.AddModuleNameJob(job.Name); }\n  src/Hosts/Acme.Shop.MigrationService/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleNameMigrations();\n  src/Hosts/Acme.Shop.AppHost/Modules.cs: using Acme.Shop.ModuleName; using Acme.Shop.ModuleName.Contracts;\n      ModuleNameModule.Messaging,  .. ModuleNameModule.Jobs,  .. ModuleNamePermissions.All,  (one line in each list)\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests"
+        }
+      ],
+      "actionId": "<guid>",
+      "applyFileRenamesToManualInstructions": true,
+      "continueOnError": true
+    }
+  ]
+}

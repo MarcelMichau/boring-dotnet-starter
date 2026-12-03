@@ -1,0 +1,15 @@
+<Project>
+  <!-- The template's own tests (template CI only; generated repositories never reference these packages). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.TemplateEngine.Authoring.TemplateVerifier" Version="11.0.100" />
+    <!--
+      Pinned (S17): Verify 33 and later are under a maintenance-fee EULA, not MIT, and fail the build without a declared
+      sponsorship. 28.12.0 is TemplateVerifier's minimum and MIT. Dependabot ignores Verify* >= 33 (.github/dependabot.yml).
+    -->
+    <PackageVersion Include="Verify" Version="28.12.0" />
+  </ItemGroup>
+</Project>

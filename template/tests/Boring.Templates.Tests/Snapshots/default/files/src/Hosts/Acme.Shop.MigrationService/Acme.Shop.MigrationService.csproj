@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!--
+    Applies every module's EF Core migrations, then exits. Locally the API and Worker wait for it
+    (WaitForCompletion); in Azure it runs as a manual Container Apps Job before the apps roll out (S05).
+  -->
+  <PropertyGroup>
+    <!--
+      SDK container publishing (no Dockerfile), used by aspire deploy: chiseled Ubuntu 26.04 (.NET 11 images ship on
+      resolute; there are no noble tags), no shell or package manager;
+      -extra keeps ICU and time zone data for SqlClient and TimeProvider. Runs as the non-root app user.
+    -->
+    <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Writes the shared-settings snapshot to App Configuration (no Aspire client integration exists for it). -->
+    <PackageReference Include="Azure.Data.AppConfiguration" />
+    <PackageReference Include="Azure.Identity" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Orders\Acme.Shop.Orders\Acme.Shop.Orders.csproj" />
+  </ItemGroup>
+</Project>

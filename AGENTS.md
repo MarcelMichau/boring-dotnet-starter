@@ -2,7 +2,7 @@
 
 A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries and patterns first, Azure as the only target, Aspire wherever possible. One API + one Worker, structured as a modular monolith that scales to large, complex domains.
 
-**Current phase: building the template** (8-phase plan; phases 1–6 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features; see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
+**Current phase: building the template** (8-phase plan; phases 1–7 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features, `boring-module` and template CI; see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
 
 ## Where things are
 - `docs/design/decisions.md` — the single summary of every decision, default and research finding. Start here.
@@ -13,7 +13,7 @@ A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries
 - `docs/getting-started.md` (using the template) and `docs/developing.md` (working on it) hold the detail; keep `README.md` lean.
 - `spikes/Sxx-name/` — throwaway code for each spike.
 - `template/` — the `Boring.Templates` package; `template/content/boring/` is the `boring` template and is itself a buildable solution (`Starter.slnx`).
-- `eng/verify-template.sh <workdir>` — packs, installs and instantiates every switch combination, then builds (warnings as errors), tests and builds the scripts. `eng/negative-checks.sh` proves the guard rails fail when violated.
+- `eng/verify-template.sh <workdir> [case ...]` — packs, installs and instantiates every switch combination (plus two cases that add modules with `boring-module`), then builds (warnings as errors), tests and builds the scripts; `VERIFY_INFRA=1` adds `aspire publish`, PSRule and actionlint. `template/tests/` holds the TemplateVerifier snapshot tests (`UPDATE_SNAPSHOTS=1` to accept). `eng/negative-checks.sh` proves the guard rails fail when violated. `.github/workflows/template-ci.yml` runs them on GitHub.
 
 ## Rules
 - **Decisions in `docs/design/` are settled.** Don't change them silently. If a spike or new information contradicts a decision, stop, explain the evidence, propose the change, and wait for approval before editing the design docs.

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!--
+    Composition root only: Service Bus consumers, outbox relay, workflows, job runner
+    (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase).
+  -->
+  <PropertyGroup>
+    <!--
+      SDK container publishing (no Dockerfile), used by aspire deploy: chiseled Ubuntu 26.04 (.NET 11 images ship on
+      resolute; there are no noble tags), no shell or package manager;
+      -extra keeps ICU and time zone data for SqlClient and TimeProvider. Runs as the non-root app user.
+    -->
+    <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Messaging\Acme.Shop.Messaging.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" />
+  </ItemGroup>
+</Project>
