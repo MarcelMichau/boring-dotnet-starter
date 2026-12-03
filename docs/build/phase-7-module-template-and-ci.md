@@ -123,9 +123,10 @@ The emulator refuses a topic without subscriptions ("At least one subscription r
 - **`eng/negative-checks.sh`:** check 4 shows the new messages (`never calls ProbeModule.AddProbe. Add builder.AddProbe(); ...`). All checks still fail as they should, and the tree is restored.
 - **Workflow lint:** actionlint is clean on `.github/workflows/template-ci.yml`.
 
+- **Template CI on GitHub:** run 47180074667 passed all nine jobs (snapshots plus the eight cases, each with PSRule and actionlint), 5–9 minutes per job.
+
 ## Deferred
 
 | Work | Dependency |
 | --- | --- |
-| The first template CI run on GitHub | Push |
 | A module added to a deployed environment (its app registration scopes, topic and job) | Phase 8 end-to-end run |
