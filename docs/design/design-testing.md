@@ -29,7 +29,8 @@ tests/
     Starter.Orders.Tests/                # unit: domain                         — no Docker
     Starter.Orders.IntegrationTests/     # API in-process + real SQL Server     — Docker
   Starter.SystemTests/                   # whole AppHost via Aspire              — Docker
-ps-rule.yaml                             # PSRule for Azure configuration + documented suppressions
+ps-rule.yaml                             # PSRule for Azure configuration
+.ps-rule/                                # analyse.ps1 + justified SuppressionGroups
 ```
 The "add module" template creates the two module test projects alongside the module.
 
@@ -127,13 +128,14 @@ API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyze
 - Database permission tests: app identities can't update/delete audit rows; the retention job deletes only expired rows; the erase job only pseudonymises actor columns.
 
 ## Layer 7 — Infrastructure checks (PSRule for Azure)
-- CI runs `aspire publish --environment dev` and `--environment prod` to an artifacts folder, then the `microsoft/ps-rule` GitHub Action with the `PSRule.Rules.Azure` module over the generated Bicep (Bicep file expansion on).
+- CI runs `aspire publish --environment dev` and `--environment prod` to an artifacts folder, then `.ps-rule/analyse.ps1` with the `PSRule` and `PSRule.Rules.Azure` modules (S14). The script compiles `main.bicep` and each compute module it doesn't reference to ARM JSON, generates placeholder values for parameters without defaults, and expands them in a resource group named `psrule-<env>`. The `microsoft/ps-rule` action's `.bicepparam` expansion lost most of `main.bicep`'s resources.
+- Gap filled (S14): Aspire emits NSG rules as child `securityRules` resources, while PSRule's NSG rules read only the inline `properties.securityRules`. The script copies the child rules across before analysis.
 - **Baseline**: `Azure.Default` (Well-Architected-aligned, all pillars); `Azure.Pillar.Security` is a stricter option later.
 - **Blocking**: any failed rule fails the PR, for both dev and prod output.
-- **Suppressions** live in `ps-rule.yaml`, each with a justification and scoped to the environment it applies to. Expected examples: dev Service Bus and dev App Configuration public network access (documented dev/prod differences), dev zone redundancy off, dev SQL serverless. Adding a suppression is a reviewed change like any other.
-- Results uploaded as SARIF to GitHub code scanning.
-- The Entra templates are single files with string parameters so their published Bicep compiles (S04). They are excluded from expansion if PSRule can't evaluate Microsoft Graph extension resources (to confirm in S14).
-- Subject to the review condition above.
+- **Suppressions** are `SuppressionGroup`s in `.ps-rule/`, each with its justification as the synopsis and scoped to the environments it applies to through the `psrule-<env>` resource group in each resource ID (`ps-rule.yaml` can only suppress by target name, and Aspire's names carry a hash). Expected examples: dev Service Bus and dev App Configuration public network access (documented dev/prod differences), dev zone redundancy off, dev SQL serverless. Adding a suppression is a reviewed change like any other.
+- Results uploaded as SARIF to GitHub code scanning (needs a public repository or GitHub Code Security; the upload doesn't fail the job, the PSRule steps are the gate).
+- The Entra templates' Microsoft Graph resources drop out of expansion without errors (S14), so they need no exclusion.
+- Subject to the review condition above. S14 kept PSRule: every finding was fixed in the AppHost or is a documented, justified exception.
 
 ## Layer 8 — Deployed checks
 - **After each deploy and every 5 minutes**: the in-environment smoke-test job (health + 401-without-token).

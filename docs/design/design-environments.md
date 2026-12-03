@@ -112,7 +112,7 @@ builder.Build().Run();
 | Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned (vCores parameter), zone-redundant |
 | Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant |
 | Azure Managed Redis | Smallest SKU, no HA | HA enabled, zone-redundant |
-| App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only |
+| App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only, purge protection on |
 | Key Vault | Standard | Standard, purge protection on |
 | Durable Task Scheduler | Cheapest SKU | Dedicated SKU |
 | ACA environment | External, no zone redundancy | Internal, zone redundancy on |
@@ -155,6 +155,10 @@ deploy.yml   (push to main)
 - **Deployment state cache is NOT used in CI** (it stores prompted values, possibly secrets, in plain text). Never pass `--clear-cache` in CI (known issue: it cancels in non-interactive mode).
 - **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.
 - **Smoke test runs inside the environment** after each deploy (and every 5 minutes): `/health/ready` + protected endpoint returns 401 without a token. GitHub-hosted runners can't reach the internal prod API.
+  - One scheduled `smoke-test` job (S16): the deploy workflow starts it with `az containerapp job start` and waits for the execution's result.
+  - It calls the API at `http://<api>`, the in-environment app name, set by the AppHost in Azure. Dev's ingress IP allow list blocks the environment FQDN even from inside the environment; app-name calls skip it, so the allow list stays exactly the developers' addresses.
+  - The protected path is the Worker setting `Smoke:ProtectedPath` (one of a module's GET endpoints). With no module there is no protected endpoint, and the 401 check is skipped with a warning.
+  - Cost: every 5 minutes keeps one dev API replica warm, though dev's API minimum is 0.
 
 ## Database migrations in Azure
 - Migrations must be backward compatible (expand → deploy → contract).

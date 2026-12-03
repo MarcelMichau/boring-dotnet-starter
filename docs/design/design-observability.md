@@ -72,7 +72,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 
 ## Synthetic monitoring
 - Application Insights availability tests need a public endpoint; prod's API is internal-only.
-- The **`smoke-test` Container Apps Job also runs on a schedule** (every 5 minutes) inside each environment: `/health/ready` + 401-without-token. A failed execution raises an alert.
+- The **`smoke-test` Container Apps Job also runs on a schedule** (every 5 minutes) inside each environment: `/health/ready` + 401-without-token. A failed execution raises an alert. It calls the API by its in-environment name and skips the 401 check when there's no module (`design-environments.md`, S16).
 
 ## Alerts (as code, `Infrastructure/Observability.cs`)
 | # | Signal | Condition (defaults, all parameters) | Severity prod / dev |

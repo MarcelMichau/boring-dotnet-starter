@@ -1,5 +1,6 @@
 # Boring .NET Starter — Decisions (updated 2026-12-03)
 
+> 2026-12-03 (phase 5, approved): PSRule runs from `.ps-rule/analyse.ps1` with environment-scoped `SuppressionGroup`s in `.ps-rule/` (S14). Prod's App Configuration has purge protection. The smoke test is one scheduled job that deploys also start, calls the API by its in-environment name, and takes its protected path from `Smoke:ProtectedPath` (S16).
 > 2026-12-03: runtime settings added (approved): operator-owned values in App Configuration under `Runtime:`, refreshed, last valid value kept on a bad edit, alert #10. Settings placement follows the decision order in `design-configuration.md`.
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
@@ -55,7 +56,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Test doubles | No mocking library; hand-written fakes + Microsoft `FakeTimeProvider` / `FakeLogger` |
 | Test dependencies | Real SQL Server / Service Bus emulator via Aspire.Hosting.Testing (no EF in-memory provider, no Testcontainers) |
 | Architecture tests | ArchUnitNET + endpoint-metadata tests + BannedApiAnalyzers |
-| Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified suppressions in `ps-rule.yaml`; SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
+| Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified, environment-scoped suppressions in `.ps-rule/` (S14); SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
 | Load testing | Later (Azure Load Testing) |
 | Deploy | `aspire deploy --environment <dev|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; one retry for Entra replication lag; build+test on PRs |
 | Deploy identity | Per-environment user-assigned managed identity with a federated credential that matches GitHub's exact environment OIDC subject, including immutable IDs where applicable. Contributor + conditioned Role Based Access Control Administrator on its resource group and Graph `Application.ReadWrite.OwnedBy`. |
@@ -86,7 +87,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - OpenAPI document generated at build time and committed; CI fails on drift. Integration-event JSON Schemas committed; CI fails on breaking changes.
 - Built-in rate limiting per caller and 30s request timeouts.
 - One user-assigned managed identity per compute resource, explicit least-privilege role assignments.
-- Smoke tests run as a Container Apps Job inside the environment (after each deploy and every 5 minutes): health + 401-without-token check.
+- Smoke tests run as a Container Apps Job inside the environment (after each deploy and every 5 minutes): health + 401-without-token check. One scheduled job, started on demand after deploys; it calls the API by its in-environment name (S16).
 - Migrations applied by a dedicated migration service in Aspire locally and a Container Apps Job in Azure; migrations must be backward compatible. S05: `aspire deploy` doesn't run manual jobs or honour `WaitForCompletion`; a custom `run-migrations` pipeline step runs the job before the apps' container app steps and stops the rollout on failure.
 - App Configuration: Developer tier in dev (Free has no Private Link), Standard in prod; access keys disabled. The migration identity gets Data Owner (it writes the shared-settings snapshot); the API and Worker get Data Reader.
 - Logging via source-generated `[LoggerMessage]` only; personal data redacted with Microsoft.Extensions.Compliance.Redaction; console logging off in Azure.
@@ -134,7 +135,7 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 - EF Core guidance recommends testing against the production database system rather than the in-memory provider.
 - S08 verified one SQL Server container per test assembly using a SQL-only test AppHost and `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()` on Aspire 17. The parameterless builder failed to find AppHost metadata in the standalone test project.
 - The Service Bus emulator has functional differences from the cloud service — sessions/DLQ/filter behaviour to be confirmed in a spike.
-- PSRule for Azure analyses Bicep directly (Bicep file expansion) via the `microsoft/ps-rule` GitHub Action and can emit SARIF.
+- PSRule for Azure analyses Bicep directly (Bicep file expansion) via the `microsoft/ps-rule` GitHub Action and can emit SARIF. S14: its `.bicepparam` expansion loses most of Aspire's `main.bicep`, so the template compiles to ARM JSON and expands with generated parameters in a script.
 - `dotnet new`'s "add project to solution" post action has a reported issue with `.slnx` files; `dotnet sln add` itself supports `.slnx`.
 - .NET file-based apps (`dotnet file.cs`): `#:package` without versions works with central package management; implicit build files in parent folders apply to every file-based app beneath them; shebang needs LF and no BOM; `#:include`/`#:ref` need .NET 11.
 

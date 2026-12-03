@@ -167,7 +167,7 @@ See `design-messaging.md`. In short: domain events stay inside a module and tran
 ## Hosts
 - **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
 - **Worker**: default mode is long-running (Service Bus processors, outbox relay, Durable Task worker, feature-flag refresh). Started as `job <name>` it runs one job and exits (scheduled jobs, `dlq-replay`, `smoke-test`, `audit-retention`, `audit-erase`).
-- **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay`, `audit-erase` and the post-deploy `smoke-test` run.
+- **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay` and `audit-erase`. `smoke-test` is one scheduled job that the deploy workflow also starts on demand (S16).
 
 ## AppHost
 See `design-environments.md` for the full AppHost structure (`EnvironmentProfile`, `Infrastructure/*.cs`, Entra Bicep).
