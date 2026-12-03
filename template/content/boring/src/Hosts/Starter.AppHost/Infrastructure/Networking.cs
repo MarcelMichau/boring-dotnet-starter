@@ -47,6 +47,19 @@ internal static class Networking
         var deploymentScripts = vnet.AddSubnet("deployment-scripts", profile.Subnet("3.0/27"))
             .DenyInbound(from: AzureServiceTags.Internet);
 
+        // No subnet may start SSH or RDP sessions to other hosts (PSRule Azure.NSG.LateralTraversal).
+        foreach (var subnet in new[] { aca, privateEndpoints, deploymentScripts })
+        {
+            subnet.DenyOutbound(port: "22", to: AzureServiceTags.VirtualNetwork)
+                .DenyOutbound(port: "3389", to: AzureServiceTags.VirtualNetwork);
+        }
+
+        // Private endpoints never call out (Azure.VNET.PrivateSubnet). The other subnets need egress: Container Apps
+        // pulls images and calls Azure services, and the deployment script's container instance pulls its image.
+        vnet.ConfigureInfrastructure(infra =>
+            infra.GetProvisionableResources().OfType<SubnetResource>().Single(subnet => subnet.BicepIdentifier.Contains("private_endpoints", StringComparison.Ordinal))
+                .DefaultOutboundAccess = false);
+
         // 10.x.4.0/22 stays free for a gateway, jump host or Application Gateway.
 
         if (profile.NatGateway)

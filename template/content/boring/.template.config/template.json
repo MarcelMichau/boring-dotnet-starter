@@ -56,7 +56,7 @@
       "modifiers": [
         {
           "condition": "(!sampleModule)",
-          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs" ]
+          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs", "contracts/**", "openapi/v1.json" ]
         },
         {
           "condition": "(!workflows)",
@@ -67,9 +67,16 @@
         },
         {
           "condition": "(ci == \"none\")",
-          "exclude": [ ".github/**", "ps-rule.yaml" ]
+          "exclude": [ ".github/**", "ps-rule.yaml", ".ps-rule/**" ]
         }
       ]
+    },
+    {
+      "source": "./.template.config/variants/",
+      "target": "./openapi/",
+      "condition": "(!sampleModule)",
+      "include": [ "openapi-v1.no-sample-module.json" ],
+      "rename": { "openapi-v1.no-sample-module.json": "v1.json" }
     }
   ],
   "SpecialCustomOperations": {

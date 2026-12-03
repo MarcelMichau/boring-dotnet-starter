@@ -1,0 +1,77 @@
+# One environment's deploy, called by deploy.yml: log in as the environment's deploy identity (OIDC), check that it may
+# assign every role the AppHost grants, run `aspire deploy` (one retry), then run the smoke test inside the environment.
+# Aspire's deployment state cache is never used or kept: it can hold prompted values in plain text.
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: dev or prod
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: ${{ inputs.environment }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      Azure__SubscriptionId: ${{ vars.Azure__SubscriptionId }}
+      Azure__TenantId: ${{ vars.Azure__TenantId }}
+      Azure__Location: ${{ vars.Azure__Location }}
+      Azure__ResourceGroup: ${{ vars.Azure__ResourceGroup }}
+      Parameters__dev_allowed_ips: ${{ vars.Parameters__dev_allowed_ips }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore .NET tools
+        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
+        # run succeeds.
+        run: dotnet tool restore || dotnet tool restore
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Check the deploy identity's role condition
+        run: |
+          dotnet scripts/bootstrap.cs -- --check-roles --environment "$ENVIRONMENT" \
+            --subscription "$Azure__SubscriptionId" --tenant "$Azure__TenantId" --location "$Azure__Location"
+      - name: aspire deploy
+        run: |
+          deploy() { dotnet aspire deploy --environment "$ENVIRONMENT" --non-interactive; }
+          # Entra can lag behind a new app registration's service principal on the first deploy (S04). Every resource
+          # is idempotent, so one retry after a short wait is safe.
+          if ! deploy; then
+            echo "::warning::aspire deploy failed; retrying once in 60 seconds."
+            sleep 60
+            deploy
+          fi
+      - name: Smoke test (inside the environment)
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          execution=$(az containerapp job start --name smoke-test --resource-group "$Azure__ResourceGroup" --query name -o tsv)
+          echo "Started smoke-test execution $execution"
+          for _ in $(seq 1 60); do
+            status=$(az containerapp job execution show --name smoke-test --resource-group "$Azure__ResourceGroup" \
+              --job-execution-name "$execution" --query properties.status -o tsv)
+            case "$status" in
+              Succeeded) echo "Smoke test passed."; exit 0 ;;
+              Failed|Stopped|Degraded) echo "::error::Smoke test $execution ended $status. Its logs are in Log Analytics (ContainerAppConsoleLogs_CL)."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Smoke test $execution didn't finish within 10 minutes."
+          exit 1

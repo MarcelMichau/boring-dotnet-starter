@@ -1,0 +1,121 @@
+# Justified PSRule suppressions (design-testing.md, layer 7). .ps-rule/analyse.ps1 names the resource group
+# psrule-<env>, so `id` contains the environment. Each group's synopsis is its justification.
+
+---
+# Synopsis: Tags are an organisation's cost-allocation choice. One resource group per environment is the ownership and cost boundary, and Aspire tags its resources with aspire-resource-name.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.Tags
+spec:
+  rule:
+    - Azure.Resource.UseTags
+  if:
+    field: type
+    exists: true
+
+---
+# Synopsis: One region (design-environments.md). Geo-replicas of the registry, the App Configuration store and the workspace would cost money for a region the design doesn't use.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.SingleRegion
+spec:
+  rule:
+    - Azure.ACR.GeoReplica
+    - Azure.AppConfig.GeoReplica
+    - Azure.Log.Replication
+  if:
+    field: type
+    exists: true
+
+---
+# Synopsis: The registry holds only images built from this repository and is pulled by managed identity. Basic is enough; export policies need Premium.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.Registry
+spec:
+  rule:
+    - Azure.ACR.MinSku
+    - Azure.ACR.ExportPolicy
+  if:
+    field: type
+    exists: true
+
+---
+# Synopsis: Microsoft Defender for SQL (threat detection, vulnerability assessment) is a paid plan enabled per subscription in Defender for Cloud, outside the template. Maintenance uses Azure's default window.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.SqlDefender
+spec:
+  rule:
+    - Azure.SQL.DefenderCloud
+    - Azure.SQL.VAScan
+    - Azure.SQL.MaintenanceWindow
+  if:
+    field: type
+    exists: true
+
+---
+# Synopsis: Aspire's storage account for the SQL admin deployment script holds only that script's transient files, behind a private endpoint. Its container instance mounts the file share with the account key, so shared-key access stays on.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.SqlDeploymentScriptStorage
+spec:
+  rule:
+    - Azure.Storage.LocalAuth
+    - Azure.Storage.SoftDelete
+    - Azure.Storage.ContainerSoftDelete
+  if:
+    field: tags.aspire-resource-name
+    equals: sql-store
+
+---
+# Synopsis: Temporary until phase 6 (S12) adds Entra-only Application Insights ingestion and the diagnostic settings (App Configuration Audit, Key Vault AuditEvent, Service Bus and SQL audit logs) to Log Analytics. Remove this group then.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.Phase6.Monitoring
+spec:
+  rule:
+    - Azure.AppInsights.LocalAuth
+    - Azure.AppConfig.AuditLogs
+    - Azure.KeyVault.Logs
+    - Azure.ServiceBus.AuditLogs
+    - Azure.SQL.Auditing
+  if:
+    field: type
+    exists: true
+
+---
+# Synopsis: Documented dev differences (design-environments.md #1 and #6): an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.Dev
+spec:
+  rule:
+    - Azure.ContainerApp.PublicAccess
+    - Azure.ContainerApp.AvailabilityZone
+    - Azure.ContainerApp.MinReplicas
+    - Azure.AppConfig.SKU
+    - Azure.KeyVault.PurgeProtect
+  if:
+    field: id
+    contains: /resourceGroups/psrule-dev
+
+---
+# Synopsis: Prod's Container Apps environment is internal (design-environments.md #1). Only the VNet reaches the API, so its ingress needs no IP rules.
+apiVersion: github.com/microsoft/PSRule/v1
+kind: SuppressionGroup
+metadata:
+  name: Starter.Prod.InternalIngress
+spec:
+  rule:
+    - Azure.ContainerApp.RestrictIngress
+  if:
+    field: id
+    contains: /resourceGroups/psrule-prod

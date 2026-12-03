@@ -22,4 +22,16 @@ public sealed class PlatformTests
         using var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.OK, ready.StatusCode);
     }
+
+    /// <summary>The Worker image's <c>job smoke-test</c> mode passes against the running API (design-environments.md).</summary>
+    [TestMethod]
+    public async Task SmokeTest_Started_ExitsWithSuccess()
+    {
+        var result = await AppFixture.App.ResourceCommands.ExecuteCommandAsync("smoke-test", KnownResourceCommands.StartCommand, TestContext.CancellationToken);
+        Assert.IsTrue(result.Success, result.Message);
+
+        var smokeTest = await AppFixture.App.ResourceNotifications.WaitForResourceAsync(
+            "smoke-test", e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text), TestContext.CancellationToken);
+        Assert.AreEqual(0, smokeTest.Snapshot.ExitCode);
+    }
 }

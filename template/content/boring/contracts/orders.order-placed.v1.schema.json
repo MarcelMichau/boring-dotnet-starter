@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "customerReference": {
+      "type": "string"
+    },
+    "total": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+    },
+    "placedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "orderingKey": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "orderId",
+    "customerReference",
+    "total",
+    "placedAt"
+  ]
+}

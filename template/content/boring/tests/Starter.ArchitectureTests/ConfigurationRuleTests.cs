@@ -106,6 +106,17 @@ public sealed class ConfigurationRuleTests
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
     }
 
+    // The Worker's job mode starts in each Azure environment too (the smoke-test Container Apps Job).
+    [TestMethod]
+    [DataRow("Dev")]
+    [DataRow("Prod")]
+    public async Task SmokeTestJob_AzureEnvironmentSettings_PassStartupValidation(string environment)
+    {
+        using var built = HostCapture.Build(HostAssembly("Worker"), s_fakeWiring, environment, ["job", "smoke-test"]);
+
+        await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
+    }
+
     public TestContext TestContext { get; set; } = null!;
 
     /// <summary>Constructor and method parameters (lambdas included) of type IOptions/IOptionsMonitor/IOptionsSnapshot of a runtime options class.</summary>

@@ -1,0 +1,11 @@
+<Project Sdk="MSTest.Sdk">
+  <!--
+    Layer 5 (design-testing.md): the committed OpenAPI document and integration-event JSON Schemas match what the code
+    produces, and event schemas change only compatibly. No Docker. UPDATE_SNAPSHOTS=1 rewrites the snapshots.
+  -->
+  <ItemGroup>
+    <!-- The API brings in the modules' Contracts projects; IIntegrationEvent comes from Messaging even with no module. -->
+    <ProjectReference Include="..\Starter.Testing\Starter.Testing.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />
+  </ItemGroup>
+</Project>

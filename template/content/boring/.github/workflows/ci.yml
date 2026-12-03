@@ -1,0 +1,166 @@
+# Pull-request checks (design-testing.md, "CI"). The build gates four parallel jobs, and all of them must pass to merge:
+#   fast         unit, architecture, contract and startup tests, and the scripts build (no Docker)
+#   integration  module integration and database tests (Docker)
+#   system       the whole AppHost through Aspire (Docker)
+#   infra        aspire publish for dev and prod, then PSRule for Azure (SARIF to code scanning)
+# Coverage is reported in each test job's summary, not gated. Pushes to main run it too, to keep code scanning current.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore (lock files must match)
+        run: dotnet restore --locked-mode
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore
+
+  fast:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0   # the base branch's contracts/ for the compatibility check
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore .NET tools
+        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
+        # run succeeds.
+        run: dotnet tool restore || dotnet tool restore
+      - run: dotnet restore --locked-mode && dotnet build --no-restore
+      - name: Baseline event schemas (the base branch's contracts/)
+        if: github.event_name == 'pull_request'
+        run: |
+          baseline="$RUNNER_TEMP/contracts-baseline"
+          mkdir -p "$baseline"
+          git archive "origin/$GITHUB_BASE_REF" contracts 2>/dev/null | tar -x -C "$baseline" --strip-components 1 || echo "The base branch has no contracts/ yet."
+          echo "CONTRACTS_BASELINE=$baseline" >> "$GITHUB_ENV"
+      - name: Tests
+        run: |
+          shopt -s nullglob
+          bash .github/scripts/test.sh tests/Starter.ArchitectureTests tests/Starter.BuildingBlocks.Tests tests/Starter.ContractTests tests/Modules/*/*.Tests
+      - name: Scripts build
+        run: for script in scripts/*.cs; do dotnet build "$script"; done
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/coverage-summary.sh "Unit, architecture and contract tests"
+
+  integration:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore .NET tools
+        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
+        # run succeeds.
+        run: dotnet tool restore || dotnet tool restore
+      - run: dotnet restore --locked-mode && dotnet build --no-restore
+      - name: Tests
+        run: |
+          shopt -s nullglob
+          projects=(tests/Modules/*/*.IntegrationTests)
+          if [ ${#projects[@]} -eq 0 ]; then echo "No module integration tests yet."; exit 0; fi
+          bash .github/scripts/test.sh "${projects[@]}"
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/coverage-summary.sh "Integration tests"
+
+  system:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore .NET tools
+        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
+        # run succeeds.
+        run: dotnet tool restore || dotnet tool restore
+      - run: dotnet restore --locked-mode && dotnet build --no-restore
+      - name: Tests
+        run: bash .github/scripts/test.sh tests/Starter.SystemTests
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/coverage-summary.sh "System tests"
+
+  infra:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read            # the SARIF upload reads its workflow run (required in private repositories)
+      contents: read
+      security-events: write   # SARIF upload
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore .NET tools
+        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
+        # run succeeds.
+        run: dotnet tool restore || dotnet tool restore
+      - name: aspire publish (dev, prod)
+        run: |
+          for environment in dev prod; do
+            dotnet aspire publish --environment "$environment" --output-path "artifacts/publish/$environment" --non-interactive
+          done
+      - name: Install PSRule for Azure
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSRule -RequiredVersion 2.9.0 -Scope CurrentUser
+          Install-Module PSRule.Rules.Azure -RequiredVersion 1.47.0 -Scope CurrentUser
+      - name: PSRule (dev)
+        shell: pwsh
+        run: ./.ps-rule/analyse.ps1 -Environment dev -PublishPath artifacts/publish/dev -SarifPath artifacts/ps-rule/dev.sarif
+      - name: PSRule (prod)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./.ps-rule/analyse.ps1 -Environment prod -PublishPath artifacts/publish/prod -SarifPath artifacts/ps-rule/prod.sarif
+      # Code scanning needs a public repository or GitHub Code Security; without it the upload fails, but the PSRule
+      # steps above are the gate.
+      - name: Upload SARIF (dev)
+        if: ${{ !cancelled() && hashFiles('artifacts/ps-rule/dev.sarif') != '' }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4.39.3
+        with:
+          sarif_file: artifacts/ps-rule/dev.sarif
+          category: ps-rule-dev
+      - name: Upload SARIF (prod)
+        if: ${{ !cancelled() && hashFiles('artifacts/ps-rule/prod.sarif') != '' }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4.39.3
+        with:
+          sarif_file: artifacts/ps-rule/prod.sarif
+          category: ps-rule-prod

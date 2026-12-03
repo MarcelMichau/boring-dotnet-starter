@@ -59,6 +59,9 @@ internal static class Messaging
 
         bus.ConfigureInfrastructure(infra =>
         {
+            infra.GetProvisionableResources().OfType<Provisioning.ServiceBusNamespace>().Single().MinimumTlsVersion =
+                Provisioning.ServiceBusMinimumTlsVersion.Tls1_2;   // PSRule Azure.ServiceBus.MinTLS
+
             var provisioned = infra.GetProvisionableResources().OfType<Provisioning.ServiceBusSubscription>().ToList();
             foreach (var subscription in subscriptions)
             {

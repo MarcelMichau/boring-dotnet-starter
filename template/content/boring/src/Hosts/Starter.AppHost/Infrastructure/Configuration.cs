@@ -40,6 +40,10 @@ internal static class Configuration
                 var store = infra.GetProvisionableResources().OfType<AppConfigurationStore>().Single();
                 store.SkuName = profile.AppConfigurationSku;
                 store.DisableLocalAuth = true;
+                if (profile.AppConfigurationPurgeProtection)
+                {
+                    store.EnablePurgeProtection = true;
+                }
             });
         network.PrivateEndpoints.AddPrivateEndpoint(appConfiguration);
         if (profile.AppConfigurationPublicAccess)
@@ -54,6 +58,13 @@ internal static class Configuration
             {
                 var vault = infra.GetProvisionableResources().OfType<KeyVaultService>().Single();
                 vault.Properties.EnableRbacAuthorization = true;
+                vault.Properties.EnableSoftDelete = true;   // Azure's default, stated for PSRule (Azure.KeyVault.SoftDelete)
+                // Private endpoint only: deny everything else, trusted Azure services included (Azure.KeyVault.Firewall).
+                vault.Properties.NetworkRuleSet = new KeyVaultNetworkRuleSet
+                {
+                    DefaultAction = KeyVaultNetworkRuleAction.Deny,
+                    Bypass = KeyVaultNetworkRuleBypassOption.None,
+                };
                 if (profile.KeyVaultPurgeProtection)
                 {
                     vault.Properties.EnablePurgeProtection = true;

@@ -15,8 +15,10 @@
 //   5. GitHub: the Environment and its variables (no secrets);
 //   6. a wait until the new role assignments are visible.
 // Idempotent: rerun it whenever the AppHost starts granting a new role. --what-if prints the plan and changes nothing.
+// --check-roles changes nothing either: CI runs it as the deploy identity before each deploy, and it fails, naming the
+// role, when the AppHost grants a role the identity's RBAC condition doesn't allow (design-environments.md).
 //
-//   dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> [--what-if]
+//   dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> [--what-if | --check-roles]
 //
 // Runs as you: Azure through DefaultAzureCredential (Azure CLI, Visual Studio, ...), always in the subscription's own
 // tenant, never the CLI's default one (S03); GitHub through `gh`.
@@ -50,11 +52,12 @@ var repository = new Option<string?>("--repository") { Description = "GitHub rep
 var prodReviewers = new Option<string[]>("--prod-reviewers") { Description = "GitHub users or org/team slugs required to approve prod deploys.", AllowMultipleArgumentsPerToken = true };
 var devAllowedIps = new Option<string?>("--dev-allowed-ips") { Description = "Comma-separated CIDRs allowed to reach the dev API (Parameters__dev_allowed_ips)." };
 //#endif
+var checkRoles = new Option<bool>("--check-roles") { Description = "Only check that the deploy identity may assign every role the AppHost grants; change nothing. CI runs this before each deploy." };
 var oidcSubject = new Option<string?>("--oidc-subject") { Description = "Exact OIDC subject the CI system presents for this environment. Default (GitHub): the repository's effective subject." };
 
 var root = new RootCommand("One-time Azure and GitHub setup for an environment.")
 {
-    environment, subscription, location, tenant, whatIf, oidcSubject,
+    environment, subscription, location, tenant, whatIf, checkRoles, oidcSubject,
 //#if (ci == "github")
     repository, prodReviewers, devAllowedIps,
 //#endif
@@ -69,6 +72,11 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Step("Resolving the plan");
     var tenantId = parse.GetValue(tenant) ?? await Arm.TenantOfAsync(subscriptionId, cancellationToken);
     Out.Detail($"tenant {tenantId}{(parse.GetValue(tenant) is null ? " (the subscription's)" : "")}");
+    if (parse.GetValue(checkRoles))
+    {
+        return await CheckRolesAsync(plan, tenantId, cancellationToken);
+    }
+
     var subject = parse.GetValue(oidcSubject);
 //#if (ci == "github")
     var repo = parse.GetValue(repository);
@@ -172,6 +180,32 @@ root.SetAction(async (parse, cancellationToken) =>
 });
 
 return await root.Parse(args).InvokeAsync();
+
+/// <summary>Every role the AppHost grants is in the deploy identity's RBAC Administrator condition (run as that identity).</summary>
+static async Task<int> CheckRolesAsync(Plan plan, Guid tenantId, CancellationToken cancellationToken)
+{
+    var roles = AspireRoles.Published(plan.Environment);
+    var credential = new DefaultAzureCredential(new DefaultAzureCredentialOptions { TenantId = tenantId.ToString() });
+    var arm = new ArmClient(credential, plan.Subscription.ToString());
+    var group = arm.GetResourceGroupResource(ResourceGroupResource.CreateResourceIdentifier(plan.Subscription.ToString(), plan.ResourceGroup));
+    var identity = (await group.GetUserAssignedIdentityAsync(plan.IdentityName, cancellationToken)).Value;
+    var allowed = await Arm.AllowedRolesAsync(group, identity.Data.PrincipalId!.Value, cancellationToken);
+
+    var missing = roles.Where(role => !allowed.Contains(role)).ToList();
+    if (missing.Count == 0)
+    {
+        Out.Step($"The deploy identity may assign all {roles.Count} roles the AppHost grants.");
+        return 0;
+    }
+
+    foreach (var role in missing)
+    {
+        Out.Warn($"The AppHost grants {Plan.RoleName(role)} ({role}), which {plan.IdentityName} may not assign.");
+    }
+
+    Out.Warn($"Rerun `dotnet scripts/bootstrap.cs -- --environment {plan.Environment} ...` as someone who can assign roles, then deploy again.");
+    return 1;
+}
 
 /// <summary>Names and fixed values for one environment.</summary>
 sealed record Plan(string Environment, Guid Subscription, string Location)
@@ -312,6 +346,14 @@ static class Arm
             exception => exception is RequestFailedException { ErrorCode: "PrincipalNotFound" },
             cancellationToken);
         Out.Detail($"{Name(role)}: {(existing is null ? "assigned" : "condition updated")}");
+    }
+
+    /// <summary>The role definition IDs the principal's conditioned RBAC Administrator assignment allows; empty without one.</summary>
+    public static async Task<HashSet<string>> AllowedRolesAsync(ResourceGroupResource group, Guid principalId, CancellationToken cancellationToken)
+    {
+        var assignment = await FindAsync(group, principalId, Plan.RbacAdministrator, cancellationToken);
+        return [.. Regex.Matches(assignment?.Data.Condition ?? "", "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+            .Select(match => match.Value.ToLowerInvariant())];
     }
 
     public static async Task<bool> WaitForRoleAssignmentsAsync(ResourceGroupResource group, Guid principalId, string[] roles, CancellationToken cancellationToken) =>

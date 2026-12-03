@@ -51,6 +51,9 @@ internal sealed record EnvironmentProfile
     /// <summary>Key Vault purge protection (prod). Once on it can't be turned off.</summary>
     public bool KeyVaultPurgeProtection { get; init; }
 
+    /// <summary>Purge protection on the App Configuration store (prod), as on Key Vault: flags and runtime settings can't be purged.</summary>
+    public bool AppConfigurationPurgeProtection { get; init; }
+
     /// <summary>Azure Managed Redis high availability (prod).</summary>
     public bool RedisHighAvailability { get; init; }
 
@@ -107,6 +110,7 @@ internal sealed record EnvironmentProfile
         ServiceBusPrivate = true,
         AppConfigurationSku = "standard",
         KeyVaultPurgeProtection = true,
+        AppConfigurationPurgeProtection = true,
         RedisHighAvailability = true,
         ApiMinReplicas = 2,
         ApiMaxReplicas = 10,

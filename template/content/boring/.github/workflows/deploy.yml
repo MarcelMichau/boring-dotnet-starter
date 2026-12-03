@@ -1,0 +1,29 @@
+# Deploys main to dev, then to prod once a reviewer approves (design-environments.md, "CI/CD"). Each environment is
+# rebuilt from the same commit. Every input comes from the GitHub Environment's variables, which scripts/bootstrap.cs
+# sets; there are no secrets.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC token for azure/login
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false   # never cancel a deploy halfway
+
+jobs:
+  dev:
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: dev
+
+  prod:
+    needs: dev
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: prod   # the GitHub Environment's required reviewers approve this job

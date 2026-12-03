@@ -18,7 +18,9 @@ per clone:
 dotnet tool restore
 ```
 
-`dotnet aspire` and `dotnet ef` then run the pinned versions. A workstation-wide Aspire CLI works too, as `aspire`.
+`dotnet aspire` and `dotnet ef` then run the pinned versions. A workstation-wide Aspire CLI works too, as `aspire`. If
+the first restore on a machine reports that a command "is not contained in the package", run it again
+([dotnet/sdk#53783](https://github.com/dotnet/sdk/issues/53783)).
 
 ## Run locally
 
@@ -45,8 +47,19 @@ The token is printed on its own line; send it as `Authorization: Bearer <token>`
 dotnet test
 ```
 
-Unit and architecture tests need nothing else. Integration and system tests start containers through Aspire, so they
-need Docker.
+Unit, architecture and contract tests need nothing else. Integration and system tests start containers through Aspire,
+so they need Docker.
+
+The contract tests compare the API's OpenAPI document with `openapi/v1.json`, and each integration event's JSON Schema
+with `contracts/<subject>.schema.json`. When an API or event change is intended, update the snapshots and commit them
+with the change, so review sees it:
+
+```
+UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests
+```
+
+A breaking change to a published event (a removed or retyped property, a newly required one) fails even then: publish
+a new version of the event instead (`OrderPlacedV2`).
 
 ## Settings
 
@@ -90,7 +103,21 @@ location and resource group. There are no secrets. Pushing to `main` deploys dev
 
 Deploys run `aspire deploy --environment <env> --non-interactive` as the deploy identity. They build the images, apply
 the infrastructure, run the migration job (which also writes the shared-settings snapshot), then roll out the API and
-the Worker.
+the Worker. After each deploy, and every 5 minutes, the `smoke-test` Container Apps Job checks the API from inside the
+environment: `/health/ready` answers 200 and a protected endpoint answers 401 without a token. Locally, start
+`smoke-test` from the Aspire dashboard.
+<!--#if (ci == "github") -->
+
+GitHub Actions runs:
+
+- `ci.yml` on pull requests: the build, then unit, architecture and contract tests, integration tests, system tests,
+  and PSRule for Azure over the dev and prod infrastructure (`ps-rule.yaml`, with justified suppressions in
+  `.ps-rule/`). All must pass to merge. Coverage appears in each job's summary.
+- `deploy.yml` on pushes to `main`: dev, then prod after approval. Each checks the deploy identity's role condition
+  (`bootstrap.cs --check-roles`), deploys (retrying once), and runs the smoke test.
+- `codeql.yml`: CodeQL for C#. Code scanning needs a public repository or GitHub Code Security.
+- Dependabot: weekly NuGet, GitHub Actions and .NET SDK updates, at least 14 days old.
+<!--#endif -->
 
 To remove an environment, including the Entra app registrations that deleting the resource group leaves behind:
 

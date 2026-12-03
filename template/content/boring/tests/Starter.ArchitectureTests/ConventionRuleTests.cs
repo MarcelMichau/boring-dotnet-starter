@@ -55,14 +55,15 @@ public sealed partial class ConventionRuleTests
     }
 
     // Rule 15: every *Options class (one bound to a section) has a validator registered with ValidateOnStart, in the
-    // hosts that use it: the API, the Worker and the MigrationService, each built from its real Program.cs.
+    // hosts that use it: the API, the Worker (and its job mode) and the MigrationService, each built from its real Program.cs.
     [TestMethod]
     public void OptionsClasses_AreValidatedOnStart()
     {
         using var api = new ApiFactory();
         using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
         using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
-        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services];
+        using var smokeTest = HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", "smoke-test"]);
+        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, smokeTest.Services];
 
         var validatedOnStart = hosts.SelectMany(ValidatedOnStart).ToHashSet();
         Assert.Contains(typeof(Starter.Modularity.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");

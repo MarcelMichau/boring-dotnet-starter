@@ -16,8 +16,9 @@
     <!-- Keep dot-files (.editorconfig, .gitattributes, .gitignore, .template.config) in the package. -->
     <NoDefaultExcludes>true</NoDefaultExcludes>
     <EnableDefaultItems>false</EnableDefaultItems>
-    <!-- NU5128: no lib/ folder is expected for a template package. -->
-    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <!-- NU5128: no lib/ folder is expected for a template package. NU5110/NU5111: .ps-rule/analyse.ps1 is template
+         content (the generated repo's PSRule script), not a NuGet install script. -->
+    <NoWarn>$(NoWarn);NU5128;NU5110;NU5111</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

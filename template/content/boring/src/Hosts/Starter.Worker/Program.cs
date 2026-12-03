@@ -4,9 +4,16 @@ using Starter.Modularity.Features;
 //#if (sampleModule)
 using Starter.Orders;
 //#endif
+using Starter.Worker.Jobs;
 //#if (workflows)
 using Starter.Worker.Workflows;
 //#endif
+
+// `job <name>`: run one job and exit with its result (Container Apps Jobs start the Worker image this way).
+if (args is ["job", var job, ..])
+{
+    return await WorkerJobs.RunAsync(job, args[2..]);
+}
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -24,7 +31,5 @@ builder.AddOrdersWorker();
 builder.AddWorkflows();           // Durable Task Scheduler worker (Workflows/)
 //#endif
 
-// TODO(phase 6): `job <name>` mode, which runs one job (scheduled jobs, dlq-replay, smoke-test, audit-retention,
-// audit-erase) and exits.
-
-builder.Build().Run();
+await builder.Build().RunAsync();
+return 0;

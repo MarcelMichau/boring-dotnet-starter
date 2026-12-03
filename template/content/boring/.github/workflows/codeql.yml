@@ -1,0 +1,35 @@
+# CodeQL for C# (design-testing.md): on pull requests, on pushes to main and weekly. Results go to code scanning next to
+# PSRule's. Not one of the merge-blocking checks until the team has seen how noisy it is. Code scanning needs a public
+# repository or GitHub Code Security.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '27 4 * * 1'
+
+permissions:
+  actions: read   # the action reads its workflow run (required in private repositories)
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: github/codeql-action/init@v4.39.3
+        with:
+          languages: csharp
+          build-mode: manual
+      - name: Build
+        run: dotnet build
+      - uses: github/codeql-action/analyze@v4.39.3
+        with:
+          category: csharp

@@ -13,8 +13,12 @@ public static class HostCapture
 {
     private const string HostingListener = "Microsoft.Extensions.Hosting";
 
-    /// <summary>The built (not started) host. Settings become command-line configuration; dispose the host afterwards.</summary>
-    public static IHost Build(Assembly entryAssembly, IReadOnlyDictionary<string, string?> settings, string environment = ApiFactory.TestingEnvironment)
+    /// <summary>
+    /// The built (not started) host. Settings become command-line configuration after any leading
+    /// <paramref name="arguments"/> (e.g. the Worker's <c>job smoke-test</c>); dispose the host afterwards.
+    /// </summary>
+    public static IHost Build(
+        Assembly entryAssembly, IReadOnlyDictionary<string, string?> settings, string environment = ApiFactory.TestingEnvironment, IReadOnlyList<string>? arguments = null)
     {
         ArgumentNullException.ThrowIfNull(entryAssembly);
         ArgumentNullException.ThrowIfNull(settings);
@@ -36,7 +40,9 @@ public static class HostCapture
             }
         }));
 
-        string[] args = [$"--environment={environment}", .. settings.Select(setting => $"--{setting.Key}={setting.Value}")];
+        // The host's own project folder is the content root, as WebApplicationFactory does for web hosts: every host's
+        // appsettings*.json is copied to the test output folder, and there only one of each name survives.
+        string[] args = [.. arguments ?? [], $"--environment={environment}", $"--contentRoot={ProjectDirectory(entryAssembly)}", .. settings.Select(setting => $"--{setting.Key}={setting.Value}")];
         try
         {
             entryPoint.Invoke(null, [args]);
@@ -46,6 +52,21 @@ public static class HostCapture
         }
 
         return captured ?? throw new InvalidOperationException($"{entryAssembly.GetName().Name} never built a host.");
+    }
+
+    /// <summary>The folder of the project that builds <paramref name="assembly"/>, found under the folder holding the .slnx.</summary>
+    private static string ProjectDirectory(Assembly assembly)
+    {
+        var name = assembly.GetName().Name;
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (directory.EnumerateFiles("*.slnx").Any())
+            {
+                return directory.EnumerateFiles($"{name}.csproj", SearchOption.AllDirectories).Single().DirectoryName!;
+            }
+        }
+
+        throw new InvalidOperationException($"No .slnx found above {AppContext.BaseDirectory}.");
     }
 
     private sealed class HostCapturedException : Exception;

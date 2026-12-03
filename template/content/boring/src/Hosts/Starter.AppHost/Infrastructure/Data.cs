@@ -1,5 +1,6 @@
 using Aspire.Hosting.Azure;
 using Azure.Provisioning.Sql;
+using Azure.Provisioning.Storage;
 
 namespace Starter.AppHost.Infrastructure;
 
@@ -27,6 +28,15 @@ internal static class Data
         {
             sql.WithAdminDeploymentScriptSubnet(network.DeploymentScripts);
             network.PrivateEndpoints.AddPrivateEndpoint(sql);
+
+            // Aspire's storage account for the admin deployment script: no anonymous blob access (Azure.Storage.BlobPublicAccess).
+            // Shared-key access stays on because the script's container instance mounts its file share with the key.
+            // AddAzureSqlServer creates it as "<server>-store"; Aspire keeps the property that holds it internal.
+            var scriptStorage = builder.Resources.OfType<AzureStorageResource>().SingleOrDefault(resource => resource.Name == $"{sql.Resource.Name}-store")
+                ?? throw new InvalidOperationException("Aspire didn't create the SQL deployment script storage account where expected.");
+            builder.CreateResourceBuilder(scriptStorage)
+                .ConfigureInfrastructure(infra =>
+                    infra.GetProvisionableResources().OfType<StorageAccount>().Single().AllowBlobPublicAccess = false);
         }
 
         sql.ConfigureInfrastructure(infra =>

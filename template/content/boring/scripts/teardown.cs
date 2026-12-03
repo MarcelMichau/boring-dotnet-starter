@@ -173,12 +173,12 @@ static async Task DeleteRegistrationAsync(GraphServiceClient graph, string uniqu
 
 /// <summary>
 /// A direct delete, repeated until the environment is gone: during deletion it can sit in ScheduledForDelete, and only
-/// another direct delete moves it on (S02, S05).
+/// another direct delete moves it on (S02, S05). A VNet-integrated environment took 29 minutes to go in S16.
 /// </summary>
 static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string name, CancellationToken cancellationToken)
 {
     var stopwatch = Stopwatch.StartNew();
-    while (stopwatch.Elapsed < TimeSpan.FromMinutes(30))
+    while (stopwatch.Elapsed < TimeSpan.FromMinutes(60))
     {
         if (!(await group.GetContainerAppManagedEnvironments().ExistsAsync(name, cancellationToken)).Value)
         {
@@ -199,7 +199,7 @@ static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string nam
         await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
     }
 
-    throw new TimeoutException($"Container Apps environment {name} still exists after 30 minutes; rerun the teardown.");
+    throw new TimeoutException($"Container Apps environment {name} still exists after 60 minutes; rerun the teardown.");
 }
 
 /// <summary>The subscription's tenant, from ARM's unauthenticated challenge (see bootstrap.cs).</summary>

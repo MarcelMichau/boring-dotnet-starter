@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves the skeleton's guard rails fail when violated. Run against a generated solution (or template/content/boring).
+# Proves the template's guard rails fail when violated. Run against a generated solution (or template/content/boring).
 # Each check makes a temporary change, shows the failure, and restores the files. Usage: negative-checks.sh <solution dir> <root namespace>
 set -u
 S="${1:?solution dir}"; NS="${2:?root namespace, e.g. Acme.Shop}"
@@ -119,3 +119,23 @@ printf 'using Microsoft.Extensions.Options;\nnamespace %s.Modularity;\ninternal 
 arch_test | grep -E "failed RuntimeOptions_|ProbeRuntimeOptions is not registered|takes IOptions|failed:" | head -4
 rm -f "$f"
 dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+
+contract_test() { dotnet test --project "tests/$NS.ContractTests" 2>&1; }
+echo "### 15. An API change without updating openapi/v1.json (OpenAPI drift)"
+cp openapi/v1.json /tmp/openapi.json.bak
+sed -i '0,/"version": "1.0.0"/s//"version": "0.9.0"/' openapi/v1.json
+contract_test | grep -E "failed OpenApi|differs from the committed|failed:" | head -3
+cp /tmp/openapi.json.bak openapi/v1.json; rm -f /tmp/openapi.json.bak
+
+if [ -d "src/Modules/Orders" ]; then
+  echo "### 16. A breaking change to a published integration event (a property removed)"
+  e="src/Modules/Orders/$NS.Orders.Contracts/IntegrationEvents/OrderPlacedV1.cs"
+  cp "$e" /tmp/orderplaced.cs.bak
+  sed -i 's/decimal Total,/[property: System.Text.Json.Serialization.JsonIgnore] decimal Total,/' "$e"   # off the wire, still compiles
+  contract_test | grep -E "failed Schemas_|total was removed|failed:" | head -4
+  echo "--- the snapshot update refuses it too"
+  UPDATE_SNAPSHOTS=1 contract_test | grep -E "Not updating" | head -1 | cut -c1-160
+  cp /tmp/orderplaced.cs.bak "$e"; rm -f /tmp/orderplaced.cs.bak
+  git checkout -- contracts 2>/dev/null || true
+  dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
+fi
