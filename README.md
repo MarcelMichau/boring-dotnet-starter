@@ -7,7 +7,7 @@ A `dotnet new` template for a "boring" modern .NET solution. Its components are 
 - **Azure only, through Aspire.** One AppHost runs the solution locally and describes its Azure infrastructure. `aspire deploy` ships it to Azure Container Apps.
 - **Production shape from day one.** Private networking, managed identity everywhere, no secrets, alerts and an audit trail. Dev mirrors prod and saves money only on SKUs.
 
-> **Status: in development.** The template builds and its tests pass for every switch combination. It isn't published to NuGet yet, and the CI/CD workflows and some Azure features are still being built. The table below shows what's done.
+> **Status: in development.** The template builds and its tests pass for every switch combination. It isn't published to NuGet yet, and some Azure features are still being built. The table below shows what's done.
 
 ```
 dotnet new install ./template/content/boring
@@ -27,7 +27,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | API | Minimal APIs, URL-segment versioning (Asp.Versioning), OpenAPI 3.2 and Scalar | Yes |
 | | Microsoft Entra ID: scopes for users, app roles for services, app registrations as Bicep, local tokens from `dev-token.cs` | Yes |
 | | `Idempotency-Key` on create requests, ETag and `If-Match` concurrency, rate limiting, request timeouts, ProblemDetails | Yes |
-| | OpenAPI document and integration-event schemas committed, CI fails on drift | Not yet (phase 5) |
+| | OpenAPI document and integration-event schemas committed, CI fails on drift or a breaking event change | Yes |
 | Data and messaging | Azure SQL through EF Core, one schema per module; migrations run as a job before new revisions go live | Yes |
 | | Azure Service Bus with a transactional outbox and inbox, one topic per module, opt-in ordering through sessions | Yes |
 | | HybridCache with Azure Managed Redis | Yes |
@@ -45,10 +45,10 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Zone redundancy in prod | Partly: set on SQL and the environment, verified in phase 6 |
 | | Chiseled, non-root container images from SDK container publishing | Yes |
 | | `bootstrap.cs` and `teardown.cs`: deploy identity with an OIDC federated credential, constrained RBAC, idempotent, `--what-if` | Yes |
-| CI/CD | GitHub Actions (`--ci github`): build and test on PRs, deploy dev from `main`, prod after approval | Not yet (phase 5) |
-| | PSRule for Azure on the generated infrastructure, blocking | Not yet (phase 5) |
-| | Smoke tests in the environment after each deploy and every 5 minutes | Not yet (phase 5) |
-| | Dependabot, CodeQL and code coverage | Not yet (phase 5) |
+| CI/CD | GitHub Actions (`--ci github`): build and test on PRs, deploy dev from `main`, prod after approval | Partly: CI runs on GitHub; the first real deploy is in phase 8 |
+| | PSRule for Azure on the generated infrastructure, blocking | Yes |
+| | Smoke tests in the environment after each deploy and every 5 minutes | Partly: the failure alert lands in phase 6 |
+| | Dependabot, CodeQL and code coverage | Yes |
 | Engineering | Central Package Management, lock files, package source mapping, warnings as errors, pinned .NET tools | Yes |
 | | MSTest 4 with real SQL Server and the Service Bus emulator through Aspire, plus architecture tests | Yes |
 | | Template verification across every switch combination | Partly: the script exists; snapshots and CI land in phase 7 |
