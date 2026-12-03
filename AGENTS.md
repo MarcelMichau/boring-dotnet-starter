@@ -9,7 +9,8 @@ A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries
 - `docs/design/design-*.md` — one detailed design doc per area (layout, messaging, environments, API pipeline, testing, configuration, observability, audit, template).
 - `docs/spikes/spike-plan.md` — the spikes, ordered by risk, with what each must prove and its fallback.
 - `docs/spikes/results/` — one result file per spike (create as you go).
-- `docs/build/` — one note per build phase: what landed, choices made inside the design, and what was deferred to which phase.
+- `docs/build/` — one note per build phase: what landed, choices made inside the design, and what was deferred to which phase. When a phase lands, update the Implemented column of the feature table in `README.md`.
+- `docs/getting-started.md` (using the template) and `docs/developing.md` (working on it) hold the detail; keep `README.md` lean.
 - `spikes/Sxx-name/` — throwaway code for each spike.
 - `template/` — the `Boring.Templates` package; `template/content/boring/` is the `boring` template and is itself a buildable solution (`Starter.slnx`).
 - `eng/verify-template.sh <workdir>` — packs, installs and instantiates every switch combination, then builds (warnings as errors), tests and builds the scripts. `eng/negative-checks.sh` proves the guard rails fail when violated.

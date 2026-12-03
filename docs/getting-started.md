@@ -1,0 +1,51 @@
+# Getting started
+
+## Prerequisites
+
+- The .NET 11 SDK
+- Docker, or another OCI runtime, for SQL Server and the Service Bus emulator
+- For Azure: an Azure subscription and the Azure CLI (`az login`)
+- For GitHub setup: the GitHub CLI (`gh auth login`)
+
+## Install the template
+
+The `Boring.Templates` package isn't on NuGet yet. Install it from a clone of this repository:
+
+```
+dotnet new install ./template/content/boring
+```
+
+Or pack it and install the package, as `eng/verify-template.sh` does:
+
+```
+dotnet pack template/Boring.Templates.csproj -o artifacts
+dotnet new install artifacts/Boring.Templates.0.1.0-dev.nupkg
+```
+
+## Create a solution
+
+```
+dotnet new boring -n Acme.Shop
+```
+
+The name becomes the solution name, the project prefix and the namespace root. It also names the Azure resources, in lower case with dots as dashes: `acme-shop`.
+
+| Switch | Default | Effect |
+|---|---|---|
+| `--sample-module` | `true` | Includes the Orders sample module with its contracts, tests, consumer, workflow, job, audit and flag. `false` leaves `src/Modules` empty. |
+| `--workflows` | `true` | Includes Durable Task Scheduler (not built yet, phase 6). |
+| `--ci` | `github` | `github` adds GitHub Actions, the PSRule config and the GitHub steps in `scripts/bootstrap.cs`. `none` adds no CI/CD files. |
+| `--skip-restore` | `false` | Skips the restore after creation. |
+
+The architecture isn't switchable. Only genuinely optional parts have switches.
+
+## Next steps
+
+The generated solution has its own `README.md`, which covers:
+
+- the local run (`dotnet aspire run`) and development tokens;
+- tests;
+- where each kind of setting belongs;
+- setting up an Azure environment with `scripts/bootstrap.cs`, deploying, and tearing it down with `scripts/teardown.cs`.
+
+Read it next. Its source is [template/content/boring/README.md](../template/content/boring/README.md).
