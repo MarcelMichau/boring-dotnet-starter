@@ -27,7 +27,7 @@ internal sealed record EnvironmentProfile
     /// <summary>Prod: internal Container Apps environment (no public endpoint). Dev: external + API IP allow rules (difference #1).</summary>
     public bool InternalEnvironment { get; init; }
 
-    /// <summary>Availability zones for the Container Apps environment, SQL, Service Bus and Redis (prod).</summary>
+    /// <summary>Availability zones for the Container Apps environment, SQL and Service Bus (prod).</summary>
     public bool ZoneRedundant { get; init; }
 
     /// <summary>Service Bus Premium with a private endpoint (prod); Standard with a public endpoint in dev (difference #2).</summary>
@@ -53,9 +53,6 @@ internal sealed record EnvironmentProfile
 
     /// <summary>Purge protection on the App Configuration store (prod), as on Key Vault: flags and runtime settings can't be purged.</summary>
     public bool AppConfigurationPurgeProtection { get; init; }
-
-    /// <summary>Azure Managed Redis high availability (prod).</summary>
-    public bool RedisHighAvailability { get; init; }
 
     public int ApiMinReplicas { get; init; }
 
@@ -130,7 +127,6 @@ internal sealed record EnvironmentProfile
         AppConfigurationSku = "standard",
         KeyVaultPurgeProtection = true,
         AppConfigurationPurgeProtection = true,
-        RedisHighAvailability = true,
         ApiMinReplicas = 2,
         ApiMaxReplicas = 10,
         WorkerMinReplicas = 2,

@@ -15,7 +15,6 @@
     <PackageReference Include="Aspire.Hosting.Azure.KeyVault" />
     <PackageReference Include="Aspire.Hosting.Azure.Network" />
     <PackageReference Include="Aspire.Hosting.Azure.OperationalInsights" />
-    <PackageReference Include="Aspire.Hosting.Azure.Redis" />
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.Azure.Sql" />
     <PackageReference Include="Azure.ResourceManager.AppContainers" />

@@ -75,7 +75,7 @@ public static class ApiPlatform
         services.ConfigureAll<OpenApiOptions>(ApiDocTransformers.Configure);
 
         builder.AddApiFeatureFlags();    // Microsoft.FeatureManagement + targeting on the caller's Entra identity
-        builder.AddApplicationCache();   // HybridCache, Redis L2 when wired
+        builder.AddApplicationCache();   // HybridCache, in memory
 
         services.AddValidation();
         services.ConfigureHttpJsonOptions(options =>

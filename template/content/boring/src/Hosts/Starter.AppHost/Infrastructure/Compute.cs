@@ -16,7 +16,6 @@ namespace Starter.AppHost.Infrastructure;
 internal sealed record AppDependencies(
     IResourceBuilder<AzureSqlDatabaseResource> Database,
     IResourceBuilder<AzureServiceBusResource> ServiceBus,
-    IResourceBuilder<AzureManagedRedisResource> Cache,
     ConfigurationStores Configuration,
     Telemetry Telemetry,
     EntraRegistrations? Entra)
@@ -76,7 +75,7 @@ internal static class Compute
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(dependencies);
-        var (database, serviceBus, cache, configuration, telemetry, entra) = dependencies;
+        var (database, serviceBus, configuration, telemetry, entra) = dependencies;
 
         var migrations = builder.AddDotnetProject("migrations", "../Starter.MigrationService/Starter.MigrationService.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
@@ -87,18 +86,14 @@ internal static class Compute
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", profile.AppEnvironment)
             .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")   // TLS ends at the Container Apps ingress
             .WithExternalHttpEndpoints()   // dev: public behind IP rules; prod: reachable from the VNet only (internal environment)
-            .WithReference(cache)
             .WithHttpProbe(ProbeType.Liveness, "/health/live")
             .WithHttpProbe(ProbeType.Readiness, "/health/ready")   // also the local health check
-            .WaitFor(cache)
             .WaitForCompletion(migrations);   // local run; in Azure the run-migrations pipeline step orders it (S05)
 
         var worker = builder.AddDotnetProject("worker", "../Starter.Worker/Starter.Worker.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
             .WithReference(serviceBus)
-            .WithReference(cache)
             .WaitFor(serviceBus)
-            .WaitFor(cache)
             .WaitForCompletion(migrations);
 
         // The smoke test (design-environments.md): the Worker image in `job smoke-test` mode, checking the API from

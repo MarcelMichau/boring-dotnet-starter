@@ -9,7 +9,7 @@ using Starter.Testing;
 namespace Starter.SystemTests;
 
 /// <summary>
-/// The assembly fixture: the real AppHost with the Local profile (SQL Server, Service Bus emulator, Redis, migrations,
+/// The assembly fixture: the real AppHost with the Local profile (SQL Server, Service Bus emulator, migrations,
 /// API, Worker), started once. Containers are throwaway (no data volumes), and the API trusts <see cref="TestTokens"/>.
 /// </summary>
 [TestClass]
@@ -24,7 +24,7 @@ public static class AppFixture
     {
         ArgumentNullException.ThrowIfNull(context);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(10));   // first run pulls SQL Server, the emulator and Redis
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));   // first run pulls SQL Server and the emulator
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<ApplicationHost>(timeout.Token);
         foreach (var container in builder.Resources.OfType<ContainerResource>())

@@ -19,7 +19,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddFeatureFlags();        // Microsoft.FeatureManagement; App Configuration + refresh loop in Azure
-builder.AddApplicationCache();    // HybridCache, Redis L2 when wired
+builder.AddApplicationCache();    // HybridCache, in memory
 builder.AddServiceBusMessaging(); // Service Bus client + one processor per module subscription (the modules add their relays)
 
 // Modules: one explicit line per module (`dotnet new boring-module` prints it).

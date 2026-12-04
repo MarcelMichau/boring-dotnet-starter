@@ -30,7 +30,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | OpenAPI document and integration-event schemas committed, CI fails on drift or a breaking event change | Yes |
 | Data and messaging | Azure SQL through EF Core, one schema per module; migrations run as a job before new revisions go live | Yes |
 | | Azure Service Bus with a transactional outbox and inbox, one topic per module, opt-in ordering through sessions | Yes |
-| | HybridCache with Azure Managed Redis | Yes |
+| | HybridCache in memory (a Redis L2 is a documented add-on) | Yes |
 | | Long-running workflows on Durable Task Scheduler (`--workflows`) | Yes |
 | | Scheduled and manual jobs: outbox and idempotency cleanup, dead-letter replay, audit retention and erasure | Yes |
 | | KEDA scaling of the Worker on Service Bus | Yes |

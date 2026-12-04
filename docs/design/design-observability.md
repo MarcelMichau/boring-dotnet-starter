@@ -27,7 +27,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 |---|---|
 | ASP.NET Core 11 (native) | HTTP server spans with OpenTelemetry semantic-convention attributes — no extra instrumentation package |
 | HttpClient | Outgoing HTTP |
-| Aspire client integrations | SQL (EF Core / SqlClient), Service Bus, Redis, App Configuration |
+| Aspire client integrations | SQL (EF Core / SqlClient), Service Bus, App Configuration |
 | Azure SDK (`Azure.*`) | Azure calls (via the distro) |
 | `Microsoft.FeatureManagement` | Flag evaluations on the current span (flags with telemetry enabled) |
 | Durable Task | Orchestrations and activities |

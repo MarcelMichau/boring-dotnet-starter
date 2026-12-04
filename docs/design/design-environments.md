@@ -8,7 +8,7 @@ Scope: how one AppHost describes local, dev and prod; what differs between dev a
 - **Prod deploys need manual approval** (GitHub Environment `prod` with required reviewers).
 - **Network topology is identical in dev and prod**: same custom VNet layout, subnets, NSGs and private DNS zones; the Container Apps environment is VNet-integrated (workload profiles) in both.
   - Why: a Container Apps environment's network type and subnet size can't be changed after creation.
-- **Private endpoints in both environments for SQL, Key Vault, App Configuration and Redis.** Public network access disabled everywhere except: Service Bus in dev (no private endpoint — needs Premium) and App Configuration in dev (private endpoint *plus* public access, Entra-only auth, so feature flags can be toggled from a laptop).
+- **Private endpoints in both environments for SQL, Key Vault and App Configuration.** Public network access disabled everywhere except: Service Bus in dev (no private endpoint — needs Premium) and App Configuration in dev (private endpoint *plus* public access, Entra-only auth, so feature flags can be toggled from a laptop).
 - **Ingress**:
   - **prod**: internal environment — no public endpoint; API reachable only from the VNet and networks connected to it.
   - **dev**: external environment; the API's ingress has **IP allow rules** (developer/office IPs as a parameter). Worker and jobs have no ingress.
@@ -44,7 +44,7 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
 |---|---|---|---|
 | VNet | 10.10.0.0/16 | 10.20.0.0/16 | Non-overlapping, so either can be peered to a hub later |
 | `aca` | 10.10.0.0/23 | 10.20.0.0/23 | Delegated to `Microsoft.App/environments`; workload profiles (Consumption profile); can't be resized later |
-| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration, Redis (+ Service Bus in prod), and the SQL deployment script's storage account (`file`) |
+| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration (+ Service Bus in prod), and the SQL deployment script's storage account (`file`) |
 | `deployment-scripts` | 10.10.3.0/27 | 10.20.3.0/27 | Aspire's in-VNet deployment script for SQL with a private endpoint — exercised in dev too. Delegated to `Microsoft.ContainerInstance/containerGroups` by `WithAdminDeploymentScriptSubnet` |
 | reserved | 10.10.4.0/22 | 10.20.4.0/22 | Future: gateway, jump host, Application Gateway |
 
@@ -53,7 +53,7 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
   | Subnet | Inbound rules |
   |---|---|
   | `aca` | Allow 443 and 80 from Internet (dev, external); from VirtualNetwork in prod |
-  | `private-endpoints` | Allow 443 (Key Vault, App Configuration, Service Bus), 1433 (SQL), 10000 (Managed Redis), 5671-5672 (Service Bus AMQP) from VirtualNetwork; deny Internet |
+  | `private-endpoints` | Allow 443 (Key Vault, App Configuration, Service Bus), 1433 (SQL), 5671-5672 (Service Bus AMQP) from VirtualNetwork; deny Internet |
   | `deployment-scripts` | Deny Internet |
 - **SQL deployment script extras**: with a private endpoint on SQL, Aspire adds a storage account for the script's file share. It has its own `file` private endpoint and `privatelink.file.core.windows.net` zone, a script identity with Storage File Data Privileged Contributor, and `allowSharedKeyAccess: true`, which deployment scripts require. Public access stays disabled (S02).
 - Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod). The internal prod environment also gets a private zone for its default domain (`WithInternalLoadBalancer`).
@@ -65,8 +65,8 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
 ## Cost notes on dev private endpoints
 - Each private endpoint is billed per hour plus per GB processed, and each private DNS zone has a small monthly charge.
 - App Configuration: the Free tier has no Private Link; dev uses the **Developer** tier (supports 1 private endpoint). Prod uses Standard.
-- SQL (serverless), Key Vault (Standard) and Azure Managed Redis (smallest SKU) support private endpoints without a tier change.
-- Side effect: nobody can connect to dev SQL/Key Vault/Redis from a laptop — same as prod.
+- SQL (serverless) and Key Vault (Standard) support private endpoints without a tier change.
+- Side effect: nobody can connect to dev SQL/Key Vault from a laptop — same as prod.
 
 ## One AppHost, one profile object
 ```
@@ -79,7 +79,6 @@ Starter.AppHost/
     Data.cs                  # Azure SQL (+ container locally), private endpoint
     Migrations.cs            # MigrationService: manual Container Apps Job + `run-migrations` pipeline step
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
-    Caching.cs               # Azure Managed Redis, private endpoint
     Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints,
                              # shared-settings snapshot name (SharedSettings__Snapshot)
     Workflows.cs             # Durable Task Scheduler (only with --workflows): Aspire's emulator locally; in Azure a Bicep
@@ -113,7 +112,6 @@ builder.Build().Run();
 |---|---|---|
 | Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned (vCores parameter), zone-redundant |
 | Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant (Premium's default in a region with zones; nothing to set, S11) |
-| Azure Managed Redis | Smallest SKU, no HA | HA enabled, zone-redundant |
 | App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only, purge protection on |
 | Key Vault | Standard | Standard, purge protection on |
 | Durable Task Scheduler | Consumption | Consumption by default; Dedicated with `Parameters__dts_capacity_units` (1–3). Zone redundancy (3 CUs) depends on the region: `southafricanorth` reported none (S11) |
@@ -127,7 +125,7 @@ builder.Build().Run();
 
 ## Identity & access
 - One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
-- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Redis + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, S13); `dlq-replay` gets only Service Bus. The API has no Service Bus role. The migration job gets **App Configuration Data Owner**, because it writes and archives the shared-settings snapshot (`design-configuration.md`). App Configuration has no narrower built-in role for that.
+- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Key Vault read + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, S13); `dlq-replay` gets only Service Bus. The API has no Service Bus role. The migration job gets **App Configuration Data Owner**, because it writes and archives the shared-settings snapshot (`design-configuration.md`). App Configuration has no narrower built-in role for that.
 - People who toggle flags or change runtime settings get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
 - SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see `design-audit.md`).
 - Container registry: admin user off, pulls via managed identity.

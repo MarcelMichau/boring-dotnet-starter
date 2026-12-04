@@ -32,7 +32,7 @@ environment: `/health/ready` must answer 200 and a protected endpoint 401 withou
 **What to do:**
 1. Read the execution's log: `ContainerAppConsoleLogs_CL | where ContainerJobName_s == "smoke-test"`. Each check logs
    its path, the status it got and the one it expected.
-2. `/health/ready` failing: the API is down or a dependency (SQL, Redis, App Configuration) is unhealthy. Check the
+2. `/health/ready` failing: the API is down or a dependency (SQL, App Configuration) is unhealthy. Check the
    API's replicas and logs, and its latest revision: a bad deploy can be rolled back by activating the previous revision.
 3. The 401 check failing with 200: the endpoint lost its authorization. Treat it as a security incident: roll back first.
 4. Start the job again once fixed: `az containerapp job start -g <rg> -n smoke-test`.
@@ -44,7 +44,7 @@ environment: `/health/ready` must answer 200 and a protected endpoint 401 withou
 **What to do:**
 1. `requests | where cloud_RoleName == "api" and toint(resultCode) >= 500 | summarize count() by name, resultCode`
    shows which endpoints fail; `exceptions` and `traces` with the same `operation_Id` show why.
-2. A dependency outage (SQL, Redis) shows in `dependencies` with `success == false`.
+2. A dependency outage (SQL, Service Bus) shows in `dependencies` with `success == false`.
 3. Started with a deploy: roll back to the previous revision, then fix forward.
 
 ## API latency

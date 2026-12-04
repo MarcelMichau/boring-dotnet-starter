@@ -39,7 +39,6 @@ internal static class Networking
         var privateEndpoints = vnet.AddSubnet("private-endpoints", profile.Subnet("2.0/24"))
             .AllowInbound(port: "443", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)       // Key Vault, App Configuration, Service Bus
             .AllowInbound(port: "1433", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)      // SQL
-            .AllowInbound(port: "10000", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)     // Managed Redis
             .AllowInbound(port: "5671-5672", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp) // Service Bus AMQP
             .DenyInbound(from: AzureServiceTags.Internet);
 

@@ -53,7 +53,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 **Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
 - A SQL-only test AppHost starts one SQL Server container per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup.
 - **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`client.AsUser(OrdersPermissions.Write)`, `client.AsService(...)`). Authorization policies run for real; no fake auth handler.
-- HybridCache without L2 (no Redis); no Worker, so outbox rows stay in the table where tests can inspect them.
+- HybridCache in memory (as everywhere); no Worker, so outbox rows stay in the table where tests can inspect them.
 - Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
 
 **Isolation**:
@@ -73,7 +73,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 - **Consumers**: integration event handlers invoked through the real dispatcher with a fabricated message (no Service Bus) → state change + inbox row + audit entry with `OnBehalfOfId`; same message twice → handled once.
 
 ## Layer 3 — System tests (`Starter.SystemTests`)
-Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: SQL Server, Service Bus emulator, Redis, Durable Task Scheduler emulator, API, Worker, migration service.
+Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: SQL Server, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
 
 Few (≈10–20), each a business flow across processes:
 - Place order → `OrderPlacedV1` relayed → consuming module's inbox row exists.

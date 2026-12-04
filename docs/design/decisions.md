@@ -64,11 +64,11 @@ Status: **design complete**. Next step: run the spikes in `docs/spikes/spike-pla
 | Deploy identity | Per-environment user-assigned managed identity with a federated credential that matches GitHub's exact environment OIDC subject, including immutable IDs where applicable. Contributor + conditioned Role Based Access Control Administrator on its resource group and Graph `Application.ReadWrite.OwnedBy`. |
 | Prod gate | Manual approval (GitHub Environment required reviewers) |
 | Subscriptions | One subscription, one resource group per environment |
-| Network | Identical VNet, subnets, NSGs, private DNS in dev and prod (non-overlapping address spaces). Private endpoints for SQL, Key Vault, App Configuration, Redis in both; Service Bus private endpoint in prod only (needs Premium) |
+| Network | Identical VNet, subnets, NSGs, private DNS in dev and prod (non-overlapping address spaces). Private endpoints for SQL, Key Vault, App Configuration in both; Service Bus private endpoint in prod only (needs Premium) |
 | Resilience | Prod: single region, availability zones on. Dev: no zone redundancy |
 | Worker | Service Bus consumers (KEDA-scaled, min 1 replica), outbox relay, long workflows (Durable Task Scheduler) |
 | Schedules | Container Apps Jobs using the Worker image (`PublishAsScheduledAzureContainerAppJob`) |
-| Extras | Feature flags, HybridCache + Azure Managed Redis, API versioning (Asp.Versioning) |
+| Extras | Feature flags, HybridCache (in memory; Redis L2 only when a module needs it), API versioning (Asp.Versioning) |
 | Frontend | None — API only |
 | Packaging | `Boring.Templates` NuGet package with `dotnet new boring`; `boring-module` generated into each repo with names baked in |
 | Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github|none` — nothing else |

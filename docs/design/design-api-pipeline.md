@@ -148,12 +148,12 @@ Starter.AppHost/
 - Built-in request timeouts: default 30s, per-endpoint override; cancellation flows into EF Core.
 
 ## Health
-- `/health/live` (process only), `/health/ready` (SQL; Redis failure → Degraded). Anonymous, no details, mapped in every environment (Aspire's default maps them in Development only). Wired to Container Apps probes by the AppHost.
+- `/health/live` (process only), `/health/ready` (SQL). Anonymous, no details, mapped in every environment (Aspire's default maps them in Development only). Wired to Container Apps probes by the AppHost.
 
 ## Conventions for module endpoints
 - Pagination: cursor-based `?limit=50&cursor=…` → `{ items, nextCursor }`, max 100.
 - Create → 201 + `Location` + `ETag`; async-accepted work → 202 + status URL.
-- `HybridCache` explicitly in handlers where useful; no output caching.
+- `HybridCache` explicitly in handlers where useful; no output caching. It runs in memory per replica; a Redis L2 is added when a module needs a cache shared across replicas (README, "Caching"), not by default (approved 2026-12-04: nothing used it, and Azure Managed Redis is a paid resource in both environments).
 - `TypedResults` everywhere; `.ProducesProblem(...)` for union error cases.
 
 ## Spikes

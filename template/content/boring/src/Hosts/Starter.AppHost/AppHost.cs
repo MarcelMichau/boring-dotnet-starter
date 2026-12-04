@@ -11,13 +11,12 @@ var containerApps = builder.AddContainerAppsEnvironment(profile, network, teleme
 var entra = builder.AddIdentity(profile, containerApps);                         // app registrations; user-jwts locally
 var database = builder.AddData(profile, network);
 var serviceBus = builder.AddMessaging(profile, network, Modules.Messaging);
-var cache = builder.AddCaching(profile, network);
 var configuration = builder.AddConfiguration(profile, network);
 //#if (workflows)
 var workflows = builder.AddWorkflows(profile, network);                         // Durable Task Scheduler; emulator locally
 //#endif
 
-builder.AddCompute(profile, new AppDependencies(database, serviceBus, cache, configuration, telemetry, entra)
+builder.AddCompute(profile, new AppDependencies(database, serviceBus, configuration, telemetry, entra)
 {
     //#if (workflows)
     Workflows = workflows,

@@ -28,7 +28,7 @@ the first restore on a machine reports that a command "is not contained in the p
 dotnet aspire run
 ```
 
-The AppHost starts SQL Server, Redis and the Service Bus emulator, applies the migrations (`migrations`), then starts
+The AppHost starts SQL Server and the Service Bus emulator, applies the migrations (`migrations`), then starts
 the API and the Worker. The Aspire dashboard shows logs, traces and metrics. Scalar is at `/scalar/` on the API.
 <!--#if (workflows) -->
 The Worker hosts the Durable Task workflows; locally they run on the Durable Task Scheduler emulator, whose dashboard
@@ -116,6 +116,18 @@ Where a setting lives is decided by who owns it (`docs/runbooks.md` lists the on
 - **Secrets**: Key Vault. Never in files, environment variables or App Configuration values.
 
 The apps run as `Development` locally, `Testing` in tests, and `Dev` and `Prod` in Azure.
+
+## Caching
+
+Handlers that cache use `HybridCache`, which runs in memory in each replica. When a module needs a cache shared across
+replicas, add a Redis L2. Handlers don't change, because HybridCache uses any registered `IDistributedCache`:
+
+1. AppHost: `builder.AddAzureManagedRedis("cache").RunAsContainer()`, a private endpoint for it
+   (`network.PrivateEndpoints.AddPrivateEndpoint(cache)`), an inbound rule for port 10000 on the private-endpoint
+   subnet, and `.WithReference(cache)` on the API and the Worker.
+2. `Starter.Modularity`'s `AddApplicationCache`: `builder.AddRedisClientBuilder("cache").WithAzureAuthentication().WithDistributedCache()`
+   (packages `Aspire.Microsoft.Azure.StackExchangeRedis` and `Aspire.StackExchange.Redis.DistributedCaching`).
+3. Record it as a design decision: it's a paid resource in both environments.
 
 ## Azure
 
