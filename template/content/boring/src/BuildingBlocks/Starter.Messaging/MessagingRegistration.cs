@@ -1,3 +1,4 @@
+using Starter.SharedKernel;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

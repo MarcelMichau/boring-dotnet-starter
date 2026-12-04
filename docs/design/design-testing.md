@@ -91,7 +91,7 @@ Waits use Aspire's resource-state notifications and polling with timeouts — ne
 Structure rules (assembly/type dependencies, read from IL by ArchUnitNET):
 1. Hosts → BuildingBlocks/Modules only; nothing references a Host.
 2. Modules reference other modules' `.Contracts` only.
-3. `.Contracts` reference only the BCL + `Starter.Messaging` abstractions.
+3. `.Contracts` reference only the BCL + `Starter.SharedKernel`.
 4. BuildingBlocks never reference Modules.
 5. `Domain` namespaces don't use EF Core, ASP.NET Core or Azure SDK types.
 6. Module implementation types are `internal` except the module entry point.

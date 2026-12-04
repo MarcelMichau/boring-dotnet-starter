@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
-using Starter.Messaging;
+using Starter.SharedKernel;
 
 namespace Starter.ContractTests;
 

@@ -61,7 +61,7 @@ See `design-testing.md` for what each test project covers.
 ## Dependency rules (each one is an architecture test)
 1. Hosts may reference BuildingBlocks and Modules. Nothing references a Host.
 2. A module may reference another module's `.Contracts` only — never its implementation project.
-3. `.Contracts` projects reference only the BCL and `Starter.Messaging` abstractions. They are the stable, versioned public API of a module.
+3. `.Contracts` projects reference only the BCL and `Starter.SharedKernel` (for `IIntegrationEvent`). They are the stable, versioned public API of a module, and consuming them never pulls in Service Bus, EF Core or ASP.NET Core (approved 2026-12-04).
 4. BuildingBlocks never reference Modules.
 5. A module's `Domain` namespace may not use EF Core, ASP.NET Core, or Azure SDK types.
 6. Module implementation types are `internal`; only the module entry point (`OrdersModule`) is public. Tests use `InternalsVisibleTo`.

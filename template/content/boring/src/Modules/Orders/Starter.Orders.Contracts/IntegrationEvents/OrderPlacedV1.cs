@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Starter.Messaging;
+using Starter.SharedKernel;
 
 namespace Starter.Orders.Contracts.IntegrationEvents;
 

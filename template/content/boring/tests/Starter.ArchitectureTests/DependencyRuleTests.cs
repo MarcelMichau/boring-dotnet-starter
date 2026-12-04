@@ -84,18 +84,19 @@ public sealed class DependencyRuleTests
         AssertNoViolations(violations, "Modules talk through other modules' .Contracts only (rule 2).");
     }
 
-    // Rule 3: .Contracts reference only the BCL and the Messaging abstractions.
+    // Rule 3: .Contracts reference only the BCL and SharedKernel (IIntegrationEvent), so consuming another module's
+    // contracts never pulls in Service Bus, EF Core or ASP.NET Core.
     [TestMethod]
-    public void Contracts_References_OnlyBclAndMessaging()
+    public void Contracts_References_OnlyBclAndSharedKernel()
     {
-        var messaging = $"{SolutionAssemblies.RootNamespace}.Messaging";
+        var sharedKernel = $"{SolutionAssemblies.RootNamespace}.SharedKernel";
         var violations = SolutionAssemblies.InLayer(Layer.ModuleContracts)
             .SelectMany(contracts => contracts.GetReferencedAssemblies()
-                .Where(reference => !IsBcl(reference) && reference.Name != messaging)
+                .Where(reference => !IsBcl(reference) && reference.Name != sharedKernel)
                 .Select(reference => $"{SolutionAssemblies.NameOf(contracts)} references {reference.Name}"))
             .ToList();
 
-        AssertNoViolations(violations, ".Contracts are the stable public API: BCL and Messaging abstractions only (rule 3).");
+        AssertNoViolations(violations, ".Contracts are the stable public API: BCL and SharedKernel only (rule 3).");
     }
 
     // Rule 4: building blocks never reference modules.
