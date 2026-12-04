@@ -275,7 +275,7 @@ internal static class Compute
         {
             var namespaceName = serviceBus.Resource.NameOutputReference.AsProvisioningParameter(infra);
             var identityId = identity.Resource.Id.AsProvisioningParameter(infra);
-            foreach (var subscription in ModuleCatalog.Messaging.SelectMany(module => module.Subscriptions))
+            foreach (var subscription in ModuleCatalog.Messaging.Modules.SelectMany(module => module.Subscriptions))
             {
                 containerApp.Template.Scale.Rules.Add(new ContainerAppScaleRule
                 {

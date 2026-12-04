@@ -32,8 +32,10 @@ case_failed() { fail=1; failed_cases+=("$1"); }
 # Adds Billing (with the example feature) and, unless told otherwise, Inventory with the generated module template,
 # applies the catalog line it printed, and accepts the new OpenAPI document.
 add_modules() {
+  local name_of_case="$1"; shift
   local modules=("$@")
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
+  if [ "$name_of_case" = orders-modules ]; then add_billing_consumer || return 1; fi
   dotnet new install ./templates/module > module-install.log 2>&1 || { cat module-install.log; return 1; }
   for spec in "${modules[@]}"; do
     local name="${spec%%:*}" extra=()
@@ -50,6 +52,34 @@ add_modules() {
   dotnet restore Acme.Shop.slnx -p:RestoreLockedMode=false -v q > module-restore.log 2>&1 || { tail -20 module-restore.log; return 1; }
   dotnet build Acme.Shop.slnx -v q > module-build.log 2>&1 || { grep -E " error " module-build.log | sort -u | head -20; return 1; }
   UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests --no-build > module-contracts.log 2>&1 || { tail -30 module-contracts.log; return 1; }
+}
+
+# Exercise a generated consumer referencing only the publisher's Contracts project.
+add_billing_consumer() {
+  local billing="src/Modules/Billing/Acme.Shop.Billing"
+  local fixture="$REPO/eng/fixtures/orders-modules"
+  dotnet reference add src/Modules/Orders/Acme.Shop.Orders.Contracts/Acme.Shop.Orders.Contracts.csproj \
+    --project "$billing/Acme.Shop.Billing.csproj" > billing-reference.log 2>&1 || { cat billing-reference.log; return 1; }
+  mkdir -p "$billing/IntegrationEvents" || return 1
+  cp "$fixture/RecordPlacedOrder.cs" "$billing/IntegrationEvents/" || return 1
+  cp "$fixture/OrderMessagingTests.Billing.cs" tests/Acme.Shop.SystemTests/ || return 1
+  python3 - "$billing/BillingModule.cs" <<'PY'
+from pathlib import Path
+import sys
+
+module = Path(sys.argv[1])
+source = module.read_text(encoding="utf-8-sig")
+declaration = 'Subscriptions: []'
+if source.count(declaration) != 1:
+    raise SystemExit(f"Expected exactly one empty subscription declaration in {module}")
+source = ("using Acme.Shop.Billing.IntegrationEvents;\n"
+          "using Acme.Shop.Orders.Contracts.IntegrationEvents;\n" + source)
+module.write_text(source.replace(declaration, '''Subscriptions:
+        [
+            new SubscriptionDescription(Topic: "orders", Name: "billing",
+                Consumers: [IntegrationEventConsumer.For<OrderPlacedV1, RecordPlacedOrder, BillingDbContext>()]),
+        ]'''), encoding="utf-8", newline="\n")
+PY
 }
 
 # A missing catalog line fails the architecture tests with a message naming it (design-template.md).
@@ -103,7 +133,7 @@ run_case() {
   git init -q && git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -qm generated   # a repo, as after cloning
   echo "--- leftover 'Starter' tokens: $(grep -rIl --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git 'Starter' . | wc -l)"
   echo "--- files: $(git ls-files | wc -l); workflows files: $(git ls-files | grep -c Workflows)"
-  if [ ${#modules[@]} -gt 0 ]; then add_modules "${modules[@]}" || return 1; fi
+  if [ ${#modules[@]} -gt 0 ]; then add_modules "$name" "${modules[@]}" || return 1; fi
   if dotnet build Acme.Shop.slnx -warnaserror -v q > build.log 2>&1; then
     grep -E "Warning\(s\)|Error\(s\)" build.log | tr -s ' ' | tr '\n' ' '; echo
   else

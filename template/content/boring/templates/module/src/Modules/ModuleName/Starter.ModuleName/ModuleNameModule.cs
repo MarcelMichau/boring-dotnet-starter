@@ -32,10 +32,10 @@ public sealed class ModuleNameModule : IModule
     public string Name => ModuleNameDbContext.Schema;
 
     /// <summary>
-    /// Topic <c>modulename</c>, no subscriptions yet. To consume an integration event, add a subscription with its subject
-    /// here and register the handler in <see cref="AddWorker"/> (rule 13).
+    /// Topic <c>modulename</c>, with no publications or subscriptions yet. To consume an integration event, declare its
+    /// typed handler on a subscription here (rule 13). The AppHost derives the filter and the Worker registers the handler.
     /// </summary>
-    public MessagingDescription Messaging { get; } = new(Topic: ModuleNameDbContext.Schema, Subscriptions: []);
+    public MessagingDescription Messaging { get; } = new(Topic: ModuleNameDbContext.Schema, Publications: [], Subscriptions: []);
 
     public IReadOnlyList<string> Permissions => ModuleNamePermissions.All;
 
@@ -69,11 +69,11 @@ public sealed class ModuleNameModule : IModule
         GetModuleNameAuditEndpoint.Map(module);
     }
 
-    /// <summary>The Worker's registration: persistence, the outbox relay, the subscriptions and their consumers.</summary>
+    /// <summary>The Worker's registration: persistence and the outbox relay.</summary>
     public void AddWorker(IHostApplicationBuilder builder)
     {
         AddCore(builder);
-        builder.Services.AddModuleMessaging<ModuleNameDbContext>(Messaging);
+        builder.Services.AddOutboxRelay<ModuleNameDbContext>(Messaging);
     }
 
     /// <summary>The MigrationService's registration: the <c>modulename</c> schema's migrations.</summary>

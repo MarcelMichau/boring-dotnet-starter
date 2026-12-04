@@ -168,6 +168,7 @@ tests/Acme.Shop.ArchitectureTests/RegistrationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/SolutionAssemblies.cs
 tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/IntegrationEventCompositionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RedactionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RuntimeOptionsTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/SharedSettingsTests.cs

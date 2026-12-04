@@ -14,7 +14,7 @@ namespace Starter.Messaging;
 /// Service Bus redelivers until <c>MaxDeliveryCount</c> dead-letters the message.
 /// </summary>
 public sealed partial class SubscriptionProcessors(
-    IEnumerable<SubscriptionDescription> subscriptions,
+    IntegrationEventRegistry registry,
     ServiceBusClient client,
     IntegrationEventDispatcher dispatcher,
     IOptions<MessagingOptions> options,
@@ -36,7 +36,8 @@ public sealed partial class SubscriptionProcessors(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        foreach (var subscription in subscriptions)
+        foreach (var (module, subscription) in registry.Modules.SelectMany(
+            module => module.Subscriptions.Select(subscription => (module.Topic, subscription))))
         {
             if (subscription.Ordered)
             {
@@ -46,7 +47,7 @@ public sealed partial class SubscriptionProcessors(
                     MaxConcurrentSessions = settings.MaxConcurrency,
                     MaxAutoLockRenewalDuration = TimeSpan.FromMinutes(5),
                 });
-                processor.ProcessMessageAsync += args => HandleAsync(subscription, args.Message, new Settlement(
+                processor.ProcessMessageAsync += args => HandleAsync(module, subscription, args.Message, new Settlement(
                     args.CompleteMessageAsync, args.AbandonMessageAsync, args.DeadLetterMessageAsync), args.CancellationToken);
                 processor.ProcessErrorAsync += args => OnErrorAsync(subscription, args);
                 _processors.Add(processor);
@@ -60,7 +61,7 @@ public sealed partial class SubscriptionProcessors(
                     MaxConcurrentCalls = settings.MaxConcurrency,
                     MaxAutoLockRenewalDuration = TimeSpan.FromMinutes(5),
                 });
-                processor.ProcessMessageAsync += args => HandleAsync(subscription, args.Message, new Settlement(
+                processor.ProcessMessageAsync += args => HandleAsync(module, subscription, args.Message, new Settlement(
                     args.CompleteMessageAsync, args.AbandonMessageAsync, args.DeadLetterMessageAsync), args.CancellationToken);
                 processor.ProcessErrorAsync += args => OnErrorAsync(subscription, args);
                 _processors.Add(processor);
@@ -104,13 +105,13 @@ public sealed partial class SubscriptionProcessors(
             Property(message, MessageProperties.TraceParent));
     }
 
-    private async Task HandleAsync(SubscriptionDescription subscription, ServiceBusReceivedMessage message, Settlement settle, CancellationToken cancellationToken)
+    private async Task HandleAsync(string module, SubscriptionDescription subscription, ServiceBusReceivedMessage message, Settlement settle, CancellationToken cancellationToken)
     {
         DispatchOutcome outcome;
         try
         {
             outcome = await s_retry.ExecuteAsync(
-                async token => await dispatcher.DispatchAsync(subscription.Name, ToIncoming(message), token), cancellationToken);
+                async token => await dispatcher.DispatchAsync(module, ToIncoming(message), token), cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

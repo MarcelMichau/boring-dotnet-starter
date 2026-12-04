@@ -105,7 +105,7 @@ Endpoint rules (enumerate the API's `EndpointDataSource` from a test host, no da
 12. Every module exposes an audit read endpoint protected by an audit permission.
 
 Messaging rules:
-13. Every `IIntegrationEventHandler<T>` is covered by a subscription filter in its module's messaging description.
+13. Module messaging declarations compose successfully. Every concrete `IIntegrationEventHandler<T>` is declared on a subscription in its module. The subscription filter is derived from those declarations.
 14. Every integration event type name ends in a version suffix (`V1`, `V2`, …) and lives in a `.Contracts` project.
 
 Configuration, flags, audit, telemetry, registration:

@@ -1,4 +1,5 @@
 using Acme.Shop.Messaging;
+using Acme.Shop.Modularity;
 using Acme.Shop.Modularity.Jobs;
 using Acme.Shop.Modules;
 using Acme.Shop.SharedKernel;
@@ -33,7 +34,12 @@ internal static class WorkerJobs
         {
             foreach (var job in module.Jobs)
             {
-                jobs[job.Name] = builder => module.AddJob(builder, job.Name);
+                jobs[job.Name] = builder =>
+                {
+                    builder.Services.AddCurrentActor();
+                    builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
+                    module.AddJob(builder, job.Name);
+                };
             }
         }
 

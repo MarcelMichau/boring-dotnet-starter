@@ -18,7 +18,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
 builder.AddFeatureFlags();        // Microsoft.FeatureManagement; App Configuration + refresh loop in Azure
 builder.AddApplicationCache();    // HybridCache, in memory
-builder.AddServiceBusMessaging(); // Service Bus client + one processor per module subscription (the modules add their relays)
+builder.AddServiceBusMessaging(ModuleCatalog.Messaging); // processors and handlers from the same declarations as the AppHost
 
 // Modules: every module in ModuleCatalog.All (src/Modules/Starter.Modules), the one explicit list.
 foreach (var module in ModuleCatalog.All)

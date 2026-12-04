@@ -1,5 +1,7 @@
 # Boring .NET Starter — Decisions (updated 2026-12-04)
 
+> 2026-12-04 (approved before phase 8) — Module messaging declarations in `ModuleCatalog.All` are the source for Service Bus topology, outbox serialization and Worker dispatch. A publisher declares its event and source-generated JSON metadata. A consumer declares its typed handler on a subscription, which supplies the filter subjects. Composition validates the declarations before provisioning or dispatch. The inbox identifies a handler by consuming module and subject.
+
 > 2026-12-04 (phase 7b, approved after the post-phase-7 review): five simplifications before phase 8.
 > 1. **Shared settings** live in the AppHost's `appsettings.json` (`SharedSettings`, with overlays per app environment under `SharedSettings:Environments:<Development|Testing|Dev|Prod>`). The AppHost sets them as environment variables on every app and job; the tests load the same file. `config/shared*.json`, the App Configuration snapshot and its writer are gone, and the MigrationService has no App Configuration access (it had Data Owner, which could also write flags and runtime settings).
 > 2. **No Azure Managed Redis**: nothing used the cache. HybridCache runs in memory; a Redis L2 is a documented add-on.

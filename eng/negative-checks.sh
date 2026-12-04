@@ -37,7 +37,7 @@ mkdir -p "$m"
 cp "$NS.slnx" /tmp/slnx.bak; cp "$catalog/$NS.Modules.csproj" /tmp/catalog.csproj.bak; cp "$catalog/ModuleCatalog.cs" /tmp/catalog.cs.bak
 cp "src/Hosts/$NS.Api/$NS.Api.csproj" /tmp/api.csproj.bak
 printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <FrameworkReference Include="Microsoft.AspNetCore.App" />\n    <ProjectReference Include="../../../BuildingBlocks/%s.Modularity/%s.Modularity.csproj" />\n  </ItemGroup>\n</Project>\n' "$NS" "$NS" > "$m/$NS.Probe.csproj"
-printf 'using Microsoft.AspNetCore.Routing;\nusing Microsoft.Extensions.Hosting;\nusing %s.Messaging;\nusing %s.Modularity;\nnamespace %s.Probe;\npublic sealed class ProbeModule : IModule\n{\n    public string Name => "probe";\n    public MessagingDescription Messaging { get; } = new("probe", []);\n    public IReadOnlyList<string> Permissions => [];\n    public void AddApi(IHostApplicationBuilder builder) { }\n    public void MapApi(IEndpointRouteBuilder api) { }\n    public void AddWorker(IHostApplicationBuilder builder) { }\n    public void AddMigrations(IHostApplicationBuilder builder) { }\n}\ninternal sealed class ProbeService;\n' "$NS" "$NS" "$NS" > "$m/ProbeModule.cs"
+printf 'using Microsoft.AspNetCore.Routing;\nusing Microsoft.Extensions.Hosting;\nusing %s.Messaging;\nusing %s.Modularity;\nnamespace %s.Probe;\npublic sealed class ProbeModule : IModule\n{\n    public string Name => "probe";\n    public MessagingDescription Messaging { get; } = new("probe", [], []);\n    public IReadOnlyList<string> Permissions => [];\n    public void AddApi(IHostApplicationBuilder builder) { }\n    public void MapApi(IEndpointRouteBuilder api) { }\n    public void AddWorker(IHostApplicationBuilder builder) { }\n    public void AddMigrations(IHostApplicationBuilder builder) { }\n}\ninternal sealed class ProbeService;\n' "$NS" "$NS" "$NS" > "$m/ProbeModule.cs"
 dotnet sln "$NS.slnx" add --include-references false "$m/$NS.Probe.csproj" >/dev/null
 arch_test() { dotnet test --project "tests/$NS.ArchitectureTests" 2>&1; }
 arch_test | grep -E "failed ModuleProjects|isn't referenced by the module catalog|failed:" | head -3
@@ -80,10 +80,10 @@ PROBE
   arch_test | grep -E "^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:" | head -8
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
 
-  echo "### 8. An integration event handler with no subscription covering it (rule 13)"
+  echo "### 8. An integration event handler with no subscription declaring it (rule 13)"
   cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
-  sed -i 's#Subjects: \[OrderPlacedV1.Subject\]#Subjects: []#' "$o/OrdersModule.cs"
-  arch_test | grep -E "failed IntegrationEventHandlers|no subscription|failed:" | head -3
+  sed -i 's#Consumers: \[IntegrationEventConsumer.For<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>()\]#Consumers: []#' "$o/OrdersModule.cs"
+  arch_test | grep -E "failed MessagingDeclarations|without a handler|failed:" | head -3
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
 
   echo "### 9. An options class without ValidateOnStart (rule 15)"

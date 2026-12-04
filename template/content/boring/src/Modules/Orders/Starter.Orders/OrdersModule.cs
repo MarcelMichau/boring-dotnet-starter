@@ -45,7 +45,12 @@ public sealed class OrdersModule : IModule
     /// <summary>Topic <c>orders</c>; Orders consumes its own <see cref="OrderPlacedV1"/> on <c>orders/orders</c>.</summary>
     public MessagingDescription Messaging { get; } = new(
         Topic: OrdersDbContext.Schema,
-        Subscriptions: [new SubscriptionDescription(Topic: OrdersDbContext.Schema, Name: OrdersDbContext.Schema, Subjects: [OrderPlacedV1.Subject])]);
+        Publications: [PublishedIntegrationEvent.For(OrdersIntegrationEventsJsonContext.Default.OrderPlacedV1)],
+        Subscriptions:
+        [
+            new SubscriptionDescription(Topic: OrdersDbContext.Schema, Name: OrdersDbContext.Schema,
+                Consumers: [IntegrationEventConsumer.For<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>()]),
+        ]);
 
     public IReadOnlyList<string> Permissions => OrdersPermissions.All;
 
@@ -83,12 +88,11 @@ public sealed class OrdersModule : IModule
         GetOrderAuditEndpoint.Map(orders);
     }
 
-    /// <summary>The Worker's registration: persistence, the outbox relay, the subscriptions and their consumers.</summary>
+    /// <summary>The Worker's registration: persistence, the outbox relay and domain-event handlers.</summary>
     public void AddWorker(IHostApplicationBuilder builder)
     {
         AddCore(builder);
-        builder.Services.AddModuleMessaging<OrdersDbContext>(Messaging);
-        builder.Services.AddIntegrationEventHandler<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>(Name);
+        builder.Services.AddOutboxRelay<OrdersDbContext>(Messaging);
         //#if (workflows)
         builder.Services.AddDomainEventHandler<OrderConfirmed, StartFulfilmentWhenConfirmed>();
         //#endif
@@ -132,7 +136,6 @@ public sealed class OrdersModule : IModule
         builder.Services.AddOptions<OrdersOptions>().BindConfiguration(OrdersOptions.SectionName).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<OrdersOptions>, OrdersOptionsValidator>();
         builder.AddModuleDbContext<OrdersDbContext>(OrdersDbContext.Schema);
-        builder.Services.AddIntegrationEvent(OrdersIntegrationEventsJsonContext.Default.OrderPlacedV1);
         builder.Services.AddDomainEventHandler<OrderPlaced, OrderPlacedPublisher>();
         builder.Services.AddScoped<IOrdersModule, OrdersQueries>();
     }

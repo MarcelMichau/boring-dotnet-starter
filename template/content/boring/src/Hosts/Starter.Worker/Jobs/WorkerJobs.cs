@@ -1,4 +1,5 @@
 using Starter.Messaging;
+using Starter.Modularity;
 using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
@@ -33,7 +34,12 @@ internal static class WorkerJobs
         {
             foreach (var job in module.Jobs)
             {
-                jobs[job.Name] = builder => module.AddJob(builder, job.Name);
+                jobs[job.Name] = builder =>
+                {
+                    builder.Services.AddCurrentActor();
+                    builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
+                    module.AddJob(builder, job.Name);
+                };
             }
         }
 

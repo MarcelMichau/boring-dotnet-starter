@@ -20,7 +20,7 @@ public interface IModule
     /// <summary>The module's name: its SQL schema, Service Bus topic and own subscription name (e.g. <c>orders</c>).</summary>
     string Name { get; }
 
-    /// <summary>Its topic and subscriptions: the AppHost provisions them, the Worker relays and consumes.</summary>
+    /// <summary>Its topic, published contracts and consuming subscriptions, used by the AppHost and the runtime hosts.</summary>
     MessagingDescription Messaging { get; }
 
     /// <summary>Its permissions: the API app registration's scopes, and app roles with <c>.All</c> (design-api-pipeline.md).</summary>
@@ -35,7 +35,7 @@ public interface IModule
     /// <summary>Maps the module's endpoints into the versioned API group (<c>/v{version}</c>).</summary>
     void MapApi(IEndpointRouteBuilder api);
 
-    /// <summary>The Worker's registration: persistence, the outbox relay, the subscriptions and their consumers.</summary>
+    /// <summary>The Worker's registration: persistence, the outbox relay and any Worker-specific module dependencies.</summary>
     void AddWorker(IHostApplicationBuilder builder);
 
     /// <summary>The Worker's job host for one of <see cref="Jobs"/>: that job and what it needs.</summary>

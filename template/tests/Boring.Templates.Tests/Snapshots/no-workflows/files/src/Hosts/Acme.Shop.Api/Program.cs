@@ -1,3 +1,4 @@
+using Acme.Shop.Messaging;
 using Acme.Shop.Modules;
 using Acme.Shop.Platform;
 using Acme.Shop.Platform.Features;
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
                                   // idempotency store, rate limits, timeouts
+builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
 
 // Modules: every module in ModuleCatalog.All (src/Modules/Acme.Shop.Modules), the one explicit list.
 foreach (var module in ModuleCatalog.All)

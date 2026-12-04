@@ -1,3 +1,4 @@
+using Starter.Messaging;
 using Starter.Modules;
 using Starter.Platform;
 using Starter.Platform.Features;
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
                                   // idempotency store, rate limits, timeouts
+builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
 
 // Modules: every module in ModuleCatalog.All (src/Modules/Starter.Modules), the one explicit list.
 foreach (var module in ModuleCatalog.All)

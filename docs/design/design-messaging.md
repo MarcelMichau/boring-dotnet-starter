@@ -65,11 +65,12 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 ## Service Bus topology
 - **One topic per module**: `orders`, `billing`, … The module is the only publisher to its topic.
 - **One subscription per consuming module**: `orders/billing`, `orders/shipping`. A module's own subscription (`orders/orders`) carries its internal async work, so there is no separate queue type to manage.
-- **SQL filter per subscription**: `sys.Label IN (<event types this module handles>) AND (ReplayTo IS NULL OR ReplayTo = '<module>')`. `sys.Label` is the broker SQL name for `ServiceBusMessage.Subject`.
+- Each subscription uses the SQL filter `sys.Label IN (<subjects of the declared handlers>) AND (ReplayTo IS NULL OR ReplayTo = '<subscription name>')`. `sys.Label` is the broker SQL name for `ServiceBusMessage.Subject`. [Microsoft Learn](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-filter-examples#filter-on-system-properties)
 - **Topic settings**: duplicate detection on (10-minute window).
 - **Subscription settings**: `MaxDeliveryCount = 10`, lock duration 1 min, dead-lettering on filter evaluation errors, `RequiresSession` per the module's ordering choice.
 - **Declared in the AppHost** with `AddServiceBusTopic` / `AddServiceBusSubscription(...).WithProperties(...)`, so the same topology is provisioned in Azure by `aspire deploy` and in the local emulator. Apps get data-plane roles only.
-- Topology source of truth: each module's static messaging description (topic, subscriptions, handled subjects, ordered yes/no), read by the AppHost. Architecture test asserts every `IIntegrationEventHandler<T>` is covered by a subscription filter.
+- `ModuleCatalog.All` supplies each module's validated `Messaging` declaration. The publisher lists its contracts and source-generated JSON metadata in `Publications`. The consumer lists its typed handlers on each subscription, with the source topic, subscription name and ordering choice. The AppHost derives filter subjects from those handlers. The API uses the metadata to write its outbox. The Worker uses it to dispatch to the declared handlers.
+- **Composition checks** reject duplicate subjects, a consumer whose event type is missing from its source topic, a subscription without a handler, and multiple handlers for a subject in one module. Rule 13 also checks that every concrete integration-event handler is declared.
 
 ## Ordering (opt-in)
 - The publisher always sets `SessionId = OrderingKey` (the aggregate ID), so any consumer can opt in later without the publisher changing.
@@ -85,7 +86,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - One processor per subscription in the Worker (Aspire `Aspire.Azure.Messaging.ServiceBus` client integration, managed identity).
 - PeekLock, `AutoCompleteMessages = false`, `MaxConcurrentCalls` (or `MaxConcurrentSessions`) default 8, lock auto-renewal up to 5 min.
 - Before dispatch, the processor sets `ICurrentActor` (Worker identity, on behalf of `initiated-by`) and `enduser.id` on the consumer span.
-- Dispatcher: `Subject` → registered contract type → `IIntegrationEventHandler<T>` (explicit registration per module, no scanning).
+- Dispatcher: `Subject` → declared contract type → the consuming module's typed handler. The inbox identifies the handler by consuming module and subject, so renaming the handler preserves deduplication.
 - **Inbox** in the consuming module's schema: `billing.InboxMessages(MessageId, Handler, ProcessedAt)`, PK `(MessageId, Handler)`. Key is `OriginalMessageId ?? MessageId`. Handler work + audit entry + inbox insert commit together. Duplicate key → already handled → just Complete.
 - Handlers return a union: `union HandleResult(Handled, RetryLater, Poison)`.
 

@@ -7,8 +7,7 @@ using Starter.SharedKernel;
 namespace Starter.Messaging;
 
 /// <summary>
-/// Explicit registrations (no assembly scanning): event types with their source-generated JSON metadata, and the
-/// handlers each consuming module registers per subject.
+/// Validates the module declarations before any host uses them and resolves events and handlers for dispatch.
 /// </summary>
 public sealed class IntegrationEventRegistry
 {
@@ -16,27 +15,82 @@ public sealed class IntegrationEventRegistry
     private readonly Dictionary<string, JsonTypeInfo> _jsonBySubject = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Module, string Subject), HandlerRegistration> _handlers = [];
 
-    public IReadOnlyCollection<HandlerRegistration> Handlers => _handlers.Values;
-
-    internal void AddEvent<TEvent>(JsonTypeInfo<TEvent> jsonTypeInfo) where TEvent : IIntegrationEvent
+    public IntegrationEventRegistry(IReadOnlyList<MessagingDescription> modules)
     {
-        _jsonByType[typeof(TEvent)] = jsonTypeInfo;
-        _jsonBySubject[TEvent.Subject] = jsonTypeInfo;
+        ArgumentNullException.ThrowIfNull(modules);
+        Modules = modules;
+        var topics = new HashSet<string>(StringComparer.Ordinal);
+        var publisherBySubject = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var module in modules)
+        {
+            if (!topics.Add(module.Topic))
+            {
+                throw new InvalidOperationException($"Multiple modules declare topic '{module.Topic}'.");
+            }
+
+            foreach (var publication in module.Publications)
+            {
+                if (publisherBySubject.TryGetValue(publication.Subject, out var publisher))
+                {
+                    throw new InvalidOperationException(
+                        $"Module '{module.Topic}' declares subject '{publication.Subject}', already declared by '{publisher}'.");
+                }
+
+                publisherBySubject.Add(publication.Subject, module.Topic);
+                _jsonByType.Add(publication.Json.Type, publication.Json);
+                _jsonBySubject.Add(publication.Subject, publication.Json);
+            }
+        }
+
+        var subscriptions = new HashSet<(string Topic, string Name)>();
+        foreach (var module in modules)
+        {
+            foreach (var subscription in module.Subscriptions)
+            {
+                if (!topics.Contains(subscription.Topic) || !subscriptions.Add((subscription.Topic, subscription.Name)))
+                {
+                    throw new InvalidOperationException(
+                        $"Module '{module.Topic}' declares subscription '{subscription.Topic}/{subscription.Name}' on an unknown topic or with a duplicate name.");
+                }
+
+                if (subscription.Consumers.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Module '{module.Topic}' declares subscription '{subscription.Topic}/{subscription.Name}' without a handler.");
+                }
+
+                foreach (var consumer in subscription.Consumers)
+                {
+                    if (!publisherBySubject.TryGetValue(consumer.Subject, out var publisher) || publisher != subscription.Topic
+                        || _jsonBySubject[consumer.Subject].Type != consumer.EventType)
+                    {
+                        throw new InvalidOperationException(
+                            $"Module '{module.Topic}' consumes '{consumer.Subject}' as '{consumer.EventType.Name}', which is not declared on topic '{subscription.Topic}'.");
+                    }
+
+                    AddHandler(module.Topic, consumer);
+                }
+            }
+        }
     }
 
-    internal void AddHandler(HandlerRegistration registration)
+    public IReadOnlyList<MessagingDescription> Modules { get; }
+
+    private void AddHandler(string module, IntegrationEventConsumer consumer)
     {
-        if (!_handlers.TryAdd((registration.Module, registration.Subject), registration))
+        var registration = new HandlerRegistration(consumer.EventType, $"{module}.{consumer.Subject}", consumer.DbContextType, consumer.Invoke);
+        if (!_handlers.TryAdd((module, consumer.Subject), registration))
         {
             throw new InvalidOperationException(
-                $"Module '{registration.Module}' already has a handler for '{registration.Subject}'. Register one handler per subject and module.");
+                $"Module '{module}' already has a handler for '{consumer.Subject}'. Declare one handler per subject and module.");
         }
     }
 
     internal JsonTypeInfo<TEvent> JsonFor<TEvent>() where TEvent : IIntegrationEvent =>
         _jsonByType.TryGetValue(typeof(TEvent), out var info)
             ? (JsonTypeInfo<TEvent>)info
-            : throw new InvalidOperationException($"Integration event {typeof(TEvent).Name} is not registered. Call AddIntegrationEvent in its module.");
+            : throw new InvalidOperationException($"Integration event {typeof(TEvent).Name} is not declared by its publishing module.");
 
     internal JsonTypeInfo? JsonFor(string subject) => _jsonBySubject.GetValueOrDefault(subject);
 
@@ -44,15 +98,11 @@ public sealed class IntegrationEventRegistry
 }
 
 /// <summary>One consuming module's handler for one subject.</summary>
-/// <param name="Module">The consuming module (its subscription name), e.g. <c>orders</c>.</param>
-/// <param name="Subject">The subject it handles.</param>
 /// <param name="EventType">The contract type.</param>
 /// <param name="HandlerName">The inbox's <c>Handler</c> value: <c>{module}.{subject}</c>, stable across handler renames.</param>
 /// <param name="DbContextType">The consuming module's DbContext: handler work and inbox row commit together.</param>
 /// <param name="Invoke">Resolves the handler from the message scope and calls it.</param>
-public sealed record HandlerRegistration(
-    string Module,
-    string Subject,
+internal sealed record HandlerRegistration(
     Type EventType,
     string HandlerName,
     Type DbContextType,

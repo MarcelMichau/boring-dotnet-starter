@@ -20,16 +20,16 @@ internal static class Messaging
     /// (zone-redundant by default).
     /// </summary>
     public static IResourceBuilder<AzureServiceBusResource> AddMessaging(
-        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network, IReadOnlyList<MessagingDescription> modules)
+        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network, IntegrationEventRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(modules);
+        ArgumentNullException.ThrowIfNull(registry);
 
         var bus = builder.AddAzureServiceBus(ServiceBusName);
-        var subscriptions = modules.SelectMany(module => module.Subscriptions).ToList();
+        var subscriptions = registry.Modules.SelectMany(module => module.Subscriptions).ToList();
 
         var topics = new Dictionary<string, IResourceBuilder<AzureServiceBusTopicResource>>(StringComparer.Ordinal);
-        foreach (var module in modules)
+        foreach (var module in registry.Modules)
         {
             topics[module.Topic] = bus.AddServiceBusTopic(TopicResourceName(module.Topic), module.Topic)
                 .WithProperties(topic =>
@@ -42,13 +42,7 @@ internal static class Messaging
 
         foreach (var subscription in subscriptions)
         {
-            if (!topics.TryGetValue(subscription.Topic, out var topic))
-            {
-                throw new InvalidOperationException(
-                    $"Subscription '{subscription.Name}' is on topic '{subscription.Topic}', which no registered module publishes. List the publishing module in ModuleCatalog.All.");
-            }
-
-            topic.AddServiceBusSubscription(SubscriptionResourceName(subscription), subscription.Name)
+            topics[subscription.Topic].AddServiceBusSubscription(SubscriptionResourceName(subscription), subscription.Name)
                 .WithProperties(resource =>
                 {
                     resource.MaxDeliveryCount = 10;

@@ -1,5 +1,3 @@
-using Starter.SharedKernel;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,70 +9,60 @@ namespace Starter.Messaging;
 
 public static class MessagingRegistration
 {
-    /// <summary>Registers an integration event type with its source-generated JSON metadata (publisher and consumers).</summary>
-    public static IServiceCollection AddIntegrationEvent<TEvent>(this IServiceCollection services, JsonTypeInfo<TEvent> jsonTypeInfo)
-        where TEvent : IIntegrationEvent
+    /// <summary>Registers outbox writing without connecting to Service Bus.</summary>
+    public static IServiceCollection AddOutboxMessaging(this IServiceCollection services, IntegrationEventRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(services);
-        Registry(services).AddEvent(jsonTypeInfo);
-        services.TryAddScoped<Outbox>();
+        ArgumentNullException.ThrowIfNull(registry);
+        services.AddSingleton(registry);
+        services.TryAddSingleton(TimeProvider.System);
+        if (registry.Modules.Any(module => module.Publications.Count > 0))
+        {
+            services.TryAddScoped<Outbox>();
+        }
+
         return services;
     }
 
-    /// <summary>
-    /// Registers a consuming module's handler. Its change and the inbox row commit in <typeparamref name="TDbContext"/>.
-    /// The inbox records it as <c>{module}.{subject}</c> (one handler per module and subject), not by class name, so
-    /// renaming the handler doesn't make already-handled messages look new.
-    /// </summary>
-    public static IServiceCollection AddIntegrationEventHandler<TEvent, THandler, TDbContext>(this IServiceCollection services, string module)
-        where TEvent : IIntegrationEvent
-        where THandler : class, IIntegrationEventHandler<TEvent>
-        where TDbContext : DbContext
+    /// <summary>Registers the transport-independent dispatcher and the declared handlers.</summary>
+    public static IServiceCollection AddIntegrationEventDispatch(this IServiceCollection services, IntegrationEventRegistry registry)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
-        services.TryAddScoped<THandler>();
+        services.AddOutboxMessaging(registry);
+        AddMessagingOptions(services);
         services.TryAddSingleton<IntegrationEventDispatcher>();
-        Registry(services).AddHandler(new HandlerRegistration(
-            module,
-            TEvent.Subject,
-            typeof(TEvent),
-            $"{module}.{TEvent.Subject}",
-            typeof(TDbContext),
-            (provider, integrationEvent, cancellationToken) =>
-                provider.GetRequiredService<THandler>().HandleAsync((TEvent)integrationEvent, cancellationToken)));
+        foreach (var consumer in registry.Modules.SelectMany(module => module.Subscriptions).SelectMany(subscription => subscription.Consumers))
+        {
+            consumer.Register(services);
+        }
+
         return services;
     }
 
     /// <summary>
     /// The Worker's Service Bus side (design-messaging.md): the Aspire Service Bus client (managed identity in Azure, the
-    /// emulator locally), one processor per subscription registered by <see cref="AddModuleMessaging{TDbContext}"/>,
+    /// emulator locally), one processor per declared subscription,
     /// and the messaging settings. Only the Worker calls this; the API never talks to Service Bus.
     /// </summary>
-    public static IHostApplicationBuilder AddServiceBusMessaging(this IHostApplicationBuilder builder, string connectionName = "messaging")
+    public static IHostApplicationBuilder AddServiceBusMessaging(
+        this IHostApplicationBuilder builder, IntegrationEventRegistry registry, string connectionName = "messaging")
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddAzureServiceBusClient(connectionName);
-        AddMessagingOptions(builder.Services);
-        Registry(builder.Services); // The Worker can start before any modules are installed.
-        builder.Services.TryAddSingleton<IntegrationEventDispatcher>();
+        builder.Services.AddIntegrationEventDispatch(registry);
         builder.Services.AddHostedService<SubscriptionProcessors>();
         return builder;
     }
 
     /// <summary>
-    /// A module's Worker-side messaging: the relay for its outbox (in <typeparamref name="TDbContext"/>) to its topic,
-    /// and processors for the subscriptions in its messaging description.
+    /// The relay for a module's outbox (in <typeparamref name="TDbContext"/>) to its declared topic.
     /// </summary>
-    public static IServiceCollection AddModuleMessaging<TDbContext>(this IServiceCollection services, MessagingDescription description)
+    public static IServiceCollection AddOutboxRelay<TDbContext>(this IServiceCollection services, MessagingDescription description)
         where TDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(description);
 
-        AddMessagingOptions(services);
-        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IHostedService>(provider => new OutboxRelay<TDbContext>(
             module: description.Topic,
             topic: description.Topic,
@@ -83,11 +71,6 @@ public static class MessagingRegistration
             provider.GetRequiredService<IOptions<MessagingOptions>>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<OutboxRelay<TDbContext>>>()));
-        foreach (var subscription in description.Subscriptions)
-        {
-            services.AddSingleton(subscription);
-        }
-
         return services;
     }
 
@@ -95,18 +78,5 @@ public static class MessagingRegistration
     {
         services.AddOptions<MessagingOptions>().BindConfiguration(MessagingOptions.SectionName).ValidateOnStart();
         services.TryAddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
-    }
-
-    private static IntegrationEventRegistry Registry(IServiceCollection services)
-    {
-        services.TryAddSingleton(TimeProvider.System);
-        if (services.FirstOrDefault(d => d.ServiceType == typeof(IntegrationEventRegistry))?.ImplementationInstance is IntegrationEventRegistry existing)
-        {
-            return existing;
-        }
-
-        var registry = new IntegrationEventRegistry();
-        services.AddSingleton(registry);
-        return registry;
     }
 }

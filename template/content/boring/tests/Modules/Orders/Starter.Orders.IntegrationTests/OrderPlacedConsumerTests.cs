@@ -42,7 +42,9 @@ public sealed class OrderPlacedConsumerTests
         // The Worker's registration of the module, in-process, against the shared test database.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
-        new OrdersModule().AddWorker(builder);
+        var orders = new OrdersModule();
+        builder.Services.AddIntegrationEventDispatch(new IntegrationEventRegistry([orders.Messaging]));
+        orders.AddWorker(builder);
         builder.Logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information);   // Testing's default is Warning
         //#if (workflows)
         builder.Services.AddSingleton<DurableTaskClient>(s_workflows);

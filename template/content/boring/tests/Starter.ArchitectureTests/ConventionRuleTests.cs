@@ -17,30 +17,34 @@ namespace Starter.ArchitectureTests;
 [TestClass]
 public sealed partial class ConventionRuleTests
 {
-    // Rule 13: every IIntegrationEventHandler<T> is covered by a subscription filter in its module's messaging description.
+    // Rule 13: the real messaging declarations compose and every concrete handler is declared on a subscription.
     [TestMethod]
-    public void IntegrationEventHandlers_AreCoveredByTheirModulesSubscription()
+    public void MessagingDeclarations_AreValidAndCoverEveryHandler()
     {
+        _ = ModuleCatalog.Messaging;
         var violations = new List<string>();
         foreach (var module in SolutionAssemblies.InLayer(Layer.Module))
         {
-            var description = SolutionAssemblies.ModuleIn(module)?.Messaging;
+            var declared = SolutionAssemblies.ModuleIn(module)?.Messaging.Subscriptions
+                .SelectMany(subscription => subscription.Consumers)
+                .Select(consumer => (consumer.HandlerType, consumer.EventType))
+                .ToHashSet() ?? [];
             var handled = module.GetTypes()
-                .SelectMany(type => type.GetInterfaces())
-                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IIntegrationEventHandler<>))
-                .Select(i => i.GetGenericArguments()[0]);
+                .Where(type => type is { IsAbstract: false, IsInterface: false })
+                .SelectMany(type => type.GetInterfaces()
+                    .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IIntegrationEventHandler<>))
+                    .Select(i => (Handler: type, Event: i.GetGenericArguments()[0])));
 
-            foreach (var eventType in handled)
+            foreach (var (handler, eventType) in handled)
             {
-                var subject = SubjectOf(eventType);
-                if (description is null || !description.Subscriptions.Any(s => s.Subjects.Contains(subject)))
+                if (!declared.Contains((handler, eventType)))
                 {
-                    violations.Add($"{SolutionAssemblies.NameOf(module)} handles {eventType.Name} ({subject}) but no subscription in its Messaging description lets it through.");
+                    violations.Add($"{SolutionAssemblies.NameOf(module)} has handler {handler.Name} for {eventType.Name}, but no subscription declares it.");
                 }
             }
         }
 
-        DependencyRuleTests.AssertNoViolations(violations, "Every integration event handler is covered by a subscription filter (rule 13).");
+        DependencyRuleTests.AssertNoViolations(violations, "Every integration event handler is declared on a subscription (rule 13).");
     }
 
     // Rule 14: every integration event type ends in a version suffix and lives in a .Contracts project.
@@ -213,10 +217,6 @@ public sealed partial class ConventionRuleTests
 
         DependencyRuleTests.AssertNoViolations(violations, "Aggregates are audited unless explicitly justified (rule 17).");
     }
-
-    private static string SubjectOf(Type eventType) =>
-        eventType.GetProperty("Subject", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string
-            ?? throw new InvalidOperationException($"{eventType.Name} has no static Subject.");
 
     [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")]
     private static partial Regex FlagName();
