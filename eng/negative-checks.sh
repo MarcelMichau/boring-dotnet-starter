@@ -76,7 +76,7 @@ internal static class Probe { public static Microsoft.EntityFrameworkCore.DbCont
 PROBE
   sed -i '/^        GetOrderAuditEndpoint.Map(orders);/r /tmp/probe-endpoints.txt' "$o/OrdersModule.cs"
   rm -f /tmp/probe-endpoints.txt
-  sed -i "1i using $NS.Modularity;" "$o/OrdersModule.cs"
+  grep -qx "using $NS.Modularity;" "$o/OrdersModule.cs" || sed -i "1i using $NS.Modularity;" "$o/OrdersModule.cs"
   arch_test | grep -E "^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:" | head -8
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
 

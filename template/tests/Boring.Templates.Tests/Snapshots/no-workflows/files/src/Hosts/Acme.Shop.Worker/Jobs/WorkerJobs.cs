@@ -1,7 +1,8 @@
 using Acme.Shop.Messaging;
 using Acme.Shop.Modularity.Jobs;
-using Acme.Shop.Orders;
+using Acme.Shop.Modules;
 using Acme.Shop.SharedKernel;
+using Acme.Shop.Platform.Jobs;
 
 namespace Acme.Shop.Worker.Jobs;
 
@@ -17,7 +18,7 @@ internal static class WorkerJobs
     /// <summary>Exit code for a name no job has.</summary>
     public const int UnknownJob = 2;
 
-    /// <summary>Every job and the registration of what it needs: the platform's, then each module's (one line per module).</summary>
+    /// <summary>Every job and the registration of what it needs: the platform's, then each module's.</summary>
     private static Dictionary<string, Action<IHostApplicationBuilder>> Registrations()
     {
         var jobs = new Dictionary<string, Action<IHostApplicationBuilder>>(StringComparer.Ordinal)
@@ -28,9 +29,12 @@ internal static class WorkerJobs
             [PlatformJobs.AuditErase.Name] = builder => builder.AddAuditErase(),
             [PlatformJobs.DeadLetterReplay.Name] = builder => builder.AddDeadLetterReplay(),
         };
-        foreach (var job in OrdersModule.Jobs)
+        foreach (var module in ModuleCatalog.All)
         {
-            jobs[job.Name] = builder => builder.AddOrdersJob(job.Name);
+            foreach (var job in module.Jobs)
+            {
+                jobs[job.Name] = builder => module.AddJob(builder, job.Name);
+            }
         }
 
         return jobs;

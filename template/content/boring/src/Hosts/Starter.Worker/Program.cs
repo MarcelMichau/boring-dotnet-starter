@@ -1,10 +1,10 @@
 using Starter.Messaging;
 using Starter.Modules;
+using Starter.Platform;
+using Starter.Platform.Features;
 using Starter.Worker.Jobs;
 //#if (workflows)
 using Starter.Worker.Workflows;
-using Starter.Platform;
-using Starter.Platform.Features;
 //#endif
 
 // `job <name>`: run one job and exit with its result (Container Apps Jobs start the Worker image this way).

@@ -1,5 +1,6 @@
-using Acme.Shop.Modularity;
-using Acme.Shop.Modularity.Features;
+using Acme.Shop.Modules;
+using Acme.Shop.Platform;
+using Acme.Shop.Platform.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,7 +8,11 @@ builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, s
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
                                   // idempotency store, rate limits, timeouts
 
-// Modules: one explicit line per module (`dotnet new boring-module` prints it).
+// Modules: every module in ModuleCatalog.All (src/Modules/Acme.Shop.Modules), the one explicit list.
+foreach (var module in ModuleCatalog.All)
+{
+    module.AddApi(builder);
+}
 
 var app = builder.Build();
 
@@ -25,6 +30,9 @@ app.MapApiDocs();                 // /openapi/v1.json + /scalar/: only when Api:
 
 var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
 
-// Modules: one explicit line per module.
+foreach (var module in ModuleCatalog.All)
+{
+    module.MapApi(api);
+}
 
 app.Run();

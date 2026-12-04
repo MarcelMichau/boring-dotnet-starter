@@ -22,12 +22,4 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!--
-      Shared settings (design-configuration.md): one copy at the repository root, linked into every host's output and
-      container image through this project, so all hosts read the same files.
-    -->
-    <Content Include="..\..\..\config\shared*.json" Link="config\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

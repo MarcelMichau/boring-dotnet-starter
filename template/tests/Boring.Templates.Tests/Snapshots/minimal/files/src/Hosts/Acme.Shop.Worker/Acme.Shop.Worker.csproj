@@ -15,5 +15,10 @@
     <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Messaging\Acme.Shop.Messaging.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Platform\Acme.Shop.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->
+    <ProjectReference Include="..\..\Modules\Acme.Shop.Modules\Acme.Shop.Modules.csproj" />
   </ItemGroup>
 </Project>

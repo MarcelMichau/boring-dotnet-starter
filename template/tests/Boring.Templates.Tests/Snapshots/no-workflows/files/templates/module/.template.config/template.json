@@ -60,54 +60,12 @@
       "continueOnError": true
     },
     {
-      "id": "reference-from-api",
-      "description": "Reference the module from the API.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj'" } ],
+      "id": "reference-from-catalog",
+      "description": "Reference the module from the module catalog, the only project that references modules.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Modules/Acme.Shop.Modules/Acme.Shop.Modules.csproj'" } ],
       "actionId": "<guid>",
       "args": {
-        "targetFiles": [ "src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-worker",
-      "description": "Reference the module from the Worker.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj'" } ],
-      "actionId": "<guid>",
-      "args": {
-        "targetFiles": [ "src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-migrations",
-      "description": "Reference the module from the MigrationService.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj'" } ],
-      "actionId": "<guid>",
-      "args": {
-        "targetFiles": [ "src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-apphost",
-      "description": "Reference the module from the AppHost (its messaging, jobs and permissions; not run).",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj --project src/Hosts/Acme.Shop.AppHost/Acme.Shop.AppHost.csproj'" } ],
-      "actionId": "<guid>",
-      "args": {
-        "targetFiles": [ "src/Hosts/Acme.Shop.AppHost/Acme.Shop.AppHost.csproj" ],
+        "targetFiles": [ "src/Modules/Acme.Shop.Modules/Acme.Shop.Modules.csproj" ],
         "referenceType": "project",
         "reference": "src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj"
       },
@@ -125,10 +83,10 @@
     },
     {
       "id": "register",
-      "description": "Register the module in each host. The architecture tests fail until every line is in.",
+      "description": "List the module in the module catalog. The architecture tests fail until it is.",
       "manualInstructions": [
         {
-          "text": "Register ModuleName in each host (the architecture tests fail until you do):\n  src/Hosts/Acme.Shop.Api/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleName();  api.MapModuleName();\n  src/Hosts/Acme.Shop.Worker/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleNameWorker();\n      and, where the Worker calls builder.AddWorkflows(workflows => { ... }): workflows.AddModuleNameWorkflows();\n  src/Hosts/Acme.Shop.Worker/Jobs/WorkerJobs.cs, in Registrations() before 'return jobs;':\n      foreach (var job in ModuleNameModule.Jobs) { jobs[job.Name] = builder => builder.AddModuleNameJob(job.Name); }\n  src/Hosts/Acme.Shop.MigrationService/Program.cs: using Acme.Shop.ModuleName;  builder.AddModuleNameMigrations();\n  src/Hosts/Acme.Shop.AppHost/Modules.cs: using Acme.Shop.ModuleName; using Acme.Shop.ModuleName.Contracts;\n      ModuleNameModule.Messaging,  .. ModuleNameModule.Jobs,  .. ModuleNamePermissions.All,  (one line in each list)\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests"
+          "text": "List ModuleName in the module catalog (the architecture tests fail until you do). In src/Modules/Acme.Shop.Modules/ModuleCatalog.cs, add to ModuleCatalog.All:\n        new Acme.Shop.ModuleName.ModuleNameModule(),\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests"
         }
       ],
       "actionId": "<guid>",

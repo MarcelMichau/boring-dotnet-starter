@@ -9,11 +9,6 @@
     <File Path="NuGet.config" />
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/config/">
-    <File Path="config/shared.Dev.json" />
-    <File Path="config/shared.json" />
-    <File Path="config/shared.Prod.json" />
-  </Folder>
   <Folder Name="/docs/">
     <File Path="docs/runbooks.md" />
   </Folder>
@@ -27,6 +22,7 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Acme.Shop.Messaging/Acme.Shop.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/Acme.Shop.Modularity/Acme.Shop.Modularity.csproj" />
+    <Project Path="src/BuildingBlocks/Acme.Shop.Platform/Acme.Shop.Platform.csproj" />
     <Project Path="src/BuildingBlocks/Acme.Shop.SharedKernel/Acme.Shop.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Hosts/">
@@ -36,7 +32,9 @@
     <Project Path="src/Hosts/Acme.Shop.ServiceDefaults/Acme.Shop.ServiceDefaults.csproj" />
     <Project Path="src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj" />
   </Folder>
-  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Acme.Shop.Modules/Acme.Shop.Modules.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Acme.Shop.ArchitectureTests/Acme.Shop.ArchitectureTests.csproj" />
     <Project Path="tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj" />

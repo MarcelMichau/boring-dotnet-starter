@@ -1,13 +1,18 @@
 using Acme.Shop.MigrationService;
 using Acme.Shop.Modularity.Persistence;
+using Acme.Shop.Modules;
+using Acme.Shop.Platform.Persistence;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.AddServiceDefaults(sharedSettingsFromFiles: true);   // it writes the snapshot the other hosts load
-builder.AddSharedSettingsSnapshot();  // Azure: the shared-settings snapshot, written before the migrations
+builder.AddServiceDefaults();
 builder.AddPlatformMigrations();  // the platform schema (idempotency records) first
 builder.Services.AddHostedService<MigrationRunner>();
 
-// Modules: one explicit line per module (`dotnet new boring-module` prints it).
+// Modules: every module in ModuleCatalog.All, in its order, after the platform schema.
+foreach (var module in ModuleCatalog.All)
+{
+    module.AddMigrations(builder);
+}
 
 builder.Build().Run();

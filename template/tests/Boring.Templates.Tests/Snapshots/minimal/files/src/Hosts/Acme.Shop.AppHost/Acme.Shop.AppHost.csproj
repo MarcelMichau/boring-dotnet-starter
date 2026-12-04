@@ -15,23 +15,21 @@
     <PackageReference Include="Aspire.Hosting.Azure.KeyVault" />
     <PackageReference Include="Aspire.Hosting.Azure.Network" />
     <PackageReference Include="Aspire.Hosting.Azure.OperationalInsights" />
-    <PackageReference Include="Aspire.Hosting.Azure.Redis" />
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.Azure.Sql" />
     <PackageReference Include="Azure.ResourceManager.AppContainers" />
   </ItemGroup>
   <ItemGroup>
     <!--
-      Read, not run: the modules' messaging descriptions and permission constants (Modules.cs) become the Service Bus
-      topology and the Entra app registration. IsAspireProjectResource=false keeps them out of the resource model.
+      Read, not run: the module catalog's messaging descriptions, jobs and permissions become the Service Bus topology,
+      the Container Apps Jobs and the Entra app registration. IsAspireProjectResource=false keeps these projects out of
+      the resource model.
     -->
-    <!-- The shared-settings snapshot name (SharedSettings), computed from the same config/shared*.json the job writes. -->
+    <!-- SharedSettings: the same helper the tests use, so the hosts get exactly what the tests load. -->
     <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Messaging\Acme.Shop.Messaging.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" IsAspireProjectResource="false" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- Modules added later (`dotnet new boring-module` references them from here) are read, not run, too. -->
-    <ProjectReference Update="..\..\Modules\**\*.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Platform\Acme.Shop.Platform.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\Modules\Acme.Shop.Modules\Acme.Shop.Modules.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
 </Project>

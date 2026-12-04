@@ -23,6 +23,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | Architecture | Modular monolith: one API and one Worker, two projects per module, cross-module references fail the build | Yes |
 | | Expected failures as C# 15 unions with exhaustive switches; no Result or mediator library | Yes |
 | | Orders sample module (`--sample-module`) | Yes |
+| | One explicit module catalog (`ModuleCatalog.All`) that every host and the AppHost loop over | Yes |
 | | `boring-module` item template that adds a module with names baked in | Yes |
 | API | Minimal APIs, URL-segment versioning (Asp.Versioning), OpenAPI 3.2 and Scalar | Yes |
 | | Microsoft Entra ID: scopes for users, app roles for services, app registrations as Bicep, local tokens from `dev-token.cs` | Yes |
@@ -36,7 +37,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | KEDA scaling of the Worker on Service Bus | Yes |
 | Configuration | Validated settings: host settings per host, shared settings forwarded by the AppHost to every app and job | Yes |
 | | Feature flags on Microsoft.FeatureManagement and App Configuration; the build fails once a flag passes its removal date | Yes |
-| | Runtime settings people change without a deploy; an invalid edit keeps the last valid value | Yes |
+| | Runtime settings people change without a deploy; an invalid edit keeps the last valid value (sample: Orders' free-delivery threshold) | Yes |
 | Audit | Business audit trail written in the same transaction, insert-only for the apps, sensitive values never stored | Yes |
 | Observability | OpenTelemetry to the Aspire dashboard locally and to Application Insights in Azure; caller identity on telemetry; log redaction | Yes |
 | | Ten alerts as code, each with a runbook entry | Yes |
