@@ -19,6 +19,13 @@
   </PropertyGroup>
 
   <PropertyGroup>
+    <!-- Options binding through source-generated code, not reflection (BindConfiguration, Bind, Get). -->
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <!-- Minimal API endpoints (MapGet, MapPost, ...) through generated request delegates, not built by reflection at startup. -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <!-- Logging only through source-generated [LoggerMessage] methods (design-observability.md). -->
     <WarningsAsErrors>$(WarningsAsErrors);CA1848;CA2254</WarningsAsErrors>
   </PropertyGroup>

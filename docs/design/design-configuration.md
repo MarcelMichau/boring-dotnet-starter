@@ -177,7 +177,7 @@ builder.Services
 - `ConfigureRefresh(refresh => refresh.RegisterAll())` on the `Runtime:*` selection with the same 30-second interval, driven by the existing triggers (API middleware, Worker refresh loop).
 
 **Code**
-- Each runtime setting is an options class named `*RuntimeOptions`, registered with one helper, `AddRuntimeOptions<T>(section)`, and bound to its `Runtime:<Module>:…` section with the source-generated validator.
+- Each runtime setting is an options class named `*RuntimeOptions`, registered with one helper, `AddRuntimeOptions<T, TValidator>(section, static (section, options) => section.Bind(options))`, and bound to its `Runtime:<Module>:…` section with the source-generated validator. The bind lambda sits at the call site, where the type is concrete, so the configuration binding generator replaces it with generated code (it can't bind a generic type inside the helper).
 - **Validation keeps the last valid value.** The options library alone would throw `OptionsValidationException` every time an invalid value is read after a refresh. A portal typo would then fail requests with 500s and fail Worker messages until they dead-letter. Instead:
   - At startup, an invalid value fails the revision (`ValidateOnStart`), like other options. The previous revision keeps serving.
   - On refresh, the helper binds and validates the new section. A valid value replaces the current one. An invalid value is rejected: the app keeps the last valid value, logs a warning that names the key and the validation errors, and increments `starter.runtime_settings.rejected` (dimension: options type). Each edit is applied or rejected once: the helper processes the section only when its own key-values changed, because one reload raises several change notifications.

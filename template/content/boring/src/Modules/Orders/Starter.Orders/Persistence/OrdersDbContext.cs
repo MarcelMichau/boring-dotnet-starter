@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using Starter.Messaging;
 using Starter.Modularity.Persistence;
 using Starter.Orders.Domain;
+using Starter.Orders.Persistence.Configurations;
 
 namespace Starter.Orders.Persistence;
 
@@ -26,7 +27,8 @@ internal sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrdersDbContext).Assembly);
+        // One line per configuration, not assembly scanning: an architecture test fails if one is left out.
+        modelBuilder.ApplyConfiguration(new OrderConfiguration());
         modelBuilder.AddOutbox().AddInbox().AddAuditEntries();
         modelBuilder.MapAggregateRowVersions();
     }

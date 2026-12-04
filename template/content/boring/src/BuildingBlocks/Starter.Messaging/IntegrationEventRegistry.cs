@@ -47,7 +47,7 @@ public sealed class IntegrationEventRegistry
 /// <param name="Module">The consuming module (its subscription name), e.g. <c>orders</c>.</param>
 /// <param name="Subject">The subject it handles.</param>
 /// <param name="EventType">The contract type.</param>
-/// <param name="HandlerName">The inbox's <c>Handler</c> value.</param>
+/// <param name="HandlerName">The inbox's <c>Handler</c> value: <c>{module}.{subject}</c>, stable across handler renames.</param>
 /// <param name="DbContextType">The consuming module's DbContext: handler work and inbox row commit together.</param>
 /// <param name="Invoke">Resolves the handler from the message scope and calls it.</param>
 public sealed record HandlerRegistration(

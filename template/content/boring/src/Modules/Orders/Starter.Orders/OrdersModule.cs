@@ -5,6 +5,7 @@ using Microsoft.DurableTask;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -62,7 +63,8 @@ public sealed class OrdersModule : IModule
         builder.Services.AddScoped<CancelOrderHandler>();
         builder.Services.AddScoped<ExpediteOrderHandler>();
         builder.Services.AddScoped<GetOrderAuditHandler>();
-        builder.AddRuntimeOptions<OrdersRuntimeOptions, OrdersRuntimeOptionsValidator>(OrdersRuntimeOptions.SectionName);
+        builder.AddRuntimeOptions<OrdersRuntimeOptions, OrdersRuntimeOptionsValidator>(
+            OrdersRuntimeOptions.SectionName, static (section, options) => section.Bind(options));
 
         // Built-in validation: this call lets the validation source generator emit metadata for this assembly's
         // request types (the documented cross-assembly registration).

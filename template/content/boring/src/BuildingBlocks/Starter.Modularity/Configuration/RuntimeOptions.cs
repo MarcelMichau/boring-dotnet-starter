@@ -39,12 +39,19 @@ public static class RuntimeSettings
     /// startup fails the revision, like other options; an invalid value after a refresh is rejected and the last valid
     /// value stays. Code reads it through <see cref="IRuntimeOptions{TOptions}"/> only.
     /// </summary>
-    public static IHostApplicationBuilder AddRuntimeOptions<TOptions, TValidator>(this IHostApplicationBuilder builder, string section)
+    /// <param name="bind">
+    /// Always <c>static (section, options) => section.Bind(options)</c>. It is written at the call site, where the
+    /// options type is concrete, so the configuration binding generator replaces it with generated code; it can't bind
+    /// a generic type here (SYSLIB1104).
+    /// </param>
+    public static IHostApplicationBuilder AddRuntimeOptions<TOptions, TValidator>(
+        this IHostApplicationBuilder builder, string section, Action<IConfiguration, TOptions> bind)
         where TOptions : class
         where TValidator : class, IValidateOptions<TOptions>
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(section);
+        ArgumentNullException.ThrowIfNull(bind);
         if (!section.StartsWith(SectionPrefix, StringComparison.Ordinal))
         {
             throw new ArgumentException($"Runtime settings live under '{SectionPrefix}'; '{section}' doesn't.", nameof(section));
@@ -54,7 +61,7 @@ public static class RuntimeSettings
         // re-validate inside the configuration reload callback and throw there. With no change-token source, the
         // monitor keeps the value ValidateOnStart validated, which becomes the first "last valid value".
         builder.Services.AddOptions<TOptions>()
-            .Configure<IConfiguration>((options, configuration) => configuration.GetSection(section).Bind(options))
+            .Configure<IConfiguration>((options, configuration) => bind(configuration.GetSection(section), options))
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<TOptions>, TValidator>();
         builder.Services.TryAddSingleton<RuntimeSettingsMetrics>();

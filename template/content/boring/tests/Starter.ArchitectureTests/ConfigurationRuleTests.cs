@@ -94,7 +94,7 @@ public sealed class ConfigurationRuleTests
         {
             var violations = runtimeOptions
                 .Where(type => !hosts.Any(host => host.Services.GetService(typeof(IRuntimeOptions<>).MakeGenericType(type)) is not null))
-                .Select(type => $"{type.FullName} is not registered with builder.AddRuntimeOptions<{type.Name}, {type.Name}Validator>(\"Runtime:...\")")
+                .Select(type => $"{type.FullName} is not registered with builder.AddRuntimeOptions<{type.Name}, {type.Name}Validator>(\"Runtime:...\", static (section, options) => section.Bind(options))")
                 .Concat(OptionsInterfaceParameters()
                     .Select(use => $"{use.Member} takes {use.Parameter}: read a runtime setting through IRuntimeOptions<{use.Options.Name}>.CurrentValue"))
                 .ToList();

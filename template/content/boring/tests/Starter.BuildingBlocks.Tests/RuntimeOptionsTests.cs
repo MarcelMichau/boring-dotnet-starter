@@ -72,7 +72,7 @@ public sealed class RuntimeOptionsTests
     {
         var builder = Host.CreateApplicationBuilder();
 
-        Assert.ThrowsExactly<ArgumentException>(() => builder.AddRuntimeOptions<ThrottleRuntimeOptions, ThrottleRuntimeOptionsValidator>("Tests:Throttle"));
+        Assert.ThrowsExactly<ArgumentException>(() => builder.AddRuntimeOptions<ThrottleRuntimeOptions, ThrottleRuntimeOptionsValidator>("Tests:Throttle", static (section, options) => section.Bind(options)));
     }
 
     private static async Task<IHost> StartAsync(Dictionary<string, string?> settings)
@@ -80,7 +80,7 @@ public sealed class RuntimeOptionsTests
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.ClearProviders().AddFakeLogging();
-        builder.AddRuntimeOptions<ThrottleRuntimeOptions, ThrottleRuntimeOptionsValidator>(Section);
+        builder.AddRuntimeOptions<ThrottleRuntimeOptions, ThrottleRuntimeOptionsValidator>(Section, static (section, options) => section.Bind(options));
 
         var host = builder.Build();
         try

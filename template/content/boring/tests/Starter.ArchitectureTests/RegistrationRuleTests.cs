@@ -1,3 +1,6 @@
+using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Starter.Modularity;
 using Starter.Modules;
 
@@ -64,6 +67,25 @@ public sealed class RegistrationRuleTests
                              "(their schema, topic and subscription name)."));
 
         DependencyRuleTests.AssertNoViolations(violations, "Every module is listed once in ModuleCatalog.All (rule 10).");
+    }
+
+    // Entity configurations are applied one line each in OnModelCreating (no ApplyConfigurationsFromAssembly), so a
+    // forgotten line would silently fall back to EF Core conventions: wrong lengths, keys or conversions.
+    [TestMethod]
+    public void EntityConfigurations_InModules_AreAppliedByTheirDbContext()
+    {
+        var modules = SolutionAssemblies.InLayer(Layer.Module).Select(SolutionAssemblies.NameOf).ToHashSet(StringComparer.Ordinal);
+        var classes = SolutionAssemblies.Architecture.Classes.Where(type => modules.Contains(type.Assembly.Name.Split(',')[0])).ToList();
+        var dbContexts = classes.Where(type => type.IsAssignableTo(typeof(DbContext).FullName!)).ToList();
+
+        var violations = classes
+            .Where(type => type.ImplementedInterfaces.Any(i => i.FullName.StartsWith(typeof(IEntityTypeConfiguration<>).FullName!, StringComparison.Ordinal)))
+            .Where(configuration => !dbContexts.Any(db => db.Assembly.Equals(configuration.Assembly) && db.GetTypeDependencies().Contains(configuration)))
+            .Select(configuration => $"{configuration.FullName} isn't applied. Add `modelBuilder.ApplyConfiguration(new {configuration.Name}());` " +
+                                     "to the module DbContext's OnModelCreating.")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every entity configuration is applied by its module's DbContext.");
     }
 
     // Hosts reach modules through the catalog only, so there is one list to keep complete, not one per host.

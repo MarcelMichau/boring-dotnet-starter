@@ -5,6 +5,7 @@ using Starter.Modularity.Persistence;
 //-:cnd:noEmit
 #if (withExample)
 using Starter.ModuleName.Domain;
+using Starter.ModuleName.Persistence.Configurations;
 #endif
 //+:cnd:noEmit
 
@@ -34,7 +35,12 @@ internal sealed class ModuleNameDbContext(DbContextOptions<ModuleNameDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ModuleNameDbContext).Assembly);
+        // One line per configuration, not assembly scanning: an architecture test fails if one is left out.
+//-:cnd:noEmit
+#if (withExample)
+        modelBuilder.ApplyConfiguration(new ModuleNameItemConfiguration());
+#endif
+//+:cnd:noEmit
         modelBuilder.AddOutbox().AddInbox().AddAuditEntries();
         modelBuilder.MapAggregateRowVersions();
     }

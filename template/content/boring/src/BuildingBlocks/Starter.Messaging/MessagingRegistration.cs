@@ -23,6 +23,8 @@ public static class MessagingRegistration
 
     /// <summary>
     /// Registers a consuming module's handler. Its change and the inbox row commit in <typeparamref name="TDbContext"/>.
+    /// The inbox records it as <c>{module}.{subject}</c> (one handler per module and subject), not by class name, so
+    /// renaming the handler doesn't make already-handled messages look new.
     /// </summary>
     public static IServiceCollection AddIntegrationEventHandler<TEvent, THandler, TDbContext>(this IServiceCollection services, string module)
         where TEvent : IIntegrationEvent
@@ -37,7 +39,7 @@ public static class MessagingRegistration
             module,
             TEvent.Subject,
             typeof(TEvent),
-            $"{module}.{typeof(THandler).Name}",
+            $"{module}.{TEvent.Subject}",
             typeof(TDbContext),
             (provider, integrationEvent, cancellationToken) =>
                 provider.GetRequiredService<THandler>().HandleAsync((TEvent)integrationEvent, cancellationToken)));
