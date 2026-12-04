@@ -1,5 +1,7 @@
 using Acme.Shop.Messaging;
 using Acme.Shop.Modules;
+using Acme.Shop.Platform;
+using Acme.Shop.Platform.Features;
 using Acme.Shop.Worker.Jobs;
 
 // `job <name>`: run one job and exit with its result (Container Apps Jobs start the Worker image this way).
