@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Starter.Modularity.Jobs;
 
@@ -31,23 +32,47 @@ public enum JobAccess
     ServiceBus = 8,
 }
 
-/// <summary>
-/// A job's static description, read by the AppHost to declare its Container Apps Job and by the Worker to run it.
-/// </summary>
-/// <param name="Name">The job's name: its resource, Container Apps Job, <c>job &lt;name&gt;</c> argument and audit actor.</param>
-/// <param name="Schedule">A cron expression in UTC; null for a job started by hand (<c>az containerapp job start</c>).</param>
-/// <param name="Access">What the job's identity is granted.</param>
-public sealed record JobDescription(string Name, string? Schedule, JobAccess Access);
-
-public static class JobRegistration
+/// <summary>A Worker job's deployment metadata and its scoped runtime registration.</summary>
+public sealed class JobDescription
 {
-    /// <summary>Registers <typeparamref name="TJob"/> as the job named <paramref name="name"/> (scoped, one per run).</summary>
-    public static IServiceCollection AddJob<TJob>(this IServiceCollection services, string name) where TJob : class, IJob
+    private readonly Action<IHostApplicationBuilder> _register;
+
+    private JobDescription(string name, string? schedule, JobAccess access, Action<IHostApplicationBuilder> register)
     {
-        ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        services.AddScoped<TJob>();
-        services.AddKeyedScoped<IJob>(name, (provider, _) => provider.GetRequiredService<TJob>());
-        return services;
+        Name = name;
+        Schedule = schedule;
+        Access = access;
+        _register = register;
     }
+
+    public string Name { get; }
+
+    /// <summary>A cron expression in UTC, or null for a manual job.</summary>
+    public string? Schedule { get; }
+
+    public JobAccess Access { get; }
+
+    /// <summary>Declares a job and the dependencies needed when the Worker runs it.</summary>
+    public static JobDescription For<TJob>(
+        string name, string? schedule, JobAccess access, Action<IHostApplicationBuilder> configure,
+        Func<IServiceProvider, TJob>? factory = null) where TJob : class, IJob
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        return new JobDescription(name, schedule, access, builder =>
+        {
+            configure(builder);
+            if (factory is null)
+            {
+                builder.Services.AddScoped<IJob, TJob>();
+            }
+            else
+            {
+                builder.Services.AddScoped<IJob>(provider => factory(provider));
+            }
+        });
+    }
+
+    /// <summary>Registers this job in a host dedicated to its execution.</summary>
+    public void Register(IHostApplicationBuilder builder) => _register(builder);
 }

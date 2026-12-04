@@ -4,7 +4,6 @@ using Azure.Provisioning.AppConfiguration;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.ServiceBus;
 using Microsoft.Extensions.Hosting;
-using Starter.Modules;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
 using Starter.Platform.Jobs;
@@ -21,21 +20,21 @@ internal static class Jobs
 
     /// <summary>
     /// One Container Apps Job per job (design-solution-layout.md, "Jobs"): the platform's (<see cref="PlatformJobs"/>) and
-    /// the modules' (<see cref="ModuleCatalog.Jobs"/>), all from the Worker project in <c>job &lt;name&gt;</c> mode. Cron jobs
+    /// the modules', all from the Worker project in <c>job &lt;name&gt;</c> mode. Cron jobs
     /// run on their schedule in UTC; the others start by hand (<c>az containerapp job start</c>, runbooks.md). Each job
     /// has its own identity with only what its <see cref="JobAccess"/> asks for. A failed execution isn't retried: it
     /// raises alert #6 instead. Locally each is a resource started from the dashboard.
     /// Returns the database users the migration job must create (Azure only).
     /// </summary>
     public static IReadOnlyList<DatabasePrincipal> AddJobs(
-        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, AppDependencies dependencies, IResourceBuilder<DotnetProjectResource> migrations,
+        this IDistributedApplicationBuilder builder, IEnumerable<JobDescription> descriptions, EnvironmentProfile profile, AppDependencies dependencies, IResourceBuilder<DotnetProjectResource> migrations,
         IReadOnlyList<KeyValuePair<string, string>> sharedSettings)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(dependencies);
         var principals = new List<DatabasePrincipal>();
 
-        foreach (var description in PlatformJobs.All.Concat(ModuleCatalog.Jobs))
+        foreach (var description in descriptions.Where(description => description != PlatformJobs.Smoke))
         {
             var job = builder.AddDotnetProject(description.Name, "../Starter.Worker/Starter.Worker.csproj")
                 .WithArgs("job", description.Name)

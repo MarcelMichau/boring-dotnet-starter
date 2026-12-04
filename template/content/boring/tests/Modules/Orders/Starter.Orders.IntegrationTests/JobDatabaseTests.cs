@@ -150,11 +150,11 @@ public sealed class JobDatabaseTests
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
-        new OrdersModule().AddJob(builder, name);
+        new OrdersModule().Jobs.Single(job => job.Name == name).Register(builder);
         using var host = builder.Build();
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IActorContext>().Use(new Actor(name, ActorType.System));
-        return await scope.ServiceProvider.GetRequiredKeyedService<IJob>(name).RunAsync(Ct);
+        return await scope.ServiceProvider.GetRequiredService<IJob>().RunAsync(Ct);
     }
 
     private string _user = "";

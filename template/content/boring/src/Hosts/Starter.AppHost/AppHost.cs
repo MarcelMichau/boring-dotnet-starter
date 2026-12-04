@@ -29,7 +29,7 @@ if (configuration is { AppConfiguration: { } appConfiguration, KeyVault: { } key
 {
     builder.AddMonitoring(profile, telemetry, new MonitoredResources(
         keyVault, appConfiguration, serviceBus, builder.CreateResourceBuilder(database.Resource.Parent),
-        database.Resource.DatabaseName, Identity.ApiName, Compute.SmokeTestName));
+        database.Resource.DatabaseName, Identity.ApiName, Starter.Platform.Jobs.PlatformJobs.Smoke.Name));
 }
 
 builder.Build().Run();

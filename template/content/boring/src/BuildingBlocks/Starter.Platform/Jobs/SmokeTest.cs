@@ -1,10 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Starter.Modularity.Jobs;
 
-namespace Starter.Worker.Jobs;
+namespace Starter.Platform.Jobs;
 
 /// <summary>The smoke test's settings, bound to <c>Smoke</c> and validated on start.</summary>
 internal sealed class SmokeTestOptions
@@ -37,11 +40,9 @@ internal sealed partial class SmokeTestOptionsValidator : IValidateOptions<Smoke
 /// </summary>
 internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptions> options, ILogger<SmokeTest> logger) : IJob
 {
-    public const string Name = "smoke-test";
-
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
-        var passed = await CheckAsync(Extensions.HealthReadyPath, HttpStatusCode.OK, cancellationToken);
+        var passed = await CheckAsync("/health/ready", HttpStatusCode.OK, cancellationToken);
         if (string.IsNullOrEmpty(options.Value.ProtectedPath))
         {
             LogNoProtectedPath(logger);
@@ -90,7 +91,7 @@ internal static class SmokeTestRegistration
     /// The smoke test with its typed HTTP client. Dev's API scales to zero, so the first request after idle waits for
     /// a replica to start: the client gets longer timeouts and more retries than the standard resilience defaults.
     /// </summary>
-    public static IHostApplicationBuilder AddSmokeTest(this IHostApplicationBuilder builder)
+    public static void Configure(IHostApplicationBuilder builder)
     {
         builder.Services.AddOptions<SmokeTestOptions>().BindConfiguration(SmokeTestOptions.SectionName).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<SmokeTestOptions>, SmokeTestOptionsValidator>();
@@ -103,7 +104,5 @@ internal static class SmokeTestRegistration
             resilience.Retry.MaxRetryAttempts = 6;
             resilience.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(3);
         });
-        builder.Services.AddKeyedScoped<IJob>(SmokeTest.Name, (provider, _) => provider.GetRequiredService<SmokeTest>());
-        return builder;
     }
 }

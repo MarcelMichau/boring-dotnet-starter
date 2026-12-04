@@ -22,6 +22,7 @@
     <!-- dotnet ef migrations add <Name> -p src/BuildingBlocks/Starter.Platform -c PlatformDbContext -o Idempotency/Migrations -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
     <PackageReference Include="Microsoft.Identity.Web" />
     <PackageReference Include="Scalar.AspNetCore" />

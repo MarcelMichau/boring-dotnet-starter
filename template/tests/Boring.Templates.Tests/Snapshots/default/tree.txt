@@ -75,6 +75,8 @@ src/BuildingBlocks/Acme.Shop.Platform/Idempotency/Migrations/PlatformDbContextMo
 src/BuildingBlocks/Acme.Shop.Platform/Idempotency/PlatformDbContext.cs
 src/BuildingBlocks/Acme.Shop.Platform/Idempotency/SqlIdempotencyStore.cs
 src/BuildingBlocks/Acme.Shop.Platform/Jobs/PlatformJobs.cs
+src/BuildingBlocks/Acme.Shop.Platform/Jobs/PlatformJobsRegistration.cs
+src/BuildingBlocks/Acme.Shop.Platform/Jobs/SmokeTest.cs
 src/BuildingBlocks/Acme.Shop.Platform/Persistence/AuditMaintenance.cs
 src/BuildingBlocks/Acme.Shop.Platform/Persistence/PlatformDatabase.cs
 src/BuildingBlocks/Acme.Shop.Platform/Persistence/RuntimeRoleMembers.cs
@@ -128,8 +130,6 @@ src/Hosts/Acme.Shop.ServiceDefaults/AppConfiguration.cs
 src/Hosts/Acme.Shop.ServiceDefaults/Extensions.cs
 src/Hosts/Acme.Shop.ServiceDefaults/SharedSettings.cs
 src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj
-src/Hosts/Acme.Shop.Worker/Jobs/PlatformJobsRegistration.cs
-src/Hosts/Acme.Shop.Worker/Jobs/SmokeTest.cs
 src/Hosts/Acme.Shop.Worker/Jobs/WorkerJobs.cs
 src/Hosts/Acme.Shop.Worker/Program.cs
 src/Hosts/Acme.Shop.Worker/Properties/launchSettings.json
@@ -226,6 +226,7 @@ tests/Acme.Shop.ArchitectureTests/SolutionAssemblies.cs
 tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/IntegrationEventCompositionTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/JobCompositionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RedactionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RuntimeOptionsTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/SharedSettingsTests.cs

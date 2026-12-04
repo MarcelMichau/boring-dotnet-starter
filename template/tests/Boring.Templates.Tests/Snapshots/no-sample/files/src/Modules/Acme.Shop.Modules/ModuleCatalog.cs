@@ -1,6 +1,5 @@
 using Acme.Shop.Messaging;
 using Acme.Shop.Modularity;
-using Acme.Shop.Modularity.Jobs;
 
 namespace Acme.Shop.Modules;
 
@@ -20,9 +19,6 @@ public static class ModuleCatalog
 
     /// <summary>Validated integration-event declarations shared by provisioning, publishing and dispatch.</summary>
     public static IntegrationEventRegistry Messaging => s_messaging.Value;
-
-    /// <summary>Every module's jobs (the platform's own are <c>Acme.Shop.Platform.Jobs.PlatformJobs</c>).</summary>
-    public static IReadOnlyList<JobDescription> Jobs => [.. All.SelectMany(module => module.Jobs)];
 
     /// <summary>Every module's permissions.</summary>
     public static IReadOnlyList<string> Permissions => [.. All.SelectMany(module => module.Permissions)];

@@ -19,46 +19,25 @@ internal static class WorkerJobs
     /// <summary>Exit code for a name no job has.</summary>
     public const int UnknownJob = 2;
 
-    /// <summary>Every job and the registration of what it needs: the platform's, then each module's.</summary>
-    private static Dictionary<string, Action<IHostApplicationBuilder>> Registrations()
-    {
-        var jobs = new Dictionary<string, Action<IHostApplicationBuilder>>(StringComparer.Ordinal)
-        {
-            [SmokeTest.Name] = builder => builder.AddSmokeTest(),
-            [PlatformJobs.Housekeeping.Name] = builder => builder.AddHousekeeping(),
-            [PlatformJobs.AuditRetention.Name] = builder => builder.AddAuditRetention(),
-            [PlatformJobs.AuditErase.Name] = builder => builder.AddAuditErase(),
-            [PlatformJobs.DeadLetterReplay.Name] = builder => builder.AddDeadLetterReplay(),
-        };
-        foreach (var module in ModuleCatalog.All)
-        {
-            foreach (var job in module.Jobs)
-            {
-                jobs[job.Name] = builder =>
-                {
-                    builder.Services.AddCurrentActor();
-                    builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
-                    module.AddJob(builder, job.Name);
-                };
-            }
-        }
-
-        return jobs;
-    }
-
     public static async Task<int> RunAsync(string name, string[] args)
     {
-        var jobs = Registrations();
-        if (!jobs.TryGetValue(name, out var register))
+        var jobs = PlatformJobs.Compose(ModuleCatalog.All);
+        if (!jobs.TryGetValue(name, out var registration))
         {
             await Console.Error.WriteLineAsync($"Unknown job '{name}'. Jobs: {string.Join(", ", jobs.Keys.Order(StringComparer.Ordinal))}.");
             return UnknownJob;
         }
 
         var builder = Host.CreateApplicationBuilder(args);
-        builder.Configuration.AddCommandLine(args, JobArguments.SwitchMappings);
+        builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
         builder.AddServiceDefaults();
-        register(builder);
+        if (registration.ModuleName is not null)
+        {
+            builder.Services.AddCurrentActor();
+            builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
+        }
+
+        registration.Description.Register(builder);
 
         using var host = builder.Build();
         await host.StartAsync();   // telemetry exporters and options validation
@@ -66,7 +45,7 @@ internal static class WorkerJobs
         {
             await using var scope = host.Services.CreateAsyncScope();
             scope.ServiceProvider.GetService<IActorContext>()?.Use(new Actor(name, ActorType.System));
-            var job = scope.ServiceProvider.GetRequiredKeyedService<IJob>(name);
+            var job = scope.ServiceProvider.GetRequiredService<IJob>();
             return await job.RunAsync(host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
         }
         finally
@@ -74,11 +53,4 @@ internal static class WorkerJobs
             await host.StopAsync();   // flushes telemetry before the container exits
         }
     }
-}
-
-/// <summary>The jobs' command-line switches, mapped onto their settings sections.</summary>
-internal static class JobArguments
-{
-    public static IDictionary<string, string> SwitchMappings { get; } =
-        DeadLetterReplayOptions.SwitchMappings.Concat(AuditEraseOptions.SwitchMappings).ToDictionary(StringComparer.Ordinal);
 }

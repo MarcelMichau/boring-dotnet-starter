@@ -1,5 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
 using Starter.Modularity;
@@ -7,54 +11,40 @@ using Starter.Modularity.Idempotency;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
 using Starter.Platform.Idempotency;
-using Starter.Platform.Jobs;
 using Starter.Platform.Persistence;
 
-namespace Starter.Worker.Jobs;
+namespace Starter.Platform.Jobs;
 
 /// <summary>The platform's jobs (<see cref="PlatformJobs"/>) and what each needs.</summary>
 internal static class PlatformJobsRegistration
 {
-    public static IHostApplicationBuilder AddHousekeeping(this IHostApplicationBuilder builder)
+    public static void AddAuditRetention(IHostApplicationBuilder builder)
     {
-        builder.AddJobDatabase();
-        builder.Services.AddJob<HousekeepingJob>(PlatformJobs.Housekeeping.Name);
-        return builder;
-    }
-
-    public static IHostApplicationBuilder AddAuditRetention(this IHostApplicationBuilder builder)
-    {
-        builder.AddJobDatabase();
+        AddJobDatabase(builder);
         builder.Services.AddOptions<AuditOptions>().BindConfiguration(AuditOptions.SectionName).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<AuditOptions>, AuditOptionsValidator>();
-        builder.Services.AddJob<AuditRetentionJob>(PlatformJobs.AuditRetention.Name);
-        return builder;
     }
 
-    public static IHostApplicationBuilder AddAuditErase(this IHostApplicationBuilder builder)
+    public static void AddAuditErase(IHostApplicationBuilder builder)
     {
-        builder.AddJobDatabase();
+        AddJobDatabase(builder);
         builder.Services.AddOptions<AuditEraseOptions>().BindConfiguration(AuditEraseOptions.SectionName).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<AuditEraseOptions>, AuditEraseOptionsValidator>();
-        builder.Services.AddJob<AuditEraseJob>(PlatformJobs.AuditErase.Name);
-        return builder;
     }
 
-    public static IHostApplicationBuilder AddDeadLetterReplay(this IHostApplicationBuilder builder)
+    public static void AddDeadLetterReplay(IHostApplicationBuilder builder)
     {
         builder.AddAzureServiceBusClient("messaging");
         builder.Services.AddOptions<DeadLetterReplayOptions>().BindConfiguration(DeadLetterReplayOptions.SectionName).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<DeadLetterReplayOptions>, DeadLetterReplayOptionsValidator>();
         builder.Services.AddSingleton<DeadLetterReplay>();
-        builder.Services.AddJob<DeadLetterReplayJob>(PlatformJobs.DeadLetterReplay.Name);
-        return builder;
     }
 
     /// <summary>
     /// An open connection to the application database as the job's own identity (its database role decides what it may
     /// do). The connection string is the one the AppHost binds for every app: managed identity in Azure.
     /// </summary>
-    private static void AddJobDatabase(this IHostApplicationBuilder builder)
+    public static void AddJobDatabase(IHostApplicationBuilder builder)
     {
         builder.Services.AddCurrentActor();
         builder.Services.AddSingleton(TimeProvider.System);

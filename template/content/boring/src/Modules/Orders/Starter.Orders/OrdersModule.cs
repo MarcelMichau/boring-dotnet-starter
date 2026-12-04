@@ -56,7 +56,7 @@ public sealed class OrdersModule : IModule
 
     public IReadOnlyList<JobDescription> Jobs { get; } =
     [
-        new(ExpireUnpaidOrdersJob.Name, Schedule: "15 * * * *", JobAccess.Database),
+        JobDescription.For<ExpireUnpaidOrdersJob>(ExpireUnpaidOrdersJob.Name, "15 * * * *", JobAccess.Database, AddCore),
     ];
 
     /// <summary>The API's registration: endpoints' handlers, options, persistence, outbox publishing.</summary>
@@ -96,20 +96,6 @@ public sealed class OrdersModule : IModule
         //#if (workflows)
         builder.Services.AddDomainEventHandler<OrderConfirmed, StartFulfilmentWhenConfirmed>();
         //#endif
-    }
-
-    /// <summary>The Worker's job host: the named job from <see cref="Jobs"/> and what it needs.</summary>
-    public void AddJob(IHostApplicationBuilder builder, string name)
-    {
-        AddCore(builder);
-        switch (name)
-        {
-            case ExpireUnpaidOrdersJob.Name:
-                builder.Services.AddJob<ExpireUnpaidOrdersJob>(name);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(name), name, "Orders has no job with this name.");
-        }
     }
 
     //#if (workflows)

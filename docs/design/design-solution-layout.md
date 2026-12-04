@@ -83,7 +83,7 @@ See `design-testing.md` for what each test project covers.
 ```
 Starter.Orders/
   OrdersModule.cs            # public, implements IModule: name, messaging description, permissions, jobs, and the
-                             # AddApi/MapApi/AddWorker/AddJob/AddMigrations/AddWorkflows hooks
+                             # AddApi/MapApi/AddWorker/AddMigrations/AddWorkflows hooks and typed Jobs
   OrdersOptions.cs           # bound to "Orders", source-generated validator, ValidateOnStart
   OrdersFeatures.cs          # feature-flag constants with [FeatureFlag(Owner, RemoveBy)]
   Domain/
@@ -176,7 +176,7 @@ See `design-messaging.md`. In short: domain events stay inside a module and tran
 ## Hosts
 - **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module in `ModuleCatalog.All`, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
 - **Worker**: default mode is long-running (Service Bus processors, outbox relay, Durable Task worker, feature-flag refresh). Started as `job <name>` it runs one job and exits (scheduled jobs, `dlq-replay`, `smoke-test`, `audit-retention`, `audit-erase`).
-- **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay` and `audit-erase`. `smoke-test` is one scheduled job that the deploy workflow also starts on demand (S16).
+- **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay` and `audit-erase`. `smoke-test` is one scheduled job that the deploy workflow also starts on demand (S16). Each module declares its jobs through `IModule.Jobs`, using `JobDescription.For<TJob>` to bind the name, schedule, and access to the implementation and its startup dependencies. AppHost and Worker compose the same catalog, including platform jobs, and reject duplicate names before provisioning or running a job. Worker registers only the selected job. The MigrationService deploy gate uses its own job.
 
 ## AppHost
 See `design-environments.md` for the full AppHost structure (`EnvironmentProfile`, `Infrastructure/*.cs`, Entra Bicep).

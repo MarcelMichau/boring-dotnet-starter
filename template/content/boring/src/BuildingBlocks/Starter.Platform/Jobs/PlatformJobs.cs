@@ -1,21 +1,60 @@
+using System.Collections.ObjectModel;
+using Starter.Messaging;
+using Starter.Modularity;
 using Starter.Modularity.Jobs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Starter.Platform.Jobs;
 
-/// <summary>The platform's own jobs; modules add theirs (<c>IModule.Jobs</c>).</summary>
+/// <summary>Every job runs in the Worker. A module job also gets the module job host defaults.</summary>
+public sealed record WorkerJob(JobDescription Description, string? ModuleName);
+
+/// <summary>Built-in jobs and composition with the modules' declarations.</summary>
 public static class PlatformJobs
 {
-    /// <summary>Daily: sent outbox rows older than 7 days, expired idempotency keys.</summary>
-    public static readonly JobDescription Housekeeping = new("housekeeping", "0 2 * * *", JobAccess.Database);
+    public static JobDescription Smoke { get; } = JobDescription.For<SmokeTest>(
+        "smoke-test", "*/5 * * * *", JobAccess.None, SmokeTestRegistration.Configure,
+        provider => provider.GetRequiredService<SmokeTest>());
 
-    /// <summary>Daily: audit entries older than <c>Audit:RetentionDays</c> (design-audit.md, "Retention").</summary>
-    public static readonly JobDescription AuditRetention = new("audit-retention", "30 2 * * *", JobAccess.AuditRetention);
+    private static readonly JobDescription[] BuiltInJobs =
+    [
+        Smoke,
+        JobDescription.For<HousekeepingJob>("housekeeping", "0 2 * * *", JobAccess.Database, PlatformJobsRegistration.AddJobDatabase),
+        JobDescription.For<AuditRetentionJob>("audit-retention", "30 2 * * *", JobAccess.AuditRetention, PlatformJobsRegistration.AddAuditRetention),
+        JobDescription.For<AuditEraseJob>("audit-erase", null, JobAccess.AuditErase, PlatformJobsRegistration.AddAuditErase),
+        JobDescription.For<DeadLetterReplayJob>("dlq-replay", null, JobAccess.ServiceBus, PlatformJobsRegistration.AddDeadLetterReplay),
+    ];
 
-    /// <summary>By hand: <c>--actor &lt;oid&gt;</c> pseudonymises that actor in every audit table (design-audit.md).</summary>
-    public static readonly JobDescription AuditErase = new("audit-erase", null, JobAccess.AuditErase);
+    public static IDictionary<string, string> SwitchMappings { get; } =
+        DeadLetterReplayOptions.SwitchMappings.Concat(AuditEraseOptions.SwitchMappings).ToDictionary(StringComparer.Ordinal);
 
-    /// <summary>By hand: <c>--subscription &lt;topic&gt;/&lt;subscription&gt;</c> replays dead letters (design-messaging.md).</summary>
-    public static readonly JobDescription DeadLetterReplay = new("dlq-replay", null, JobAccess.ServiceBus);
+    public static IReadOnlyDictionary<string, WorkerJob> Compose(IEnumerable<IModule> modules)
+    {
+        var jobs = new Dictionary<string, WorkerJob>(StringComparer.Ordinal);
+        foreach (var description in BuiltInJobs)
+        {
+            Add(description, moduleName: null);
+        }
 
-    public static IReadOnlyList<JobDescription> All { get; } = [Housekeeping, AuditRetention, AuditErase, DeadLetterReplay];
+        foreach (var module in modules)
+        {
+            foreach (var description in module.Jobs)
+            {
+                Add(description, module.Name);
+            }
+        }
+
+        return new ReadOnlyDictionary<string, WorkerJob>(jobs);
+
+        void Add(JobDescription description, string? moduleName)
+        {
+            if (jobs.TryGetValue(description.Name, out var existing))
+            {
+                throw new InvalidOperationException(
+                    $"Duplicate Worker job '{description.Name}' declared by '{existing.ModuleName ?? "platform"}' and '{moduleName ?? "platform"}'.");
+            }
+
+            jobs.Add(description.Name, new WorkerJob(description, moduleName));
+        }
+    }
 }

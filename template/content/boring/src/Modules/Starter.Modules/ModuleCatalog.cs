@@ -1,6 +1,5 @@
 using Starter.Messaging;
 using Starter.Modularity;
-using Starter.Modularity.Jobs;
 
 namespace Starter.Modules;
 
@@ -23,9 +22,6 @@ public static class ModuleCatalog
 
     /// <summary>Validated integration-event declarations shared by provisioning, publishing and dispatch.</summary>
     public static IntegrationEventRegistry Messaging => s_messaging.Value;
-
-    /// <summary>Every module's jobs (the platform's own are <c>Starter.Platform.Jobs.PlatformJobs</c>).</summary>
-    public static IReadOnlyList<JobDescription> Jobs => [.. All.SelectMany(module => module.Jobs)];
 
     /// <summary>Every module's permissions.</summary>
     public static IReadOnlyList<string> Permissions => [.. All.SelectMany(module => module.Permissions)];

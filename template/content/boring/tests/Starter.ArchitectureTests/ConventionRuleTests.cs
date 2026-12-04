@@ -72,7 +72,7 @@ public sealed partial class ConventionRuleTests
         using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
         using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
         // Each job builds its own host with only its own settings: the smoke test, the platform's and the modules' jobs.
-        string[] jobNames = ["smoke-test", .. PlatformJobs.All.Select(job => job.Name), .. ModuleCatalog.Jobs.Select(job => job.Name)];
+        var jobNames = PlatformJobs.Compose(ModuleCatalog.All).Keys;
         var jobs = jobNames.Select(job => HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", job])).ToList();
         IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
 

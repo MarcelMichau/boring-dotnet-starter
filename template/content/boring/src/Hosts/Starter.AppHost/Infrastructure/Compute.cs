@@ -8,8 +8,9 @@ using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.ServiceBus;
 using Microsoft.Extensions.Hosting;
-using Starter.Modules;
 using Starter.Modularity.Persistence;
+using Starter.Modules;
+using Starter.Platform.Jobs;
 
 namespace Starter.AppHost.Infrastructure;
 
@@ -30,9 +31,6 @@ internal sealed record AppDependencies(
 
 internal static class Compute
 {
-    /// <summary>The smoke-test job: its resource, Container Apps Job and Worker job name (deploy.yml starts it).</summary>
-    public const string SmokeTestName = "smoke-test";
-
     /// <summary>
     /// The Container Apps environment: workload profiles (Consumption), VNet-integrated in dev and prod. Prod's is
     /// internal (no public endpoint) with a private DNS zone for its default domain; dev's is external (difference #1).
@@ -107,8 +105,9 @@ internal static class Compute
         // The smoke test (design-environments.md): the Worker image in `job smoke-test` mode, checking the API from
         // inside the environment. Locally it starts from the dashboard; in Azure it is a scheduled job that the deploy
         // workflow also starts after each deploy (S16: one scheduled job serves both).
-        var smokeTest = builder.AddDotnetProject(SmokeTestName, "../Starter.Worker/Starter.Worker.csproj")
-            .WithArgs("job", SmokeTestName)
+        var jobs = PlatformJobs.Compose(ModuleCatalog.All).Values.Select(job => job.Description);
+        var smokeTest = builder.AddDotnetProject(PlatformJobs.Smoke.Name, "../Starter.Worker/Starter.Worker.csproj")
+            .WithArgs("job", PlatformJobs.Smoke.Name)
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
             .WithSharedSettings(sharedSettings);
 
@@ -124,7 +123,7 @@ internal static class Compute
 
             //#endif
             smokeTest.WithReference(api).WaitFor(api).WithExplicitStart();
-            builder.AddJobs(profile, dependencies, migrations, sharedSettings);
+            builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings);
             return;
         }
 
@@ -161,11 +160,11 @@ internal static class Compute
 
         // The API's app name, not its environment FQDN: dev's ingress IP allow list blocks FQDN calls even from inside
         // the environment, and app-name calls skip it (S16). The schedule runs in UTC.
-        var smokeTestIdentity = builder.AddAzureUserAssignedIdentity($"{SmokeTestName}-identity");
+        var smokeTestIdentity = builder.AddAzureUserAssignedIdentity($"{PlatformJobs.Smoke.Name}-identity");
         smokeTest.WithAzureUserAssignedIdentity(smokeTestIdentity)
             .WithTelemetryPublisher(telemetry, smokeTestIdentity)
             .WithEnvironment("Smoke__ApiBaseAddress", $"http://{api.Resource.Name}")
-            .PublishAsScheduledAzureContainerAppJob("*/5 * * * *", (_, job) =>
+            .PublishAsScheduledAzureContainerAppJob(PlatformJobs.Smoke.Schedule!, (_, job) =>
             {
                 job.Configuration.ReplicaTimeout = 600;   // two checks with up to 3 minutes each for a cold dev API
                 job.Configuration.ReplicaRetryLimit = 0;   // a failure is a result, not something to retry
@@ -178,7 +177,7 @@ internal static class Compute
             new(apiIdentity, AppRuntimeRole.Name),
             new(workerIdentity, AppRuntimeRole.Name),
         };
-        principals.AddRange(builder.AddJobs(profile, dependencies, migrations, sharedSettings));
+        principals.AddRange(builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings));
         for (var i = 0; i < principals.Count; i++)
         {
             migrations.WithEnvironment($"Database__AppPrincipals__{i}__Name", principals[i].Identity.Resource.PrincipalName)

@@ -38,10 +38,6 @@ public interface IModule
     /// <summary>The Worker's registration: persistence, the outbox relay and any Worker-specific module dependencies.</summary>
     void AddWorker(IHostApplicationBuilder builder);
 
-    /// <summary>The Worker's job host for one of <see cref="Jobs"/>: that job and what it needs.</summary>
-    void AddJob(IHostApplicationBuilder builder, string name) =>
-        throw new ArgumentOutOfRangeException(nameof(name), name, $"Module '{Name}' has no jobs.");
-
     /// <summary>The MigrationService's registration: the module schema's migrations.</summary>
     void AddMigrations(IHostApplicationBuilder builder);
     //#if (workflows)
