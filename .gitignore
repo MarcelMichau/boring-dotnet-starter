@@ -6,3 +6,7 @@ TestResults/
 # Lock files created while working on the template content directly; generated repos create and commit their own.
 template/content/**/packages.lock.json
 template/content/**/*.packages.lock.json
+
+# Lock files generated when IDEs restore template snapshot fixtures.
+template/tests/Boring.Templates.Tests/Snapshots/**/packages.lock.json
+template/tests/Boring.Templates.Tests/Snapshots/**/*.packages.lock.json
