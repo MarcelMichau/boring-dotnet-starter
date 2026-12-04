@@ -88,7 +88,7 @@ public sealed class OrdersModule : IModule
         builder.Services.AddModuleMessaging<OrdersDbContext>(Messaging);
         builder.Services.AddIntegrationEventHandler<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>(Name);
         //#if (workflows)
-        builder.Services.AddScoped<IDomainEventHandler<OrderConfirmed>, StartFulfilmentWhenConfirmed>();
+        builder.Services.AddDomainEventHandler<OrderConfirmed, StartFulfilmentWhenConfirmed>();
         //#endif
     }
 
@@ -131,7 +131,7 @@ public sealed class OrdersModule : IModule
         builder.Services.AddSingleton<IValidateOptions<OrdersOptions>, OrdersOptionsValidator>();
         builder.AddModuleDbContext<OrdersDbContext>(OrdersDbContext.Schema);
         builder.Services.AddIntegrationEvent(OrdersIntegrationEventsJsonContext.Default.OrderPlacedV1);
-        builder.Services.AddScoped<IDomainEventHandler<OrderPlaced>, OrderPlacedPublisher>();
+        builder.Services.AddDomainEventHandler<OrderPlaced, OrderPlacedPublisher>();
         builder.Services.AddScoped<IOrdersModule, OrdersQueries>();
     }
 

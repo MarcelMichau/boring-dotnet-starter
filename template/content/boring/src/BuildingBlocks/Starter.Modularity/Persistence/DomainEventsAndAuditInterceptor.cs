@@ -13,9 +13,28 @@ namespace Starter.Modularity.Persistence;
 
 /// <summary>Handles a domain event in-process, before the same SaveChanges commits (e.g. maps it to an outbox row).</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "Domain-event handler, not a .NET event handler delegate.")]
-public interface IDomainEventHandler<in TEvent> where TEvent : IDomainEvent
+public interface IDomainEventHandler<in TEvent> : IDomainEventHandler where TEvent : IDomainEvent
 {
     Task HandleAsync(TEvent domainEvent, CancellationToken cancellationToken);
+
+    Task IDomainEventHandler.HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken) =>
+        HandleAsync((TEvent)domainEvent, cancellationToken);
+}
+
+/// <summary>Dispatches an event to a handler registered for its concrete type.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "Domain-event handler, not a .NET event handler delegate.")]
+public interface IDomainEventHandler
+{
+    Task HandleAsync(IDomainEvent domainEvent, CancellationToken cancellationToken);
+}
+
+public static class DomainEventRegistration
+{
+    /// <summary>Registers a scoped handler keyed by the concrete event type it handles.</summary>
+    public static IServiceCollection AddDomainEventHandler<TEvent, THandler>(this IServiceCollection services)
+        where TEvent : IDomainEvent
+        where THandler : class, IDomainEventHandler<TEvent> =>
+        services.AddKeyedScoped<IDomainEventHandler, THandler>(typeof(TEvent));
 }
 
 /// <summary>
@@ -25,8 +44,6 @@ public interface IDomainEventHandler<in TEvent> where TEvent : IDomainEvent
 /// </summary>
 internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services, ICurrentActor actor, TimeProvider clock) : SaveChangesInterceptor
 {
-    private static readonly MethodInfo s_publish = typeof(DomainEventsAndAuditInterceptor).GetMethod(nameof(PublishAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
-
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result) =>
         throw new NotSupportedException("Module DbContexts save with SaveChangesAsync, so domain event handlers can run asynchronously.");
 
@@ -67,18 +84,13 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
                 list.AddRange(events);
                 foreach (var domainEvent in events)
                 {
-                    await (Task)s_publish.MakeGenericMethod(domainEvent.GetType()).Invoke(null, [services, domainEvent, cancellationToken])!;
+                    // Resolve only matching handlers and await each one: they can share this scope's DbContext.
+                    foreach (var handler in services.GetKeyedServices<IDomainEventHandler>(domainEvent.GetType()))
+                    {
+                        await handler.HandleAsync(domainEvent, cancellationToken);
+                    }
                 }
             }
-        }
-    }
-
-    private static async Task PublishAsync<TEvent>(IServiceProvider services, TEvent domainEvent, CancellationToken cancellationToken)
-        where TEvent : IDomainEvent
-    {
-        foreach (var handler in services.GetServices<IDomainEventHandler<TEvent>>())
-        {
-            await handler.HandleAsync(domainEvent, cancellationToken);
         }
     }
 
