@@ -1,3 +1,4 @@
+using Starter.Modules;
 using Starter.AppHost;
 using Starter.AppHost.Infrastructure;
 
@@ -10,7 +11,7 @@ var telemetry = builder.AddObservability(profile);                              
 var containerApps = builder.AddContainerAppsEnvironment(profile, network, telemetry);
 var entra = builder.AddIdentity(profile, containerApps);                         // app registrations; user-jwts locally
 var database = builder.AddData(profile, network);
-var serviceBus = builder.AddMessaging(profile, network, Modules.Messaging);
+var serviceBus = builder.AddMessaging(profile, network, ModuleCatalog.Messaging);
 var configuration = builder.AddConfiguration(profile, network);
 //#if (workflows)
 var workflows = builder.AddWorkflows(profile, network);                         // Durable Task Scheduler; emulator locally

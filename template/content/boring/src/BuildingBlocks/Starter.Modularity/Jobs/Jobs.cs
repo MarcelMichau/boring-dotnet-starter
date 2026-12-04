@@ -52,7 +52,7 @@ public static class JobRegistration
     }
 }
 
-/// <summary>The platform's own jobs; modules add theirs (e.g. <c>OrdersModule.Jobs</c>).</summary>
+/// <summary>The platform's own jobs; modules add theirs (<c>IModule.Jobs</c>).</summary>
 public static class PlatformJobs
 {
     /// <summary>Daily: sent outbox rows older than 7 days, expired idempotency keys.</summary>

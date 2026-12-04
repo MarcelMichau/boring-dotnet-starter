@@ -6,6 +6,7 @@
 - **Two projects per module**: `Starter.<Module>` (implementation, feature folders inside) + `Starter.<Module>.Contracts` (public surface).
 - **Expected failures are values, modelled with C# 15 unions** — no exceptions for control flow, no Result library.
 - **One Azure SQL database, one schema per module.**
+- **One explicit list of modules** (approved 2026-12-04): each module's entry point implements `IModule`, and `ModuleCatalog.All` in `src/Modules/Starter.Modules` lists each module once. The API, the Worker, the MigrationService and the AppHost reference only the catalog and loop over it; no host references a module directly. Registration stays explicit (one line per module, no assembly scanning), in one file instead of five.
 
 ## Solution layout
 
@@ -36,12 +37,13 @@ src/
     Starter.MigrationService/# applies every module's EF migrations, then exits
   BuildingBlocks/
     Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
-                             # ICurrentActor/IActorContext interfaces
-    Starter.Messaging/       # IntegrationEvent base, outbox/inbox entities + EF config, relay, processors, dispatcher
+                             # ICurrentActor/IActorContext interfaces, IIntegrationEvent
+    Starter.Messaging/       # outbox/inbox entities + EF config, relay, processors, dispatcher
     Starter.Modularity/      # IModule contract, AddApiPlatform, endpoint group + versioning helpers, permissions,
                              # error -> ProblemDetails mapping, idempotency + If-Match filters, ICurrentActor implementation,
                              # audit interceptor, feature-flag helpers, scheduled-job abstraction
   Modules/
+    Starter.Modules/         # the module catalog: ModuleCatalog.All, the one explicit list; the only project referencing modules
     Orders/
       Starter.Orders/            # the module: internal by default
       Starter.Orders.Contracts/  # public surface: integration events, permissions, IOrdersModule query API
@@ -68,13 +70,14 @@ See `design-testing.md` for what each test project covers.
 7. Each module's DbContext uses its own SQL schema. No cross-schema foreign keys or queries.
 8. BuildingBlocks contain no business concepts (rule of thumb: if two modules disagree about it, it doesn't belong there).
 9. `Starter.Api` does not reference the Azure Service Bus SDK.
-10. Every module referenced by a host is registered in that host (explicit registration safety net).
+10. Every module is listed once in `ModuleCatalog.All`, and hosts reach modules only through the catalog (explicit registration safety net).
 
 ## Module anatomy (Orders)
 
 ```
 Starter.Orders/
-  OrdersModule.cs            # public: AddOrders(builder), MapOrders(group), AddOrdersWorker(builder), jobs, messaging description
+  OrdersModule.cs            # public, implements IModule: name, messaging description, permissions, jobs, and the
+                             # AddApi/MapApi/AddWorker/AddJob/AddMigrations/AddWorkflows hooks
   OrdersOptions.cs           # bound to "Orders", source-generated validator, ValidateOnStart
   OrdersFeatures.cs          # feature-flag constants with [FeatureFlag(Owner, RemoveBy)]
   Domain/
@@ -165,7 +168,7 @@ Alternative considered: CSharpFunctionalExtensions `Result<T, Error>`. Rejected 
 See `design-messaging.md`. In short: domain events stay inside a module and transaction; integration events go outbox → Service Bus topic per module → subscription per consumer → inbox.
 
 ## Hosts
-- **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
+- **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module in `ModuleCatalog.All`, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
 - **Worker**: default mode is long-running (Service Bus processors, outbox relay, Durable Task worker, feature-flag refresh). Started as `job <name>` it runs one job and exits (scheduled jobs, `dlq-replay`, `smoke-test`, `audit-retention`, `audit-erase`).
 - **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay` and `audit-erase`. `smoke-test` is one scheduled job that the deploy workflow also starts on demand (S16).
 

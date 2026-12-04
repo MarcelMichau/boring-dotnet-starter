@@ -20,7 +20,15 @@
     <PackageReference Include="Microsoft.Identity.Web" />
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
+  <!--#if (workflows) -->
   <ItemGroup>
+    <!-- IModule.AddWorkflows takes the DurableTaskRegistry. -->
+    <PackageReference Include="Microsoft.DurableTask.Abstractions" />
+  </ItemGroup>
+  <!--#endif -->
+  <ItemGroup>
+    <!-- IModule describes a module's messaging (MessagingDescription). -->
+    <ProjectReference Include="..\Starter.Messaging\Starter.Messaging.csproj" />
     <ProjectReference Include="..\Starter.SharedKernel\Starter.SharedKernel.csproj" />
   </ItemGroup>
 </Project>

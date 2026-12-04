@@ -49,7 +49,7 @@ public static class ModuleDatabase
 
     /// <summary>
     /// Registers a DbContext whose migrations the MigrationService applies, in registration order
-    /// (<c>builder.AddOrdersMigrations()</c> calls this).
+    /// (a module's <c>IModule.AddMigrations</c> calls this).
     /// </summary>
     public static IHostApplicationBuilder AddMigrations<TContext>(this IHostApplicationBuilder builder) where TContext : DbContext
     {

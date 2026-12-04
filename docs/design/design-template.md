@@ -3,7 +3,7 @@
 Scope: how the starter is installed and instantiated with `dotnet new`, which choices are switchable, how new modules are added, the one-time setup scripts, and how the template itself is tested.
 
 ## Settled decisions
-- **Module registration is explicit**: `boring-module` prints the exact registration lines; an architecture test fails until every module referenced by a host is registered in it. No source generator.
+- **Module registration is explicit**: one line per module in `ModuleCatalog.All` (`src/Modules/Starter.Modules`), which every host and the AppHost loop over; `boring-module` prints that line, and an architecture test fails until every module is listed (approved 2026-12-04). No source generator.
 - **Switches**: `--sample-module`, `--workflows`, `--ci` only.
 - **The module template is generated into the repository** with the solution name already substituted.
 - **One-time setup ships as scripts written as .NET file-based apps** (`dotnet scripts/<name>.cs`, reference: https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps), so they're cross-platform and need nothing beyond the .NET SDK the template already requires (plus `gh` for the GitHub steps).
@@ -53,16 +53,11 @@ Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial mi
 dotnet new boring-module -n Billing --allow-scripts yes
 ```
 1. Add the four projects to `Acme.Shop.slnx` with a **run-script** post action: `dotnet sln Acme.Shop.slnx add --include-references false <the four projects>`. The built-in "add projects to solution" post action can't be used. `.slnx` detection works, but `dotnet sln add` defaults to `--include-references true`, and that fails (and saves nothing) whenever a referenced project, such as a building block, is already in a solution folder ([dotnet/sdk#53825](https://github.com/dotnet/sdk/issues/53825)). The post action can't pass the flag. Run-script post actions need `--allow-scripts yes`. Without it, `dotnet new` prompts, and with stdin closed (CI) it loops forever, so the README and template CI always pass it. `--allow-scripts no` skips the step and prints the exact command.
-2. Add project references from `Api`, `Worker`, `MigrationService` and `AppHost` with the built-in "add reference" post action: `targetFiles` = the existing host project, `reference` = the new module project with `applyFileRenamesToArgs: ["reference"]`. The processor first searches for a project file in the output folder and its parents, so the template must run from the repository root, where there is none. The AppHost reads the module (`Modules.cs`) but doesn't run it: one `<ProjectReference Update="..\..\Modules\**\*.csproj" IsAspireProjectResource="false" />` in its project file covers references added later. `ArchitectureTests` needs no reference: it loads the modules through the hosts (approved 2026-12-03, phase 7).
+2. Reference the module from the **module catalog** project (`src/Modules/Starter.Modules`) with the built-in "add reference" post action: `targetFiles` = the catalog project, `reference` = the new module project with `applyFileRenamesToArgs: ["reference"]`. The processor first searches for a project file in the output folder and its parents, so the template must run from the repository root, where there is none. The catalog is the only project that references modules: the hosts and the AppHost reference the catalog (the AppHost with `IsAspireProjectResource="false"`), so no host project changes (approved 2026-12-04).
 3. Restore.
-4. **Print the registration lines** to add, via the "display manual instructions" post action with `applyFileRenamesToManualInstructions: true`, so the real module name appears. Post-action arguments and instructions aren't substituted without these flags. The lines:
-   - Api: `builder.AddBilling()`, `api.MapBilling()`;
-   - Worker: `builder.AddBillingWorker()`, `workflows.AddBillingWorkflows()` (with `--workflows`), and the jobs loop in `Jobs/WorkerJobs.cs`;
-   - MigrationService: `builder.AddBillingMigrations()`;
-   - AppHost `Modules.cs`: `BillingModule.Messaging`, `.. BillingModule.Jobs`, `.. BillingPermissions.All`;
-   - then `UPDATE_SNAPSHOTS=1` for the contract tests (the OpenAPI document gains the module's endpoints).
+4. **Print the catalog line** to add, via the "display manual instructions" post action with `applyFileRenamesToManualInstructions: true`, so the real module name appears. Post-action arguments and instructions aren't substituted without these flags. The line is `new Acme.Shop.Billing.BillingModule(),` in `ModuleCatalog.All` (fully qualified, so it needs no `using`), then `UPDATE_SNAPSHOTS=1` for the contract tests (the OpenAPI document gains the module's endpoints).
 
-**Safety net**: architecture tests. Every module project referenced by a host has that host's own registration methods called: `Add<M>`/`Map<M>` in the Api, `Add<M>Worker` (plus `Add<M>Job` and `Add<M>Workflows` when declared) in the Worker, `Add<M>Migrations` in the MigrationService. Every module the AppHost references is listed in its `Modules.cs`. The tests fail with a message naming the missing line (approved 2026-12-03, phase 7).
+**Safety net**: architecture tests (approved 2026-12-04). Every module project in the `.slnx` is referenced by the catalog project; every module assembly has exactly one public `IModule` class, listed exactly once in `ModuleCatalog.All`, with a unique name; and no host project references a module directly. The tests fail with a message naming the line or command to add. A module's `IModule` hooks for the API, the Worker and the MigrationService have no default, so a module can't forget one; jobs and workflows are optional.
 
 ## Scripts (.NET file-based apps)
 ```
@@ -109,7 +104,7 @@ Run after `aspire destroy`. Deletes the environment's Entra app registrations by
   - TemplateVerifier 11.x ships no default directory verifier. We plug in a small in-repo one through its documented `WithCustomDirectoryVerifier` hook: it compares the scrubbed output with committed snapshot files using MSTest `Assert`, and `UPDATE_SNAPSHOTS=1` rewrites them. Gap filled: snapshot write/compare. The snapshot folder is excluded from `Compile`.
   - **Verify stays pinned at 28.12.0** (MIT, TemplateVerifier's minimum) through central transitive pinning, with a Dependabot ignore for `Verify*` ≥ 33. Verify 33+ and Verify.MSTest 33+ are under the Open Source Maintenance Fee EULA, and their build-time SponsorCheck fails builds without a declared sponsorship or exemption. That doesn't fit "no commercial-licence packages". 32.0.1 is the last MIT release.
   - Revisit if a future TemplateVerifier raises its Verify minimum to 33 or later: then drop TemplateVerifier and assert generated file lists directly.
-- `boring-module`: instantiate `boring --sample-module false`, add two modules, apply the printed registration lines, run the full suite; also assert the architecture test fails when a registration line is missing.
+- `boring-module`: instantiate `boring --sample-module false`, add two modules, apply the printed catalog line, run the full suite; also assert the architecture test fails when the catalog line is missing.
 - `bootstrap.cs --what-if` runs in CI against a fake configuration to keep its planning logic tested.
 
 ## Spikes

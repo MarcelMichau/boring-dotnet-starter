@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
 using Starter.Modularity.Jobs;
+using Starter.Modules;
 using Starter.SharedKernel;
 using Starter.Testing;
 
@@ -22,7 +23,7 @@ public sealed partial class ConventionRuleTests
         var violations = new List<string>();
         foreach (var module in SolutionAssemblies.InLayer(Layer.Module))
         {
-            var description = EntryPoint(module)?.GetProperty("Messaging", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as MessagingDescription;
+            var description = SolutionAssemblies.ModuleIn(module)?.Messaging;
             var handled = module.GetTypes()
                 .SelectMany(type => type.GetInterfaces())
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IIntegrationEventHandler<>))
@@ -66,7 +67,7 @@ public sealed partial class ConventionRuleTests
         using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
         using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
         // Each job builds its own host with only its own settings: the smoke test, the platform's and the modules' jobs.
-        string[] jobNames = ["smoke-test", .. PlatformJobs.All.Select(job => job.Name), .. ModuleJobs().Select(job => job.Name)];
+        string[] jobNames = ["smoke-test", .. PlatformJobs.All.Select(job => job.Name), .. ModuleCatalog.Jobs.Select(job => job.Name)];
         var jobs = jobNames.Select(job => HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", job])).ToList();
         IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
 
@@ -90,13 +91,6 @@ public sealed partial class ConventionRuleTests
 
         DependencyRuleTests.AssertNoViolations(violations, "Every options class is validated on start (rule 15).");
     }
-
-    /// <summary>Every module's job descriptions (<c>&lt;Module&gt;Module.Jobs</c>).</summary>
-    private static IEnumerable<JobDescription> ModuleJobs() => SolutionAssemblies.InLayer(Layer.Module)
-        .SelectMany(assembly => assembly.GetExportedTypes())
-        .Select(type => type.GetProperty("Jobs", BindingFlags.Public | BindingFlags.Static)?.GetValue(null))
-        .OfType<IEnumerable<JobDescription>>()
-        .SelectMany(jobs => jobs);
 
     /// <summary>Connection settings that let the hosts register their clients; nothing connects.</summary>
     private static readonly Dictionary<string, string?> FakeWiring = new()
@@ -218,9 +212,6 @@ public sealed partial class ConventionRuleTests
 
         DependencyRuleTests.AssertNoViolations(violations, "Aggregates are audited unless explicitly justified (rule 17).");
     }
-
-    private static Type? EntryPoint(Assembly module) =>
-        module.GetExportedTypes().SingleOrDefault(type => type.Name.EndsWith("Module", StringComparison.Ordinal) && type is { IsAbstract: true, IsSealed: true });
 
     private static string SubjectOf(Type eventType) =>
         eventType.GetProperty("Subject", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string

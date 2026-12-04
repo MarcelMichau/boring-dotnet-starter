@@ -30,27 +30,32 @@ printf 'using Microsoft.Extensions.Logging;\nnamespace %s.Modularity;\ninternal 
 dotnet build "src/BuildingBlocks/$NS.Modularity" 2>&1 | first_error
 rm -f "$f"
 
-echo "### 4. A module referenced by the Api but not registered (rule 10), then registered"
+echo "### 4. A module in the solution but not in the module catalog (rule 10), then referenced, then listed"
 m="src/Modules/Probe/$NS.Probe"
+catalog="src/Modules/$NS.Modules"
 mkdir -p "$m"
-printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>\n</Project>\n' > "$m/$NS.Probe.csproj"
-printf 'using Microsoft.Extensions.Hosting;\nnamespace %s.Probe;\npublic static class ProbeModule\n{\n    public static TBuilder AddProbe<TBuilder>(this TBuilder b) where TBuilder : IHostApplicationBuilder => b;\n    public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapProbe(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder e) => e;\n}\ninternal sealed class ProbeService;\n' "$NS" > "$m/ProbeModule.cs"
-cp "src/Hosts/$NS.Api/$NS.Api.csproj" /tmp/api.csproj.bak; cp "src/Hosts/$NS.Api/Program.cs" /tmp/program.cs.bak
-dotnet reference add "$m/$NS.Probe.csproj" --project "src/Hosts/$NS.Api/$NS.Api.csproj" >/dev/null
+cp "$NS.slnx" /tmp/slnx.bak; cp "$catalog/$NS.Modules.csproj" /tmp/catalog.csproj.bak; cp "$catalog/ModuleCatalog.cs" /tmp/catalog.cs.bak
+cp "src/Hosts/$NS.Api/$NS.Api.csproj" /tmp/api.csproj.bak
+printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <FrameworkReference Include="Microsoft.AspNetCore.App" />\n    <ProjectReference Include="../../../BuildingBlocks/%s.Modularity/%s.Modularity.csproj" />\n  </ItemGroup>\n</Project>\n' "$NS" "$NS" > "$m/$NS.Probe.csproj"
+printf 'using Microsoft.AspNetCore.Routing;\nusing Microsoft.Extensions.Hosting;\nusing %s.Messaging;\nusing %s.Modularity;\nnamespace %s.Probe;\npublic sealed class ProbeModule : IModule\n{\n    public string Name => "probe";\n    public MessagingDescription Messaging { get; } = new("probe", []);\n    public IReadOnlyList<string> Permissions => [];\n    public void AddApi(IHostApplicationBuilder builder) { }\n    public void MapApi(IEndpointRouteBuilder api) { }\n    public void AddWorker(IHostApplicationBuilder builder) { }\n    public void AddMigrations(IHostApplicationBuilder builder) { }\n}\ninternal sealed class ProbeService;\n' "$NS" "$NS" "$NS" > "$m/ProbeModule.cs"
+dotnet sln "$NS.slnx" add --include-references false "$m/$NS.Probe.csproj" >/dev/null
 arch_test() { dotnet test --project "tests/$NS.ArchitectureTests" 2>&1; }
-arch_test | grep -E "failed Hosts_|references .*never calls|total:|failed:" | head -6
-echo "--- after adding builder.AddProbe(); only"
-sed -i "/^builder.AddApiPlatform();/a builder.AddProbe();" "src/Hosts/$NS.Api/Program.cs"
-sed -i "1i using $NS.Probe;" "src/Hosts/$NS.Api/Program.cs"
-arch_test | grep -E "never maps|total:|failed:" | head -3
-echo "--- after also adding api.MapProbe(); (registration passes; the probe still has no audit endpoint, rule 12)"
-sed -i "/^var api = app.MapApi();/a api.MapProbe();" "src/Hosts/$NS.Api/Program.cs"
+arch_test | grep -E "failed ModuleProjects|isn't referenced by the module catalog|failed:" | head -3
+echo "--- after referencing it from the catalog only"
+dotnet reference add "$m/$NS.Probe.csproj" --project "$catalog/$NS.Modules.csproj" >/dev/null
+arch_test | grep -E "failed ModuleCatalog|isn't in ModuleCatalog.All|failed:" | head -3
+echo "--- after also listing it in ModuleCatalog.All (registration passes; the probe still has no audit endpoint, rule 12)"
+sed -i "/^    \[$/a\        new $NS.Probe.ProbeModule()," "$catalog/ModuleCatalog.cs"
 arch_test | grep -E "^failed |no GET .../audit|total:|failed:" | head -4
 echo "### 5. A public non-entry-point type in a module (rule 6)"
 sed -i 's/^internal sealed class ProbeService;/public sealed class ProbeService;/' "$m/ProbeModule.cs"
 arch_test | grep -E "failed ModuleTypes|ProbeService|failed:" | head -4
-cp /tmp/api.csproj.bak "src/Hosts/$NS.Api/$NS.Api.csproj"; cp /tmp/program.cs.bak "src/Hosts/$NS.Api/Program.cs"
-rm -rf src/Modules/Probe /tmp/api.csproj.bak /tmp/program.cs.bak
+echo "### 5b. A host referencing a module directly (rule 10)"
+dotnet reference add "$m/$NS.Probe.csproj" --project "src/Hosts/$NS.Api/$NS.Api.csproj" >/dev/null
+arch_test | grep -E "failed Hosts_ReferenceModuleProjects|references src/Modules/Probe|failed:" | head -3
+cp /tmp/slnx.bak "$NS.slnx"; cp /tmp/catalog.csproj.bak "$catalog/$NS.Modules.csproj"; cp /tmp/catalog.cs.bak "$catalog/ModuleCatalog.cs"
+cp /tmp/api.csproj.bak "src/Hosts/$NS.Api/$NS.Api.csproj"
+rm -rf src/Modules/Probe /tmp/slnx.bak /tmp/catalog.csproj.bak /tmp/catalog.cs.bak /tmp/api.csproj.bak
 dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
 
 o="src/Modules/Orders/$NS.Orders"

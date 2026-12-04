@@ -113,7 +113,7 @@ Configuration, flags, audit, telemetry, registration:
 16. Every feature-flag constant has `[FeatureFlag(Owner, RemoveBy)]`, and **the build fails once a `RemoveBy` date has passed**.
 17. Every aggregate root implements `IAuditable` or is marked `[NotAudited]` with justification.
 18. Custom meters/activity sources are named `Starter.*`; metric tags come from an allow-list per meter.
-19. Every module referenced by a host is registered in that host (fails with the missing line).
+19. Every module project is referenced by the module catalog and listed once in `ModuleCatalog.All`, and no host references a module directly (fails with the missing line).
 
 API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyzers**: `DateTime.Now/UtcNow` (use `TimeProvider`), `Task.Result`/`.Wait()`, EF `UseInMemoryDatabase`, and `IsDevelopment()`/`IsProduction()`/`IsEnvironment()` outside Hosts. Logging analyzers CA1848/CA2254 as errors.
 

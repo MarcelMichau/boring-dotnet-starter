@@ -60,54 +60,12 @@
       "continueOnError": true
     },
     {
-      "id": "reference-from-api",
-      "description": "Reference the module from the API.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.Api/Starter.Api.csproj'" } ],
+      "id": "reference-from-catalog",
+      "description": "Reference the module from the module catalog, the only project that references modules.",
+      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Modules/Starter.Modules/Starter.Modules.csproj'" } ],
       "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
       "args": {
-        "targetFiles": [ "src/Hosts/Starter.Api/Starter.Api.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-worker",
-      "description": "Reference the module from the Worker.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.Worker/Starter.Worker.csproj'" } ],
-      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
-      "args": {
-        "targetFiles": [ "src/Hosts/Starter.Worker/Starter.Worker.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-migrations",
-      "description": "Reference the module from the MigrationService.",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.MigrationService/Starter.MigrationService.csproj'" } ],
-      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
-      "args": {
-        "targetFiles": [ "src/Hosts/Starter.MigrationService/Starter.MigrationService.csproj" ],
-        "referenceType": "project",
-        "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
-      },
-      "applyFileRenamesToArgs": [ "reference" ],
-      "applyFileRenamesToManualInstructions": true,
-      "continueOnError": true
-    },
-    {
-      "id": "reference-from-apphost",
-      "description": "Reference the module from the AppHost (its messaging, jobs and permissions; not run).",
-      "manualInstructions": [ { "text": "Run 'dotnet reference add src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj --project src/Hosts/Starter.AppHost/Starter.AppHost.csproj'" } ],
-      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
-      "args": {
-        "targetFiles": [ "src/Hosts/Starter.AppHost/Starter.AppHost.csproj" ],
+        "targetFiles": [ "src/Modules/Starter.Modules/Starter.Modules.csproj" ],
         "referenceType": "project",
         "reference": "src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj"
       },
@@ -125,10 +83,10 @@
     },
     {
       "id": "register",
-      "description": "Register the module in each host. The architecture tests fail until every line is in.",
+      "description": "List the module in the module catalog. The architecture tests fail until it is.",
       "manualInstructions": [
         {
-          "text": "Register ModuleName in each host (the architecture tests fail until you do):\n  src/Hosts/Starter.Api/Program.cs: using Starter.ModuleName;  builder.AddModuleName();  api.MapModuleName();\n  src/Hosts/Starter.Worker/Program.cs: using Starter.ModuleName;  builder.AddModuleNameWorker();\n      and, where the Worker calls builder.AddWorkflows(workflows => { ... }): workflows.AddModuleNameWorkflows();\n  src/Hosts/Starter.Worker/Jobs/WorkerJobs.cs, in Registrations() before 'return jobs;':\n      foreach (var job in ModuleNameModule.Jobs) { jobs[job.Name] = builder => builder.AddModuleNameJob(job.Name); }\n  src/Hosts/Starter.MigrationService/Program.cs: using Starter.ModuleName;  builder.AddModuleNameMigrations();\n  src/Hosts/Starter.AppHost/Modules.cs: using Starter.ModuleName; using Starter.ModuleName.Contracts;\n      ModuleNameModule.Messaging,  .. ModuleNameModule.Jobs,  .. ModuleNamePermissions.All,  (one line in each list)\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests"
+          "text": "List ModuleName in the module catalog (the architecture tests fail until you do). In src/Modules/Starter.Modules/ModuleCatalog.cs, add to ModuleCatalog.All:\n        new Starter.ModuleName.ModuleNameModule(),\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests"
         }
       ],
       "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",

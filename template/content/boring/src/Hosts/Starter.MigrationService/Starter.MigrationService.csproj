@@ -15,9 +15,8 @@
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
   </ItemGroup>
-  <!--#if (sampleModule) -->
   <ItemGroup>
-    <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" />
+    <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->
+    <ProjectReference Include="..\..\Modules\Starter.Modules\Starter.Modules.csproj" />
   </ItemGroup>
-  <!--#endif -->
 </Project>

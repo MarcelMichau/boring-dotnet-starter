@@ -31,7 +31,9 @@
     <Project Path="src/Hosts/Starter.ServiceDefaults/Starter.ServiceDefaults.csproj" />
     <Project Path="src/Hosts/Starter.Worker/Starter.Worker.csproj" />
   </Folder>
-  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Starter.Modules/Starter.Modules.csproj" />
+  </Folder>
   <!--#if (sampleModule) -->
   <Folder Name="/src/Modules/Orders/">
     <Project Path="src/Modules/Orders/Starter.Orders.Contracts/Starter.Orders.Contracts.csproj" />

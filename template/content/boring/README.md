@@ -93,11 +93,12 @@ integration tests). The module starts with:
 The template then:
 
 1. adds the four projects to the solution;
-2. references the module from the API, the Worker, the MigrationService and the AppHost;
+2. references the module from the module catalog, `src/Modules/Starter.Modules`;
 3. restores;
-4. prints the registration lines to add to each host.
+4. prints the line to add to `ModuleCatalog.All` in `src/Modules/Starter.Modules/ModuleCatalog.cs`.
 
-The architecture tests fail, naming the missing line, until the module is registered everywhere. Then accept the new
+The catalog is the one list of modules: the API, the Worker, the MigrationService and the AppHost loop over it. The
+architecture tests fail, naming the missing line, until the module is listed. Then accept the new
 OpenAPI document as above, and commit the new projects with the hosts' and tests' updated `packages.lock.json` files:
 CI restores in locked mode.
 

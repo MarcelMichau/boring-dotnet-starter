@@ -33,6 +33,7 @@
   <ItemGroup Label="Workflows">
     <!-- Durable Task Scheduler (S13): the emulator resource lives in Aspire's Azure Functions hosting package. -->
     <PackageVersion Include="Aspire.Hosting.Azure.Functions" Version="17.0.0" />
+    <PackageVersion Include="Microsoft.DurableTask.Abstractions" Version="1.28.0" />
     <PackageVersion Include="Microsoft.DurableTask.Client" Version="1.28.0" />
     <PackageVersion Include="Microsoft.DurableTask.Client.AzureManaged" Version="1.28.0" />
     <PackageVersion Include="Microsoft.DurableTask.Worker" Version="1.28.0" />

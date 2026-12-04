@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The module catalog: the one explicit list of modules (ModuleCatalog.All). The API, the Worker, the MigrationService
+    and the AppHost reference this project and loop over the list; none of them references a module directly
+    (architecture tests). `dotnet new boring-module` adds the new module's reference here and prints its catalog line.
+  -->
+  <PropertyGroup>
+    <!-- Not a module: its own layer, which only hosts may reference. -->
+    <ArchitectureLayer>ModuleCatalog</ArchitectureLayer>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+  </ItemGroup>
+  <!--#if (sampleModule) -->
+  <ItemGroup>
+    <ProjectReference Include="..\Orders\Starter.Orders\Starter.Orders.csproj" />
+  </ItemGroup>
+  <!--#endif -->
+</Project>

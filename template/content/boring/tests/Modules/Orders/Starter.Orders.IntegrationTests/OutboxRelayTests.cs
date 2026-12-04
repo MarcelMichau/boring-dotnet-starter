@@ -35,7 +35,7 @@ public sealed class OutboxRelayTests
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{SqlServerFixture.DatabaseName}"] = s_connectionString });
-        builder.AddOrdersWorker();
+        new OrdersModule().AddWorker(builder);
         s_worker = builder.Build();
 
         await using var scope = s_worker.Services.CreateAsyncScope();
@@ -120,8 +120,8 @@ public sealed class OutboxRelayTests
     }
 
     private static OutboxRelay<OrdersDbContext> Relay() => new(
-        OrdersModule.Name,
-        OrdersModule.Name,
+        new OrdersModule().Name,
+        new OrdersModule().Name,
         new UnusedClient(),
         s_worker.Services.GetRequiredService<IServiceScopeFactory>(),
         Options.Create(new MessagingOptions { RelayBatchSize = 50 }),

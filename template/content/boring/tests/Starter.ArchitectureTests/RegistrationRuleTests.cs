@@ -1,128 +1,83 @@
-using System.Reflection;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
+using Starter.Modularity;
+using Starter.Modules;
 
 namespace Starter.ArchitectureTests;
 
 /// <summary>
-/// Rule 10 (design-solution-layout.md) / rule 19 (design-testing.md): every module a host references is registered
-/// in that host. Registration is explicit (no assembly scanning), so a forgotten line would silently leave a
-/// module's endpoints, consumers or migrations out. This test fails and names the missing line.
+/// Rule 10 (design-solution-layout.md) / rule 19 (design-testing.md): every module is part of the application through
+/// the module catalog, and only through it. Registration is explicit (one <c>ModuleCatalog.All</c> line per module, no
+/// assembly scanning), so a forgotten line would silently leave a module's endpoints, consumers, jobs, migrations,
+/// topic and permissions out. These tests fail and name what to add.
 /// </summary>
-/// <remarks>
-/// Gap filled: ArchUnitNET doesn't see calls made from top-level statements (the compiler-generated <c>Main</c>),
-/// which is where hosts register modules. So this rule reads the host assembly's member references directly
-/// with System.Reflection.Metadata.
-/// </remarks>
 [TestClass]
 public sealed class RegistrationRuleTests
 {
+    private static readonly string s_catalogFile = $"src/Modules/{SolutionAssemblies.CatalogProjectName}/ModuleCatalog.cs";
+
+    // Every module project in the solution is referenced by the catalog project, so its assembly is there to list.
     [TestMethod]
-    public void Hosts_ReferencedModules_AreRegistered()
+    public void ModuleProjects_InTheSolution_AreReferencedByTheCatalog()
     {
-        var violations = new List<string>();
+        var catalog = SolutionAssemblies.RepositoryRoot.EnumerateFiles($"{SolutionAssemblies.CatalogProjectName}.csproj", SearchOption.AllDirectories).Single();
+        var referenced = SolutionAssemblies.ModuleProjectReferences(catalog);
 
-        foreach (var host in SolutionAssemblies.InLayer(Layer.Host))
-        {
-            var hostName = SolutionAssemblies.NameOf(host);
-            var role = hostName[(SolutionAssemblies.RootNamespace.Length + 1)..];
+        var violations = SolutionAssemblies.ModuleProjectsInSolution()
+            .Except(referenced, StringComparer.OrdinalIgnoreCase)
+            .Select(project => $"{project} isn't referenced by the module catalog. Run " +
+                               $"`dotnet reference add {project} --project src/Modules/{SolutionAssemblies.CatalogProjectName}`.")
+            .ToList();
 
-            foreach (var moduleProject in SolutionAssemblies.ModuleProjectReferences(host))
-            {
-                var module = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, moduleProject + ".dll"));
-                var entryPoint = module.GetExportedTypes()
-                    .SingleOrDefault(type => type.Name.EndsWith("Module", StringComparison.Ordinal) && type.IsAbstract && type.IsSealed);
-                if (entryPoint is null)
-                {
-                    violations.Add($"{moduleProject} has no public static *Module entry point class.");
-                    continue;
-                }
-
-                var moduleName = entryPoint.Name[..^"Module".Length];
-                var declared = entryPoint.GetMethods(BindingFlags.Public | BindingFlags.Static).Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-                var registrations = RegistrationsFor(role, moduleName).Where(registration => declared.Contains(registration.Method)).ToList();
-                if (registrations.Count == 0)
-                {
-                    violations.Add($"{hostName} references {moduleProject}, but {entryPoint.Name} has no registration method for it " +
-                        $"({string.Join(", ", RegistrationsFor(role, moduleName).Select(registration => registration.Method))}).");
-                    continue;
-                }
-
-                var called = MethodsCalledOn(host, entryPoint);
-                foreach (var (method, line) in registrations.Where(registration => !called.Contains(registration.Method)))
-                {
-                    var verb = method.StartsWith("Map", StringComparison.Ordinal) ? "never maps its endpoints" : $"never calls {entryPoint.Name}.{method}";
-                    violations.Add($"{hostName} references {moduleProject} but {verb}. Add {line} " +
-                        "(the lines `dotnet new boring-module` printed).");
-                }
-            }
-        }
-
-        DependencyRuleTests.AssertNoViolations(violations, "Every module referenced by a host is registered in that host (rule 10).");
+        DependencyRuleTests.AssertNoViolations(violations, "Every module project is referenced by the module catalog (rule 10).");
     }
 
+    // Every module has one entry point, listed once in ModuleCatalog.All; listing one twice would register it twice.
     [TestMethod]
-    public void AppHost_ReferencedModules_AreListedInModulesCs()
+    public void ModuleCatalog_ListsEveryModule_ExactlyOnce()
     {
-        // The AppHost isn't loaded here (it's an Aspire app, not a library), so this reads its project file and Modules.cs.
-        var name = $"{SolutionAssemblies.RootNamespace}.AppHost";
-        var project = SolutionAssemblies.RepositoryRoot.EnumerateFiles($"{name}.csproj", SearchOption.AllDirectories).Single();
-        var modules = File.ReadAllText(Path.Combine(project.DirectoryName!, "Modules.cs"));
         var violations = new List<string>();
-
-        foreach (var moduleProject in SolutionAssemblies.ModuleProjectReferences(project))
+        foreach (var module in SolutionAssemblies.InLayer(Layer.Module))
         {
-            var moduleName = moduleProject[(SolutionAssemblies.RootNamespace.Length + 1)..];
-            foreach (var entry in new[] { $"{moduleName}Module.Messaging", $"{moduleName}Module.Jobs", $"{moduleName}Permissions.All" })
+            var entryPoints = module.GetExportedTypes().Where(type => type.IsAssignableTo(typeof(IModule)) && !type.IsAbstract).ToList();
+            if (entryPoints.Count != 1)
             {
-                if (!modules.Contains(entry, StringComparison.Ordinal))
-                {
-                    violations.Add($"{name} references {moduleProject} but Modules.cs doesn't list {entry}. Add it to its list " +
-                        "(the lines `dotnet new boring-module` printed).");
-                }
-            }
-        }
-
-        DependencyRuleTests.AssertNoViolations(violations, "Every module the AppHost references is listed in Modules.cs (rule 10).");
-    }
-
-    /// <summary>The entry-point methods a host calls for a module, and the line that calls each (only those the module declares count).</summary>
-    private static IEnumerable<(string Method, string Line)> RegistrationsFor(string host, string module) => host switch
-    {
-        "Api" => [($"Add{module}", $"`builder.Add{module}();` to the Api's Program.cs"), ($"Map{module}", $"`api.Map{module}();` to the Api's Program.cs")],
-        "Worker" =>
-        [
-            ($"Add{module}Worker", $"`builder.Add{module}Worker();` to the Worker's Program.cs"),
-            ($"Add{module}Job", $"`foreach (var job in {module}Module.Jobs) {{ jobs[job.Name] = builder => builder.Add{module}Job(job.Name); }}` to the Worker's Jobs/WorkerJobs.cs"),
-            ($"Add{module}Workflows", $"`workflows.Add{module}Workflows();` to the Worker's builder.AddWorkflows(...) in Program.cs"),
-        ],
-        "MigrationService" => [($"Add{module}Migrations", $"`builder.Add{module}Migrations();` to the MigrationService's Program.cs")],
-        _ => [($"Add{module}", $"`builder.Add{module}();` to the {host}'s Program.cs")],
-    };
-
-    /// <summary>Names of the methods of <paramref name="type"/> that <paramref name="assembly"/> references.</summary>
-    private static HashSet<string> MethodsCalledOn(Assembly assembly, Type type)
-    {
-        using var stream = File.OpenRead(assembly.Location);
-        using var pe = new PEReader(stream);
-        var metadata = pe.GetMetadataReader();
-
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var handle in metadata.MemberReferences)
-        {
-            var member = metadata.GetMemberReference(handle);
-            if (member.Parent.Kind != HandleKind.TypeReference)
-            {
+                violations.Add($"{SolutionAssemblies.NameOf(module)} has {entryPoints.Count} public IModule classes; a module has exactly one entry point.");
                 continue;
             }
 
-            var parent = metadata.GetTypeReference((TypeReferenceHandle)member.Parent);
-            if (metadata.GetString(parent.Name) == type.Name && metadata.GetString(parent.Namespace) == type.Namespace)
+            var entryPoint = entryPoints[0];
+            var listed = ModuleCatalog.All.Count(listedModule => listedModule.GetType() == entryPoint);
+            if (listed == 0)
             {
-                names.Add(metadata.GetString(member.Name));
+                violations.Add($"{entryPoint.FullName} isn't in ModuleCatalog.All. Add `new {entryPoint.FullName}(),` to {s_catalogFile} " +
+                               "(the line `dotnet new boring-module` printed).");
+            }
+            else if (listed > 1)
+            {
+                violations.Add($"{entryPoint.FullName} is in ModuleCatalog.All {listed} times; list it once.");
             }
         }
 
-        return names;
+        violations.AddRange(ModuleCatalog.All
+            .GroupBy(module => module.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => $"{string.Join(" and ", group.Select(module => module.GetType().Name))} share the name '{group.Key}' " +
+                             "(their schema, topic and subscription name)."));
+
+        DependencyRuleTests.AssertNoViolations(violations, "Every module is listed once in ModuleCatalog.All (rule 10).");
+    }
+
+    // Hosts reach modules through the catalog only, so there is one list to keep complete, not one per host.
+    [TestMethod]
+    public void Hosts_ReferenceModuleProjects_Never()
+    {
+        var violations = SolutionAssemblies.RepositoryRoot.EnumerateDirectories("src").Single()
+            .EnumerateDirectories("Hosts").Single()
+            .EnumerateFiles("*.csproj", SearchOption.AllDirectories)
+            .SelectMany(host => SolutionAssemblies.ModuleProjectReferences(host)
+                .Select(module => $"{host.Name} references {module} directly. Remove the reference: hosts get every module " +
+                                  $"through src/Modules/{SolutionAssemblies.CatalogProjectName}."))
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Hosts reference modules through the module catalog only (rule 10).");
     }
 }

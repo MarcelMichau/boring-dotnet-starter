@@ -1,8 +1,6 @@
 using Starter.MigrationService;
 using Starter.Modularity.Persistence;
-//#if (sampleModule)
-using Starter.Orders;
-//#endif
+using Starter.Modules;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -10,9 +8,10 @@ builder.AddServiceDefaults();
 builder.AddPlatformMigrations();  // the platform schema (idempotency records) first
 builder.Services.AddHostedService<MigrationRunner>();
 
-// Modules: one explicit line per module (`dotnet new boring-module` prints it).
-//#if (sampleModule)
-builder.AddOrdersMigrations();
-//#endif
+// Modules: every module in ModuleCatalog.All, in its order, after the platform schema.
+foreach (var module in ModuleCatalog.All)
+{
+    module.AddMigrations(builder);
+}
 
 builder.Build().Run();

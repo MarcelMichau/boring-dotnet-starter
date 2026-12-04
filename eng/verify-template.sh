@@ -30,7 +30,7 @@ dotnet new install "$PKG" 2>&1 | grep -E "Success|boring|error" || exit 1
 case_failed() { fail=1; failed_cases+=("$1"); }
 
 # Adds Billing (with the example feature) and, unless told otherwise, Inventory with the generated module template,
-# applies the registration lines it printed, and accepts the new OpenAPI document.
+# applies the catalog line it printed, and accepts the new OpenAPI document.
 add_modules() {
   local modules=("$@")
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
@@ -39,12 +39,10 @@ add_modules() {
     local name="${spec%%:*}" extra=()
     [ "$spec" != "$name" ] && extra=(--with-example)
     if ! dotnet new boring-module -n "$name" "${extra[@]}" --allow-scripts yes > "module-$name.log" 2>&1; then cat "module-$name.log"; return 1; fi
-    grep -qE "added to the solution" "module-$name.log" && grep -c "added to the project" "module-$name.log" | sed "s/^/--- $name: host references added: /"
-    # The printed registration lines must be the ones register-module.py applies.
-    for line in "builder.Add$name();" "api.Map$name();" "builder.Add${name}Worker();" "builder.Add${name}Migrations();" \
-                "${name}Module.Messaging," ".. ${name}Module.Jobs," ".. ${name}Permissions.All," "builder.Add${name}Job(job.Name);"; do
-      grep -qF "$line" "module-$name.log" || { echo "--- $name: the printed instructions lack $line"; cat "module-$name.log"; return 1; }
-    done
+    grep -qE "added to the solution" "module-$name.log" && grep -c "added to the project" "module-$name.log" | sed "s/^/--- $name: catalog references added: /"
+    # The printed catalog line must be the one register-module.py applies.
+    grep -qF "new Acme.Shop.$name.${name}Module()," "module-$name.log" \
+      || { echo "--- $name: the printed instructions lack the catalog line"; cat "module-$name.log"; return 1; }
     python3 "$REPO/eng/register-module.py" . Acme.Shop "$name" || return 1
   done
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
@@ -54,19 +52,17 @@ add_modules() {
   UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests --no-build > module-contracts.log 2>&1 || { tail -30 module-contracts.log; return 1; }
 }
 
-# A missing registration line fails the architecture tests with a message naming it (design-template.md).
+# A missing catalog line fails the architecture tests with a message naming it (design-template.md).
 check_missing_registration() {
   local name="$1"
-  for probe in "builder.Add${name}Worker();" "        ${name}Module.Messaging,"; do
-    local file; file="$(grep -rlF --include=Program.cs --include=Modules.cs "$probe" src/Hosts)"
-    cp "$file" "$file.bak"
-    grep -vF "$probe" "$file.bak" > "$file"
-    if dotnet test --project tests/Acme.Shop.ArchitectureTests > missing.log 2>&1; then
-      echo "--- removing '$probe' from $file did not fail the architecture tests"; mv "$file.bak" "$file"; return 1
-    fi
-    grep -E "references Acme.Shop.$name" missing.log | head -1 | sed 's/^ *- */--- missing line caught: /' | cut -c1-170
-    mv "$file.bak" "$file"; touch "$file"   # newer than the build, so the next build sees the restored file
-  done
+  local file="src/Modules/Acme.Shop.Modules/ModuleCatalog.cs" probe="new Acme.Shop.$name.${name}Module(),"
+  cp "$file" "$file.bak"
+  grep -vF "$probe" "$file.bak" > "$file"
+  if dotnet test --project tests/Acme.Shop.ArchitectureTests > missing.log 2>&1; then
+    echo "--- removing '$probe' from $file did not fail the architecture tests"; mv "$file.bak" "$file"; return 1
+  fi
+  grep -F "isn't in ModuleCatalog.All" missing.log | head -1 | sed 's/^ *- */--- missing line caught: /' | cut -c1-170
+  mv "$file.bak" "$file"; touch "$file"   # newer than the build, so the next build sees the restored file
   dotnet build Acme.Shop.slnx -v q > /dev/null 2>&1
 }
 

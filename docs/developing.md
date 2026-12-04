@@ -26,7 +26,7 @@ The module template under `templates/module/` isn't in the solution. Its `Module
 Before committing, run:
 
 - `eng/verify-template.sh <work dir outside the repository> [case ...]`. It packs and installs the template, then creates every switch combination. Each one must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
-  - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed lines with `eng/register-module.py`. They then run everything again and check that a missing registration line fails the architecture tests.
+  - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed catalog line with `eng/register-module.py`. They then run everything again and check that a missing catalog line fails the architecture tests.
   - `VERIFY_INFRA=1` adds `aspire publish` for dev and prod, PSRule for Azure, and actionlint. These need pwsh with the PSRule modules, and actionlint or Docker.
   - Template CI runs one case per job.
 - `dotnet test --project template/tests/Boring.Templates.Tests`. It compares the generated file tree, and the files the switches shape, with `Snapshots/`. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.

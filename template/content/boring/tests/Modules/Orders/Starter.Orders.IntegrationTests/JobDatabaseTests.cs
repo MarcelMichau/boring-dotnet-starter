@@ -148,7 +148,7 @@ public sealed class JobDatabaseTests
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
-        builder.AddOrdersJob(name);
+        new OrdersModule().AddJob(builder, name);
         using var host = builder.Build();
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IActorContext>().Use(new Actor(name, ActorType.System));

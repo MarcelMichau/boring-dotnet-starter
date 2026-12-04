@@ -98,7 +98,7 @@ public static class ApiPlatform
     }
 
     /// <summary>
-    /// The versioned route group every module maps its endpoints into (<c>api.MapOrders()</c>): <c>/v{version}</c>,
+    /// The versioned route group every module maps its endpoints into (<c>IModule.MapApi</c>): <c>/v{version}</c>,
     /// an authenticated caller and the per-caller rate limit.
     /// </summary>
     public static RouteGroupBuilder MapApi(this IEndpointRouteBuilder endpoints)

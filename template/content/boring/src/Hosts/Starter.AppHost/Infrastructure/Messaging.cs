@@ -45,7 +45,7 @@ internal static class Messaging
             if (!topics.TryGetValue(subscription.Topic, out var topic))
             {
                 throw new InvalidOperationException(
-                    $"Subscription '{subscription.Name}' is on topic '{subscription.Topic}', which no registered module publishes. Register the publishing module in Modules.cs.");
+                    $"Subscription '{subscription.Name}' is on topic '{subscription.Topic}', which no registered module publishes. List the publishing module in ModuleCatalog.All.");
             }
 
             topic.AddServiceBusSubscription(SubscriptionResourceName(subscription), subscription.Name)

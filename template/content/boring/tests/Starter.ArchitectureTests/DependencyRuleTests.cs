@@ -27,9 +27,10 @@ public sealed class DependencyRuleTests
             buildingBlocks);
 
         Assert.AreEqual(1, SolutionAssemblies.InLayer(Layer.ServiceDefaults).Count());
+        Assert.AreEqual(1, SolutionAssemblies.InLayer(Layer.ModuleCatalog).Count());
     }
 
-    // Rule 1: Hosts may reference BuildingBlocks and Modules. Nothing references a Host.
+    // Rule 1: Hosts may reference BuildingBlocks and the module catalog. Nothing references a Host.
     [TestMethod]
     public void Hosts_ReferencedBySolutionAssembly_NeverHappens()
     {
@@ -42,18 +43,19 @@ public sealed class DependencyRuleTests
         AssertNoViolations(violations, "Nothing may reference a host (rule 1).");
     }
 
-    // Rule 1 (other half): a host references only building blocks, modules, contracts and the service defaults.
+    // Rule 1 (other half): a host references only building blocks, the module catalog, contracts and the service
+    // defaults: modules come through the catalog (rule 10), never directly.
     [TestMethod]
-    public void Hosts_References_OnlyBuildingBlocksModulesAndServiceDefaults()
+    public void Hosts_References_OnlyBuildingBlocksTheCatalogAndServiceDefaults()
     {
-        Layer[] allowed = [Layer.BuildingBlock, Layer.Module, Layer.ModuleContracts, Layer.ServiceDefaults];
+        Layer[] allowed = [Layer.BuildingBlock, Layer.ModuleCatalog, Layer.ModuleContracts, Layer.ServiceDefaults];
         var violations = SolutionAssemblies.InLayer(Layer.Host)
             .SelectMany(host => ReferencedLayers(host)
                 .Where(reference => !allowed.Contains(reference.Layer))
                 .Select(reference => $"{SolutionAssemblies.NameOf(host)} references {reference.Name} ({reference.Layer})"))
             .ToList();
 
-        AssertNoViolations(violations, "Hosts may reference building blocks, modules and the service defaults only (rule 1).");
+        AssertNoViolations(violations, "Hosts may reference building blocks, the module catalog and the service defaults only (rule 1).");
     }
 
     // The service defaults are for hosts only.
@@ -68,6 +70,20 @@ public sealed class DependencyRuleTests
             .ToList();
 
         AssertNoViolations(violations, "Only hosts may reference the service defaults.");
+    }
+
+    // The module catalog is for hosts only: a module or building block referencing it would reference every module.
+    [TestMethod]
+    public void ModuleCatalog_ReferencedByNonHost_NeverHappens()
+    {
+        var violations = SolutionAssemblies.Layers
+            .Where(pair => pair.Value is not Layer.Host)
+            .SelectMany(pair => ReferencedLayers(pair.Key)
+                .Where(reference => reference.Layer == Layer.ModuleCatalog)
+                .Select(reference => $"{SolutionAssemblies.NameOf(pair.Key)} references {reference.Name}"))
+            .ToList();
+
+        AssertNoViolations(violations, "Only hosts may reference the module catalog.");
     }
 
     // Rule 2: a module may reference another module's .Contracts only, never its implementation project.

@@ -26,21 +26,14 @@
   <!--#endif -->
   <ItemGroup>
     <!--
-      Read, not run: the modules' messaging descriptions and permission constants (Modules.cs) become the Service Bus
-      topology and the Entra app registration. IsAspireProjectResource=false keeps them out of the resource model.
+      Read, not run: the module catalog's messaging descriptions, jobs and permissions become the Service Bus topology,
+      the Container Apps Jobs and the Entra app registration. IsAspireProjectResource=false keeps these projects out of
+      the resource model.
     -->
     <!-- SharedSettings: the same helper the tests use, so the hosts get exactly what the tests load. -->
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" IsAspireProjectResource="false" />
-  </ItemGroup>
-  <!--#if (sampleModule) -->
-  <ItemGroup>
-    <ProjectReference Include="..\..\Modules\Orders\Starter.Orders\Starter.Orders.csproj" IsAspireProjectResource="false" />
-  </ItemGroup>
-  <!--#endif -->
-  <ItemGroup>
-    <!-- Modules added later (`dotnet new boring-module` references them from here) are read, not run, too. -->
-    <ProjectReference Update="..\..\Modules\**\*.csproj" IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\Modules\Starter.Modules\Starter.Modules.csproj" IsAspireProjectResource="false" />
   </ItemGroup>
 </Project>

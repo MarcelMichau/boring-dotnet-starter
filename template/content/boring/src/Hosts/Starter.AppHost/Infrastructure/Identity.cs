@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.Azure.AppContainers;
+using Starter.Modules;
 
 namespace Starter.AppHost.Infrastructure;
 
@@ -33,7 +34,7 @@ internal static class Identity
         }
 
         var environmentName = profile.Name.ToLowerInvariant();
-        var permissions = JsonSerializer.Serialize(Modules.Permissions.Select(permission =>
+        var permissions = JsonSerializer.Serialize(ModuleCatalog.Permissions.Select(permission =>
             new { scope = permission, appRole = Starter.Modularity.Permissions.AppRoleFor(permission) }));
 
         var entra = builder.AddBicepTemplate("entra", "Infrastructure/Bicep/entra.bicep")

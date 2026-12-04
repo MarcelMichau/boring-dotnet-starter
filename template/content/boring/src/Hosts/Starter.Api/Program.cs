@@ -1,8 +1,6 @@
 using Starter.Modularity;
 using Starter.Modularity.Features;
-//#if (sampleModule)
-using Starter.Orders;
-//#endif
+using Starter.Modules;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,10 +8,11 @@ builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, s
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
                                   // idempotency store, rate limits, timeouts
 
-// Modules: one explicit line per module (`dotnet new boring-module` prints it).
-//#if (sampleModule)
-builder.AddOrders();
-//#endif
+// Modules: every module in ModuleCatalog.All (src/Modules/Starter.Modules), the one explicit list.
+foreach (var module in ModuleCatalog.All)
+{
+    module.AddApi(builder);
+}
 
 var app = builder.Build();
 
@@ -31,9 +30,9 @@ app.MapApiDocs();                 // /openapi/v1.json + /scalar/: only when Api:
 
 var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
 
-// Modules: one explicit line per module.
-//#if (sampleModule)
-api.MapOrders();
-//#endif
+foreach (var module in ModuleCatalog.All)
+{
+    module.MapApi(api);
+}
 
 app.Run();

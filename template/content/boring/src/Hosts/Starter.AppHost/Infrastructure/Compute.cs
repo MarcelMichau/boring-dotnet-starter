@@ -8,6 +8,7 @@ using Azure.Provisioning.Expressions;
 using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.ServiceBus;
 using Microsoft.Extensions.Hosting;
+using Starter.Modules;
 using Starter.Modularity.Persistence;
 
 namespace Starter.AppHost.Infrastructure;
@@ -261,7 +262,7 @@ internal static class Compute
 
     /// <summary>
     /// KEDA scales the Worker on its subscriptions' backlogs (design-messaging.md, S10): one <c>azure-servicebus</c> rule per
-    /// subscription in <see cref="Modules.Messaging"/>, read with the Worker's own identity (it holds Data Receiver), so
+    /// subscription in <see cref="ModuleCatalog.Messaging"/>, read with the Worker's own identity (it holds Data Receiver), so
     /// there is no connection string. Gap filled: Aspire has no scale-rule API, so the rules go through
     /// <c>PublishAsAzureContainerApp</c>.
     /// </summary>
@@ -274,7 +275,7 @@ internal static class Compute
         {
             var namespaceName = serviceBus.Resource.NameOutputReference.AsProvisioningParameter(infra);
             var identityId = identity.Resource.Id.AsProvisioningParameter(infra);
-            foreach (var subscription in Modules.Messaging.SelectMany(module => module.Subscriptions))
+            foreach (var subscription in ModuleCatalog.Messaging.SelectMany(module => module.Subscriptions))
             {
                 containerApp.Template.Scale.Rules.Add(new ContainerAppScaleRule
                 {

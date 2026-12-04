@@ -1,9 +1,7 @@
 using Starter.Messaging;
 using Starter.Modularity;
 using Starter.Modularity.Features;
-//#if (sampleModule)
-using Starter.Orders;
-//#endif
+using Starter.Modules;
 using Starter.Worker.Jobs;
 //#if (workflows)
 using Starter.Worker.Workflows;
@@ -22,18 +20,20 @@ builder.AddFeatureFlags();        // Microsoft.FeatureManagement; App Configurat
 builder.AddApplicationCache();    // HybridCache, in memory
 builder.AddServiceBusMessaging(); // Service Bus client + one processor per module subscription (the modules add their relays)
 
-// Modules: one explicit line per module (`dotnet new boring-module` prints it).
-//#if (sampleModule)
-builder.AddOrdersWorker();
-//#endif
+// Modules: every module in ModuleCatalog.All (src/Modules/Starter.Modules), the one explicit list.
+foreach (var module in ModuleCatalog.All)
+{
+    module.AddWorker(builder);
+}
 //#if (workflows)
 
-// Durable Task Scheduler worker and client (Workflows/), with each module's orchestrations: one line per module.
+// Durable Task Scheduler worker and client (Workflows/), with every module's orchestrations.
 builder.AddWorkflows(workflows =>
 {
-    //#if (sampleModule)
-    workflows.AddOrdersWorkflows();
-    //#endif
+    foreach (var module in ModuleCatalog.All)
+    {
+        module.AddWorkflows(workflows);
+    }
 });
 //#endif
 

@@ -17,7 +17,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
                                   // idempotency store, rate limits, timeouts
-builder.AddOrders();              // one explicit line per module
+foreach (var module in ModuleCatalog.All)   // the one explicit list of modules
+{
+    module.AddApi(builder);
+}
 
 var app = builder.Build();
 
@@ -32,7 +35,10 @@ app.MapHealthEndpoints();         // /health/live, /health/ready — anonymous, 
 app.MapApiDocs();                 // /openapi/v1.json + /scalar/ — only when Api:Docs:Enabled
 
 var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
-api.MapOrders();                  // one explicit line per module
+foreach (var module in ModuleCatalog.All)
+{
+    module.MapApi(api);
+}
 
 app.Run();
 ```
