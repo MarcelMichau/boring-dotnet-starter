@@ -177,7 +177,11 @@ Every runtime setting is listed here. Add a row with each new `*RuntimeOptions` 
 
 | Key | Owner | Allowed values | What changing it does |
 | --- | --- | --- | --- |
+<!--#if (sampleModule) -->
+| `Runtime:Orders:FreeDeliveryThreshold` | Sales | A decimal from 0 to 1000000; default 500 | Orders placed from then on whose total reaches it ship free (`freeDelivery` in the order). Orders already placed keep their decision. 0 makes every order ship free |
+<!--#else -->
 | _None yet_ | | | |
+<!--#endif -->
 
 ## Runtime setting rejected
 

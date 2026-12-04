@@ -612,6 +612,7 @@
           "cancelledAt",
           "cancellationReason",
           "isExpress",
+          "freeDelivery",
           "lines"
         ],
         "type": "object",
@@ -662,6 +663,9 @@
             ]
           },
           "isExpress": {
+            "type": "boolean"
+          },
+          "freeDelivery": {
             "type": "boolean"
           },
           "lines": {

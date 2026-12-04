@@ -19,6 +19,7 @@ internal sealed record OrderResponse(
     DateTimeOffset? CancelledAt,
     string? CancellationReason,
     bool IsExpress,
+    bool FreeDelivery,
     IReadOnlyList<OrderLineResponse> Lines)
 {
     public static OrderResponse From(Order order) => new(
@@ -32,6 +33,7 @@ internal sealed record OrderResponse(
         order.CancelledAt,
         order.CancellationReason,
         order.IsExpress,
+        order.FreeDelivery,
         [.. order.Lines.Select(line => new OrderLineResponse(line.Sku, line.Quantity, line.UnitPrice))]);
 }
 

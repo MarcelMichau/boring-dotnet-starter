@@ -35,4 +35,6 @@ internal static class OrderRequests
 }
 
 /// <summary>The order JSON the API returns (tests read it with System.Text.Json web defaults).</summary>
-internal sealed record OrderDto(Guid Id, string CustomerReference, string DeliveryAddress, string Status, decimal Total, DateTimeOffset PlacedAt, DateTimeOffset? CancelledAt, string? CancellationReason);
+internal sealed record OrderDto(
+    Guid Id, string CustomerReference, string DeliveryAddress, string Status, decimal Total, DateTimeOffset PlacedAt, DateTimeOffset? CancelledAt,
+    string? CancellationReason, bool FreeDelivery);

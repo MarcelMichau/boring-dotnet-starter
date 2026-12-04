@@ -14,7 +14,7 @@ public sealed class OrderTests
     [TestMethod]
     public void Place_ValidLines_IsPlacedAndRaisesOrderPlaced()
     {
-        var outcome = Order.Place("CUST-1", "1 Long Street, Cape Town", [new("SKU-1", 2, 10.50m), new("SKU-2", 1, 4m)], maxLines: 10, _clock.GetUtcNow());
+        var outcome = Order.Place("CUST-1", "1 Long Street, Cape Town", [new("SKU-1", 2, 10.50m), new("SKU-2", 1, 4m)], maxLines: 10, freeDeliveryThreshold: 500m, _clock.GetUtcNow());
 
         var order = (Order)outcome.Value!;
         Assert.AreEqual(OrderStatus.Placed, order.Status);
@@ -25,6 +25,20 @@ public sealed class OrderTests
         Assert.AreEqual("orders.order.placed", placed.AuditAction);
     }
 
+    // The threshold is a runtime setting (Runtime:Orders:FreeDeliveryThreshold); the order keeps the decision made when
+    // it was placed, so a later change to the threshold never rewrites past orders.
+    [TestMethod]
+    [DataRow(25.01, false)]   // the 25.00 total is below the threshold
+    [DataRow(25.00, true)]    // at it
+    [DataRow(24.99, true)]    // above it
+    public void Place_TotalAgainstFreeDeliveryThreshold_FreeDeliveryFromTotal(double threshold, bool expected)
+    {
+        var outcome = Order.Place("CUST-1", "address", [new("SKU-1", 2, 10.50m), new("SKU-2", 1, 4m)], maxLines: 10,
+            freeDeliveryThreshold: (decimal)threshold, _clock.GetUtcNow());
+
+        Assert.AreEqual(expected, ((Order)outcome.Value!).FreeDelivery);
+    }
+
     [TestMethod]
     [DataRow(0, "orders.no-lines")]
     [DataRow(4, "orders.too-many-lines")]
@@ -32,7 +46,7 @@ public sealed class OrderTests
     {
         var lines = Enumerable.Range(1, lineCount).Select(i => new NewOrderLine($"SKU-{i}", 1, 1m)).ToList();
 
-        var outcome = Order.Place("CUST-1", "address", lines, maxLines: 3, _clock.GetUtcNow());
+        var outcome = Order.Place("CUST-1", "address", lines, maxLines: 3, freeDeliveryThreshold: 500m, _clock.GetUtcNow());
 
         Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<RuleBrokenError>(outcome.Value).Code);
     }
@@ -40,7 +54,7 @@ public sealed class OrderTests
     [TestMethod]
     public void Place_SameSkuTwice_ReturnsRuleBroken()
     {
-        var outcome = Order.Place("CUST-1", "address", [new("SKU-1", 1, 1m), new("SKU-1", 2, 1m)], maxLines: 10, _clock.GetUtcNow());
+        var outcome = Order.Place("CUST-1", "address", [new("SKU-1", 1, 1m), new("SKU-1", 2, 1m)], maxLines: 10, freeDeliveryThreshold: 500m, _clock.GetUtcNow());
 
         Assert.AreEqual("orders.duplicate-sku", Assert.IsInstanceOfType<RuleBrokenError>(outcome.Value).Code);
     }

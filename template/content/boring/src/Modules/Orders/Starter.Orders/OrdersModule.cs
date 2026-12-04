@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
+using Starter.Modularity.Configuration;
 using Starter.Modularity.Persistence;
 using Starter.Orders.Contracts;
 using Starter.Orders.Contracts.IntegrationEvents;
@@ -61,6 +62,7 @@ public static class OrdersModule
         builder.Services.AddScoped<CancelOrderHandler>();
         builder.Services.AddScoped<ExpediteOrderHandler>();
         builder.Services.AddScoped<GetOrderAuditHandler>();
+        builder.AddRuntimeOptions<OrdersRuntimeOptions, OrdersRuntimeOptionsValidator>(OrdersRuntimeOptions.SectionName);
 
         // Built-in validation: this call lets the validation source generator emit metadata for this assembly's
         // request types (the documented cross-assembly registration).

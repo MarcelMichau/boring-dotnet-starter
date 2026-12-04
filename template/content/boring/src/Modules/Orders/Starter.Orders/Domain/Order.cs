@@ -52,11 +52,18 @@ internal sealed class Order : AggregateRoot
     /// <summary>Express handling, behind the <c>Orders.ExpressCheckout</c> flag.</summary>
     public bool IsExpress { get; private set; }
 
+    /// <summary>
+    /// Whether delivery is free: the total reached the free-delivery threshold when the order was placed. Kept, not
+    /// computed, so a later change to the threshold (a runtime setting) never rewrites past orders.
+    /// </summary>
+    public bool FreeDelivery { get; private set; }
+
     public IReadOnlyList<OrderLine> Lines => _lines;
 
     public decimal Total => _lines.Sum(line => line.LineTotal);
 
-    public static PlaceOutcome Place(string customerReference, string deliveryAddress, IReadOnlyList<NewOrderLine> lines, int maxLines, DateTimeOffset now)
+    public static PlaceOutcome Place(
+        string customerReference, string deliveryAddress, IReadOnlyList<NewOrderLine> lines, int maxLines, decimal freeDeliveryThreshold, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
@@ -77,6 +84,7 @@ internal sealed class Order : AggregateRoot
 
         var order = new Order(OrderId.New(), customerReference, deliveryAddress, now);
         order._lines.AddRange(lines.Select(line => new OrderLine(line.Sku, line.Quantity, line.UnitPrice)));
+        order.FreeDelivery = order.Total >= freeDeliveryThreshold;
         order.Raise(new OrderPlaced(order.Id, customerReference, order.Total, now));
         return order;
     }

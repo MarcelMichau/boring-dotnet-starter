@@ -19,7 +19,7 @@ internal sealed class OrderBuilder
 
     public Order Build()
     {
-        var order = (Order)Order.Place("CUST-1", "1 Long Street", [new("SKU-1", 1, 10m)], maxLines: 10, PlacedAt).Value!;
+        var order = (Order)Order.Place("CUST-1", "1 Long Street", [new("SKU-1", 1, 10m)], maxLines: 10, freeDeliveryThreshold: 500m, PlacedAt).Value!;
         foreach (var step in _steps)
         {
             step(order);

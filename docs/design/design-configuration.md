@@ -34,7 +34,7 @@ Take the first answer that applies:
 | **Secrets** | None today | Key Vault, when the first one appears | Out of band | New revision |
 | **Wiring** | Connection info, `AzureAd:ClientId`, App Configuration endpoint, managed identity client IDs | Environment variables injected by the AppHost | Deploy (infrastructure output) | New revision |
 | **Feature flags** | `Orders.ExpressCheckout` | Azure App Configuration (Azure); `feature_management` section in config (local/tests) | People, at runtime | ~30s, no restart |
-| **Runtime settings** | `Runtime:Orders:Notifications:Recipients` | Azure App Configuration, `Runtime:` prefix (Azure); host `appsettings.Development.json` / test config (local/tests) | People, at runtime | ~30s, no restart, `IRuntimeOptions<T>` (keeps last valid value) |
+| **Runtime settings** | `Runtime:Orders:FreeDeliveryThreshold` (the sample) | Azure App Configuration, `Runtime:` prefix (Azure); host `appsettings.Development.json` / test config (local/tests) | People, at runtime | ~30s, no restart, `IRuntimeOptions<T>` (keeps last valid value) |
 | **Shared settings** | Module options read by the API and the Worker (`Orders:ExpireUnpaidAfter`), `AzureMonitor:SamplingRatio` | The AppHost's `appsettings.json`: `SharedSettings` + `SharedSettings:Environments:<Environment>`, set as environment variables on every app and job; tests load the same file | PR + deploy | New revision |
 | **Host settings** | Rate limits, timeouts, `Api:Docs:Enabled`, `Audit:RetentionDays` (Worker) | The host's `appsettings.json` + `appsettings.{Environment}.json` in the repo | PR + deploy | New revision |
 
@@ -168,7 +168,7 @@ builder.Services
 **Not for:** secrets (Key Vault), values that must change together with a code release (host or shared settings), wiring, or data business users manage in the product (module data).
 
 **Storage and ownership**
-- Unlabelled key-values under the `Runtime:` prefix in each environment's App Configuration store, for example `Runtime:Orders:Notifications:Recipients:0`. The prefix marks them in the store and in code. The provider loads them with `Select("Runtime:*")`, next to `UseFeatureFlags()`.
+- Unlabelled key-values under the `Runtime:` prefix in each environment's App Configuration store, for example `Runtime:Orders:FreeDeliveryThreshold`. The prefix marks them in the store and in code. The provider loads them with `Select("Runtime:*")`, next to `UseFeatureFlags()`.
 - **Written by people, never by deployments**, like flags. The same people and the same access path: App Configuration Data Owner (dev: the team, from a laptop; prod: the ops group, from a network connected to the prod VNet). A deploy therefore can't overwrite an operator's change.
 - A missing key means the code default: the options class's property initializer. The app must be correct with no runtime keys in the store at all, so a fresh environment works before anyone sets a value.
 - A revision rollback doesn't roll back runtime settings. That is intended: they belong to the environment, not to a release.
@@ -187,6 +187,8 @@ builder.Services
 **Visibility and audit**
 - App Configuration resource logs (`Audit` category, to verify) go to the environment's Log Analytics workspace, so a change shows who made it and when.
 - `docs/runbooks.md` lists every runtime setting: key, owner, allowed values and what changing it does.
+
+**The sample** (approved 2026-12-04): Orders' `OrdersRuntimeOptions.FreeDeliveryThreshold` (`Runtime:Orders:FreeDeliveryThreshold`, a decimal from 0 to 1000000, code default 500, 100 in `appsettings.Development.json`). `POST /v1/orders` reads it once and stores `FreeDelivery = Total >= threshold` on the order, so a later change never rewrites placed orders; `OrderPlacedV1` doesn't carry it. Integration tests cover below, at and above the threshold, an edit applied without a restart, and invalid and unreadable edits keeping the last valid value.
 
 **Local and tests:** values come from the host's `appsettings.Development.json` or test configuration under the same `Runtime:` section, and tests can change them at runtime through the configuration to exercise `IRuntimeOptions<T>` and its fallback.
 
