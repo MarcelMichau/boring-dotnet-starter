@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using System.Reflection;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Compliance.Classification;
 using Microsoft.Extensions.DependencyInjection;
 using Starter.SharedKernel;
 
@@ -141,7 +141,7 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
     private static bool IsAuditedRoot(EntityEntry entry) =>
         entry.Entity is IAuditable
         && !entry.Metadata.IsOwned()
-        && entry.Metadata.ClrType.GetCustomAttribute<NotAuditedAttribute>() is null;
+        && entry.Metadata.IsAudited();
 
     /// <summary>Property changes of the aggregate and its owned entities (<c>Lines.Quantity</c>).</summary>
     private static JsonArray Changes(DbContext db, EntityEntry entry, string prefix = "")
@@ -151,27 +151,22 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         {
             foreach (var property in entry.Properties)
             {
-                var metadata = property.Metadata;
-                if (metadata.IsShadowProperty() || metadata.PropertyInfo?.GetCustomAttribute<NotAuditedAttribute>() is not null)
+                var treatment = property.Metadata.GetAuditTreatment();
+                if (treatment == AuditTreatment.Excluded || (entry.State == EntityState.Modified && !property.IsModified))
                 {
                     continue;
                 }
 
-                if (entry.State == EntityState.Modified && !property.IsModified)
+                var name = prefix + property.Metadata.Name;
+                if (treatment == AuditTreatment.ChangedOnly)
                 {
-                    continue;
-                }
-
-                var name = prefix + metadata.Name;
-                if (metadata.PropertyInfo?.GetCustomAttribute<DataClassificationAttribute>() is not null)
-                {
-                    changes.Add(new JsonObject { ["property"] = name, ["changed"] = true });
+                    changes.Add((JsonNode)new JsonObject { ["property"] = name, ["changed"] = true });
                     continue;
                 }
 
                 var from = entry.State == EntityState.Added ? null : ProviderValue(property, original: true);
                 var to = entry.State == EntityState.Deleted ? null : ProviderValue(property);
-                changes.Add(new JsonObject { ["property"] = name, ["from"] = JsonSerializer.SerializeToNode(from), ["to"] = JsonSerializer.SerializeToNode(to) });
+                changes.Add((JsonNode)new JsonObject { ["property"] = name, ["from"] = ToJson(from), ["to"] = ToJson(to) });
             }
         }
 
@@ -204,6 +199,17 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         return value is null || converter is null ? value : converter.ConvertToProvider(value);
     }
 
+    /// <summary>
+    /// A stored value as JSON, through the source-generated <see cref="AuditValueJsonContext"/>. A provider type it
+    /// doesn't list (rare: spatial or custom types) is recorded as its invariant string.
+    /// </summary>
+    private static JsonNode? ToJson(object? value) => value switch
+    {
+        null => null,
+        _ when AuditValueJsonContext.Default.GetTypeInfo(value.GetType()) is { } typeInfo => JsonSerializer.SerializeToNode(value, typeInfo),
+        _ => JsonValue.Create(Convert.ToString(value, CultureInfo.InvariantCulture)),
+    };
+
     private static string Verb(EntityState state) => state switch
     {
         EntityState.Added => "created",
@@ -211,3 +217,26 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         _ => "modified",
     };
 }
+
+/// <summary>
+/// Source-generated JSON for the provider values an audit entry records: what EF Core stores in SQL Server after value
+/// converters (enums as strings, typed IDs as Guids). Default serializer options, so the audit JSON is unchanged.
+/// </summary>
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(bool))]
+[JsonSerializable(typeof(byte))]
+[JsonSerializable(typeof(short))]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(long))]
+[JsonSerializable(typeof(decimal))]
+[JsonSerializable(typeof(float))]
+[JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(char))]
+[JsonSerializable(typeof(Guid))]
+[JsonSerializable(typeof(DateTime))]
+[JsonSerializable(typeof(DateTimeOffset))]
+[JsonSerializable(typeof(DateOnly))]
+[JsonSerializable(typeof(TimeOnly))]
+[JsonSerializable(typeof(TimeSpan))]
+[JsonSerializable(typeof(byte[]))]
+internal sealed partial class AuditValueJsonContext : JsonSerializerContext;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Starter.Modularity.Idempotency;
@@ -80,7 +81,7 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
         record.State = IdempotencyState.Completed;
         record.ResponseStatus = response.Status;
         record.ResponseBody = response.Body;
-        record.ResponseHeaders = JsonSerializer.Serialize(response.Headers);
+        record.ResponseHeaders = JsonSerializer.Serialize(response.Headers, IdempotencyJsonContext.Default.IReadOnlyDictionaryStringString);
         await SaveIfStillOursAsync();
     }
 
@@ -101,7 +102,7 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
         new(Claimed: false, record.RequestHash, record.State == IdempotencyState.Completed
             ? new IdempotentResponse(
                 record.ResponseStatus!.Value,
-                JsonSerializer.Deserialize<Dictionary<string, string>>(record.ResponseHeaders ?? "{}") ?? [],
+                JsonSerializer.Deserialize(record.ResponseHeaders ?? "{}", IdempotencyJsonContext.Default.IReadOnlyDictionaryStringString) ?? new Dictionary<string, string>(),
                 record.ResponseBody ?? [])
             : null);
 
@@ -120,3 +121,10 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
         }
     }
 }
+
+/// <summary>
+/// Source-generated JSON for the replayed response headers (<see cref="IdempotencyRecord.ResponseHeaders"/>). Default
+/// serializer options, the same as the rows already stored.
+/// </summary>
+[JsonSerializable(typeof(IReadOnlyDictionary<string, string>))]
+internal sealed partial class IdempotencyJsonContext : JsonSerializerContext;

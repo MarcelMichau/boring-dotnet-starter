@@ -57,6 +57,7 @@ src/BuildingBlocks/Acme.Shop.Modularity/Jobs/Jobs.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Permissions.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Persistence/AppRuntimeRole.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Persistence/AuditEntry.cs
+src/BuildingBlocks/Acme.Shop.Modularity/Persistence/AuditMetadata.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Persistence/DomainEventsAndAuditInterceptor.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Persistence/ModuleDatabase.cs
 src/BuildingBlocks/Acme.Shop.Modularity/ProblemMappings.cs

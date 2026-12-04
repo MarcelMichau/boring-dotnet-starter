@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Asp.Versioning.Builder;
@@ -81,11 +80,9 @@ public static class ApiPlatform
         builder.AddApplicationCache();   // HybridCache, in memory
 
         services.AddValidation();
+        // Enums are strings through each module's JSON context (UseStringEnumConverter), not a global reflection converter.
         services.ConfigureHttpJsonOptions(options =>
-        {
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
-            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver);   // every module's audit endpoint
-        });
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver));   // every module's audit endpoint
 
         AddRateLimiting(services);
         services.AddRequestTimeouts();
