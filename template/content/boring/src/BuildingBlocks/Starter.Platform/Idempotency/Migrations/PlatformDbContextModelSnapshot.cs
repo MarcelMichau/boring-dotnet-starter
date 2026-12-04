@@ -3,20 +3,23 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Starter.Platform.Idempotency;
 using Starter.Modularity.Idempotency;
 
 #nullable disable
 
-namespace Starter.Modularity.Idempotency.Migrations;
+namespace Starter.Platform.Idempotency.Migrations;
 
 [DbContext(typeof(PlatformDbContext))]
-[Migration("20261202150046_InitialPlatform")]
-partial class _20261202150046_InitialPlatform
+partial class PlatformDbContextModelSnapshot : ModelSnapshot
 {
-    /// <inheritdoc />
-    protected override void BuildTargetModel(ModelBuilder modelBuilder)
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261202204500_GrantRuntimeAccess";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder

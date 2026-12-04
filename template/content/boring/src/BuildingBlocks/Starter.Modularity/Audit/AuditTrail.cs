@@ -16,6 +16,9 @@ namespace Starter.Modularity.Audit;
 /// </summary>
 public static class AuditTrail
 {
+    /// <summary>The audit responses' source-generated JSON metadata; the API platform chains it into the API's options.</summary>
+    public static System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver JsonTypeInfoResolver => AuditJsonContext.Default;
+
     public const int DefaultLimit = 50;
     public const int MaxLimit = 100;
 

@@ -127,7 +127,7 @@ replicas, add a Redis L2. Handlers don't change, because HybridCache uses any re
 1. AppHost: `builder.AddAzureManagedRedis("cache").RunAsContainer()`, a private endpoint for it
    (`network.PrivateEndpoints.AddPrivateEndpoint(cache)`), an inbound rule for port 10000 on the private-endpoint
    subnet, and `.WithReference(cache)` on the API and the Worker.
-2. `Starter.Modularity`'s `AddApplicationCache`: `builder.AddRedisClientBuilder("cache").WithAzureAuthentication().WithDistributedCache()`
+2. `Starter.Platform`'s `AddApplicationCache`: `builder.AddRedisClientBuilder("cache").WithAzureAuthentication().WithDistributedCache()`
    (packages `Aspire.Microsoft.Azure.StackExchangeRedis` and `Aspire.StackExchange.Redis.DistributedCaching`).
 3. Record it as a design decision: it's a paid resource in both environments.
 

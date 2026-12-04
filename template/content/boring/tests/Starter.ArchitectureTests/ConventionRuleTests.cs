@@ -9,6 +9,7 @@ using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
 using Starter.Testing;
+using Starter.Platform.Jobs;
 
 namespace Starter.ArchitectureTests;
 
@@ -72,7 +73,7 @@ public sealed partial class ConventionRuleTests
         IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
 
         var validatedOnStart = hosts.SelectMany(ValidatedOnStart).ToHashSet();
-        Assert.Contains(typeof(Starter.Modularity.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
+        Assert.Contains(typeof(Starter.Platform.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
 
         var violations = SolutionAssemblies.Layers.Keys
             .SelectMany(assembly => assembly.GetTypes())

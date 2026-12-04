@@ -6,7 +6,7 @@ using ArchUnitNET.Loader;
 namespace Starter.ArchitectureTests;
 
 /// <summary>The layer each project stamps into its assembly (Directory.Build.props, <c>Starter.Layer</c> metadata).</summary>
-internal enum Layer { Host, ServiceDefaults, BuildingBlock, Module, ModuleContracts, ModuleCatalog }
+internal enum Layer { Host, ServiceDefaults, BuildingBlock, Platform, Module, ModuleContracts, ModuleCatalog }
 
 /// <summary>
 /// Loads the solution's assemblies from the test output folder and classifies them by layer.

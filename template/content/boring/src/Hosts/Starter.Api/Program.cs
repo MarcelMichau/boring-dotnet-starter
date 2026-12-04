@@ -1,6 +1,6 @@
-using Starter.Modularity;
-using Starter.Modularity.Features;
 using Starter.Modules;
+using Starter.Platform;
+using Starter.Platform.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 

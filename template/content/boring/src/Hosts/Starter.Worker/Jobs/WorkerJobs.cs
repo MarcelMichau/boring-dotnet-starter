@@ -2,6 +2,7 @@ using Starter.Messaging;
 using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
+using Starter.Platform.Jobs;
 
 namespace Starter.Worker.Jobs;
 

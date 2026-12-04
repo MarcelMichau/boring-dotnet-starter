@@ -22,6 +22,7 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Starter.Messaging/Starter.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/Starter.Modularity/Starter.Modularity.csproj" />
+    <Project Path="src/BuildingBlocks/Starter.Platform/Starter.Platform.csproj" />
     <Project Path="src/BuildingBlocks/Starter.SharedKernel/Starter.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Hosts/">

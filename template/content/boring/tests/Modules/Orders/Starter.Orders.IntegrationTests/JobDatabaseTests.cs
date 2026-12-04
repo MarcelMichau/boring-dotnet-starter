@@ -12,6 +12,8 @@ using Starter.Orders.Contracts;
 using Starter.Orders.Domain;
 using Starter.SharedKernel;
 using Starter.Testing;
+using Starter.Platform.Idempotency;
+using Starter.Platform.Persistence;
 
 namespace Starter.Orders.IntegrationTests;
 
@@ -90,7 +92,7 @@ public sealed class JobDatabaseTests
         await using var revert = new SqlCommand("REVERT;", connection);
         await revert.ExecuteNonQueryAsync(Ct);
 
-        await AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, Role = AppRuntimeRole.AuditErase }], Ct);
+        await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, Role = AppRuntimeRole.AuditErase }], Ct);
 
         await using var check = new SqlCommand("SELECT IS_ROLEMEMBER(N'app_runtime', @user) * 10 + IS_ROLEMEMBER(N'audit_erase', @user)", connection);
         check.Parameters.AddWithValue("@user", _user);
@@ -169,7 +171,7 @@ public sealed class JobDatabaseTests
             await create.ExecuteNonQueryAsync(Ct);
         }
 
-        await AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, Role = role }], Ct);
+        await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, Role = role }], Ct);
         await using (var impersonate = new SqlCommand($"EXECUTE AS USER = N'{_user}';", connection))
         {
             await impersonate.ExecuteNonQueryAsync(Ct);

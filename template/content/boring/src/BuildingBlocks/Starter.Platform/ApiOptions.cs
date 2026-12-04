@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
-namespace Starter.Modularity;
+namespace Starter.Platform;
 
 /// <summary>Static API settings, bound to <c>Api</c> and validated on start (design-configuration.md).</summary>
 public sealed class ApiOptions

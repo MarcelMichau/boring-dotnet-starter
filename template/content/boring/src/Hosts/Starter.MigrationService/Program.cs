@@ -1,6 +1,7 @@
 using Starter.MigrationService;
 using Starter.Modularity.Persistence;
 using Starter.Modules;
+using Starter.Platform.Persistence;
 
 var builder = Host.CreateApplicationBuilder(args);
 

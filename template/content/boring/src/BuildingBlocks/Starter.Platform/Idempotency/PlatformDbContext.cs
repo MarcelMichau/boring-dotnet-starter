@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Starter.Modularity.Idempotency;
 
-namespace Starter.Modularity.Idempotency;
+namespace Starter.Platform.Idempotency;
 
 /// <summary>
 /// Cross-cutting infrastructure tables in the <c>platform</c> schema (design-solution-layout.md): idempotency records.

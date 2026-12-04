@@ -28,6 +28,7 @@ public sealed class DependencyRuleTests
 
         Assert.AreEqual(1, SolutionAssemblies.InLayer(Layer.ServiceDefaults).Count());
         Assert.AreEqual(1, SolutionAssemblies.InLayer(Layer.ModuleCatalog).Count());
+        Assert.AreEqual(1, SolutionAssemblies.InLayer(Layer.Platform).Count());
     }
 
     // Rule 1: Hosts may reference BuildingBlocks and the module catalog. Nothing references a Host.
@@ -43,19 +44,19 @@ public sealed class DependencyRuleTests
         AssertNoViolations(violations, "Nothing may reference a host (rule 1).");
     }
 
-    // Rule 1 (other half): a host references only building blocks, the module catalog, contracts and the service
-    // defaults: modules come through the catalog (rule 10), never directly.
+    // Rule 1 (other half): a host references only building blocks, the platform, the module catalog, contracts and the
+    // service defaults: modules come through the catalog (rule 10), never directly.
     [TestMethod]
-    public void Hosts_References_OnlyBuildingBlocksTheCatalogAndServiceDefaults()
+    public void Hosts_References_OnlyBuildingBlocksThePlatformTheCatalogAndServiceDefaults()
     {
-        Layer[] allowed = [Layer.BuildingBlock, Layer.ModuleCatalog, Layer.ModuleContracts, Layer.ServiceDefaults];
+        Layer[] allowed = [Layer.BuildingBlock, Layer.Platform, Layer.ModuleCatalog, Layer.ModuleContracts, Layer.ServiceDefaults];
         var violations = SolutionAssemblies.InLayer(Layer.Host)
             .SelectMany(host => ReferencedLayers(host)
                 .Where(reference => !allowed.Contains(reference.Layer))
                 .Select(reference => $"{SolutionAssemblies.NameOf(host)} references {reference.Name} ({reference.Layer})"))
             .ToList();
 
-        AssertNoViolations(violations, "Hosts may reference building blocks, the module catalog and the service defaults only (rule 1).");
+        AssertNoViolations(violations, "Hosts may reference building blocks, the platform, the module catalog and the service defaults only (rule 1).");
     }
 
     // The service defaults are for hosts only.
@@ -70,6 +71,21 @@ public sealed class DependencyRuleTests
             .ToList();
 
         AssertNoViolations(violations, "Only hosts may reference the service defaults.");
+    }
+
+    // Starter.Platform is host composition (rule 11): modules use Starter.Modularity, so a module can't depend on the
+    // API pipeline, the docs UI or App Configuration setup, and neither can the building blocks below it.
+    [TestMethod]
+    public void Platform_ReferencedByNonHost_NeverHappens()
+    {
+        var violations = SolutionAssemblies.Layers
+            .Where(pair => pair.Value is not Layer.Host)
+            .SelectMany(pair => ReferencedLayers(pair.Key)
+                .Where(reference => reference.Layer == Layer.Platform)
+                .Select(reference => $"{SolutionAssemblies.NameOf(pair.Key)} references {reference.Name}: use Starter.Modularity"))
+            .ToList();
+
+        AssertNoViolations(violations, "Only hosts may reference Starter.Platform (rule 11).");
     }
 
     // The module catalog is for hosts only: a module or building block referencing it would reference every module.
@@ -119,13 +135,13 @@ public sealed class DependencyRuleTests
     [TestMethod]
     public void BuildingBlocks_ReferenceModules_NeverHappens()
     {
-        var violations = SolutionAssemblies.InLayer(Layer.BuildingBlock)
+        var violations = SolutionAssemblies.InLayer(Layer.BuildingBlock).Concat(SolutionAssemblies.InLayer(Layer.Platform))
             .SelectMany(block => ReferencedLayers(block)
-                .Where(reference => reference.Layer is Layer.Module or Layer.ModuleContracts)
+                .Where(reference => reference.Layer is Layer.Module or Layer.ModuleContracts or Layer.ModuleCatalog)
                 .Select(reference => $"{SolutionAssemblies.NameOf(block)} references {reference.Name}"))
             .ToList();
 
-        AssertNoViolations(violations, "Building blocks never reference modules (rule 4).");
+        AssertNoViolations(violations, "Building blocks and the platform never reference modules (rule 4).");
     }
 
     // Rule 5: a module's Domain namespace doesn't use EF Core, ASP.NET Core or Azure SDK types.

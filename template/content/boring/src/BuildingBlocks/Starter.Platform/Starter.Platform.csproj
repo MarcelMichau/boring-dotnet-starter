@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Host composition, for hosts only (design-solution-layout.md): AddApiPlatform (auth, versioning, OpenAPI and Scalar,
+    ProblemDetails, rate limits, timeouts), feature-management and App Configuration refresh setup, caching, the
+    idempotency store with the platform schema, the platform's jobs and the database role membership the
+    MigrationService applies. Modules reference Starter.Modularity, never this project (architecture test).
+  -->
+  <PropertyGroup>
+    <!-- Its own layer: hosts may reference it, modules and building blocks may not. -->
+    <ArchitectureLayer>Platform</ArchitectureLayer>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Http" />
+    <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Azure.AppConfiguration.AspNetCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- dotnet ef migrations add <Name> -p src/BuildingBlocks/Starter.Platform -c PlatformDbContext -o Idempotency/Migrations -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+    <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
+    <PackageReference Include="Microsoft.Identity.Web" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Starter.Modularity\Starter.Modularity.csproj" />
+  </ItemGroup>
+</Project>

@@ -14,15 +14,20 @@ internal sealed class CurrentActor(IHttpContextAccessor? httpContextAccessor = n
 {
     private Actor? _actor;
 
-    public Actor Actor => _actor ??= FromToken(httpContextAccessor?.HttpContext?.User)
+    public Actor Actor => _actor ??= TokenActor.From(httpContextAccessor?.HttpContext?.User)
         ?? throw new InvalidOperationException("This unit of work has no actor: no authenticated caller and none set through IActorContext.");
 
     public void Use(Actor actor) => _actor = actor;
+}
 
+/// <summary>The actor a token identifies; the API platform uses it for caller telemetry and rate-limit partitions too.</summary>
+public static class TokenActor
+{
     /// <summary>
     /// <c>oid</c> identifies users and services. A token with a scope claim is a user (delegated); one without is a service.
+    /// Null for an anonymous caller or a token without an identifier.
     /// </summary>
-    internal static Actor? FromToken(ClaimsPrincipal? user)
+    public static Actor? From(ClaimsPrincipal? user)
     {
         if (user?.Identity?.IsAuthenticated != true)
         {

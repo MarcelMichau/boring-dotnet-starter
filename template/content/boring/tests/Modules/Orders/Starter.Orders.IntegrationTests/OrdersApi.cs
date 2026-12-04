@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Starter.Modularity.Idempotency;
 using Starter.Orders.Persistence;
 using Starter.Testing;
+using Starter.Platform.Idempotency;
 
 namespace Starter.Orders.IntegrationTests;
 

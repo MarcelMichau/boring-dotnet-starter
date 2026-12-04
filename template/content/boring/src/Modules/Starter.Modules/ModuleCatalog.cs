@@ -22,7 +22,7 @@ public static class ModuleCatalog
     /// <summary>Every module's topic and subscriptions.</summary>
     public static IReadOnlyList<MessagingDescription> Messaging => [.. All.Select(module => module.Messaging)];
 
-    /// <summary>Every module's jobs (the platform's own are <see cref="PlatformJobs.All"/>).</summary>
+    /// <summary>Every module's jobs (the platform's own are <c>Starter.Platform.Jobs.PlatformJobs</c>).</summary>
     public static IReadOnlyList<JobDescription> Jobs => [.. All.SelectMany(module => module.Jobs)];
 
     /// <summary>Every module's permissions.</summary>

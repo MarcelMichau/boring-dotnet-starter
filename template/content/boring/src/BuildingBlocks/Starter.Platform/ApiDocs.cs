@@ -4,9 +4,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Starter.Platform.Idempotency;
 using Starter.Modularity.Idempotency;
+using Starter.Modularity;
 
-namespace Starter.Modularity;
+namespace Starter.Platform;
 
 /// <summary>
 /// One OpenAPI document per API version group (v1, v2, ...), named from Asp.Versioning's API Explorer, so runtime and

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Starter.Modularity.Persistence;
 
-namespace Starter.Modularity.Idempotency.Migrations;
+namespace Starter.Platform.Idempotency.Migrations;
 
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261202204500_GrantRuntimeAccess")]

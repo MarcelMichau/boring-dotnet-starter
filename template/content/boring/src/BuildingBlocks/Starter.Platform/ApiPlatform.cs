@@ -18,13 +18,16 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
+using Starter.Modularity;
 using Starter.Modularity.Audit;
-using Starter.Modularity.Features;
+using Starter.Platform.Features;
+using Starter.Platform.Idempotency;
 using Starter.Modularity.Idempotency;
 using Starter.Modularity.Persistence;
+using Starter.Platform.Persistence;
 using Starter.SharedKernel;
 
-namespace Starter.Modularity;
+namespace Starter.Platform;
 
 /// <summary>
 /// Cross-cutting API setup, so Starter.Api stays a thin composition root (design-api-pipeline.md).
@@ -81,7 +84,7 @@ public static class ApiPlatform
         services.ConfigureHttpJsonOptions(options =>
         {
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
-            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditJsonContext.Default);   // every module's audit endpoint
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver);   // every module's audit endpoint
         });
 
         AddRateLimiting(services);
@@ -94,6 +97,7 @@ public static class ApiPlatform
             });
 
         builder.AddPlatformDatabase();
+        services.AddScoped<IIdempotencyStore, SqlIdempotencyStore>();   // RequireIdempotencyKey's records, in the platform schema
         return builder;
     }
 
@@ -124,7 +128,7 @@ public static class ApiPlatform
         var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("Starter.Caller");
         return app.Use(async (http, next) =>
         {
-            if (CurrentActor.FromToken(http.User) is not { } caller)
+            if (TokenActor.From(http.User) is not { } caller)
             {
                 await next(http);
                 return;
@@ -216,7 +220,7 @@ public static class ApiPlatform
             options.AddPolicy(PerCallerRateLimitPolicy, http =>
             {
                 var limits = http.RequestServices.GetRequiredService<IOptions<ApiOptions>>().Value.RateLimiting;
-                var caller = CurrentActor.FromToken(http.User)?.Id ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                var caller = TokenActor.From(http.User)?.Id ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 return RateLimitPartition.GetTokenBucketLimiter(caller, _ => new TokenBucketRateLimiterOptions
                 {
                     TokenLimit = limits.TokenLimit,

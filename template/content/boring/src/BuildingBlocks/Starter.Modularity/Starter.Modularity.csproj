@@ -1,24 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    AddApiPlatform, versioned endpoint group, permissions, error -> ProblemDetails mapping, idempotency + If-Match filters,
-    ICurrentActor, the SaveChanges interceptor (domain events + audit), and module persistence helpers.
+    What module code uses (design-solution-layout.md): IModule, permissions, error -> ProblemDetails mapping, idempotency
+    and If-Match filters, ICurrentActor, the SaveChanges interceptor (domain events + audit), module persistence and
+    migration helpers, jobs, runtime options, the feature-flag gate and audit-trail reading. Host composition lives in
+    Starter.Platform, which modules never reference.
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Asp.Versioning.Http" />
     <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
-    <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
-    <!-- dotnet ef migrations add <Name> -p src/BuildingBlocks/Starter.Modularity -c PlatformDbContext -o Idempotency/Migrations -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Azure.AppConfiguration.AspNetCore" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
-    <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
+    <PackageReference Include="Microsoft.FeatureManagement" />
     <PackageReference Include="Microsoft.Identity.Web" />
-    <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
   <!--#if (workflows) -->
   <ItemGroup>

@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Starter.Modularity.Persistence;
+using Starter.Platform.Persistence;
 
 namespace Starter.Orders.IntegrationTests;
 
@@ -43,7 +44,7 @@ public sealed class AuditGrantTests
     {
         await using var connection = await AppIdentityAsync();   // joined once already
 
-        await AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
+        await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
 
         await using var check = new SqlCommand($"SELECT IS_ROLEMEMBER(N'{AppRuntimeRole.Name}', @user)", connection);
         check.Parameters.AddWithValue("@user", _user);
@@ -57,7 +58,7 @@ public sealed class AuditGrantTests
         await using var elevate = new SqlCommand($"ALTER ROLE db_owner ADD MEMBER [{_user}];", connection);
         await elevate.ExecuteNonQueryAsync(Ct);
 
-        await AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
+        await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
 
         await using var check = new SqlCommand("SELECT IS_ROLEMEMBER(N'db_owner', @user)", connection);
         check.Parameters.AddWithValue("@user", _user);
@@ -70,7 +71,7 @@ public sealed class AuditGrantTests
         await using var connection = await AppIdentityAsync();
 
         var collision = await Assert.ThrowsAsync<SqlException>(() =>
-            AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, ClientId = Guid.NewGuid().ToString() }], Ct));
+            RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user, ClientId = Guid.NewGuid().ToString() }], Ct));
 
         Assert.AreEqual(50001, collision.Number);
         await ExecuteAsAppAsync(connection, "SELECT COUNT(*) FROM orders.AuditEntries");
@@ -89,7 +90,7 @@ public sealed class AuditGrantTests
             await create.ExecuteNonQueryAsync(Ct);
         }
 
-        await AppRuntimeRole.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
+        await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
         return connection;
     }
 

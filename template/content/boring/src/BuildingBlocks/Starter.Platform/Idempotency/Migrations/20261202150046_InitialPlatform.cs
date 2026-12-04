@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Starter.Modularity.Idempotency.Migrations;
+namespace Starter.Platform.Idempotency.Migrations;
 
 /// <inheritdoc />
 public partial class _20261202150046_InitialPlatform : Migration

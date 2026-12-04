@@ -9,7 +9,7 @@ Scope: everything between an HTTP request arriving at `Starter.Api` and a module
 - **Optimistic concurrency** with ETag / `If-Match` on every state change to an existing resource.
 
 ## Program.cs shape
-`Starter.Api` stays a thin composition root. Cross-cutting setup lives in `Starter.Modularity`.
+`Starter.Api` stays a thin composition root. Cross-cutting setup lives in `Starter.Platform` (hosts only); what endpoints use (permissions, idempotency and `If-Match` filters, problem mappings) lives in `Starter.Modularity`.
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -108,7 +108,7 @@ Starter.AppHost/
 
 ## Idempotency (create-style POST)
 - Endpoints opt in with `.RequireIdempotencyKey()`; the template applies it to every create endpoint (e.g. `POST /v1/orders`). Header: `Idempotency-Key` (client-generated, e.g. a UUID).
-- Store: `platform.IdempotencyRecords` (small DbContext owned by `Starter.Modularity`; infrastructure, not business data), PK `(CallerId, Key)`, with request hash, status, response status/body/headers, `ExpiresAt` (24h).
+- Store: `platform.IdempotencyRecords` (small DbContext owned by `Starter.Platform`, behind the `IIdempotencyStore` the filter in `Starter.Modularity` uses; infrastructure, not business data), PK `(CallerId, Key)`, with request hash, status, response status/body/headers, `ExpiresAt` (24h).
 - Flow (endpoint filter):
   | Situation | Result |
   |---|---|

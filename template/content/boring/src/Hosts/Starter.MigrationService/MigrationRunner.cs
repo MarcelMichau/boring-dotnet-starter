@@ -2,8 +2,9 @@ using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Starter.Modularity.Idempotency;
 using Starter.Modularity.Persistence;
+using Starter.Platform.Idempotency;
+using Starter.Platform.Persistence;
 
 namespace Starter.MigrationService;
 
@@ -39,7 +40,7 @@ internal sealed partial class MigrationRunner(
                 await using var scope = services.CreateAsyncScope();
                 await using var connection = new SqlConnection(scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.GetConnectionString());
                 await connection.OpenAsync(stoppingToken);
-                await AppRuntimeRole.EnsureMembersAsync(connection, database.Value.AppPrincipals, stoppingToken);
+                await RuntimeRoleMembers.EnsureMembersAsync(connection, database.Value.AppPrincipals, stoppingToken);
                 foreach (var (role, members) in database.Value.AppPrincipals.CountBy(principal => principal.Role))
                 {
                     LogRoleMembers(logger, role, members);

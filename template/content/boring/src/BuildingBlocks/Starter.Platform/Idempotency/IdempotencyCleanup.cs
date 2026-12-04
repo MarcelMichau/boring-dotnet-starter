@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 
-namespace Starter.Modularity.Idempotency;
+namespace Starter.Platform.Idempotency;
 
 /// <summary>Deletes idempotency records past their 24-hour expiry (design-api-pipeline.md, "Housekeeping").</summary>
 public static class IdempotencyCleanup

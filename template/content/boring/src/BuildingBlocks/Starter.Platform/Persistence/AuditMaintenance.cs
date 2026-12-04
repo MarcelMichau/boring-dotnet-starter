@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 
-namespace Starter.Modularity.Persistence;
+namespace Starter.Platform.Persistence;
 
 /// <summary>
 /// Retention and erasure over every module's audit table (design-audit.md). Plain SQL over the conventional

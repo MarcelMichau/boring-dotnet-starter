@@ -6,6 +6,9 @@ using Starter.Modularity;
 using Starter.Modularity.Idempotency;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
+using Starter.Platform.Idempotency;
+using Starter.Platform.Jobs;
+using Starter.Platform.Persistence;
 
 namespace Starter.Worker.Jobs;
 

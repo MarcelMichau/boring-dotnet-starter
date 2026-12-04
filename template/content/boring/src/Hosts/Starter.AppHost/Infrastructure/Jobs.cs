@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Starter.Modules;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
+using Starter.Platform.Jobs;
 
 namespace Starter.AppHost.Infrastructure;
 

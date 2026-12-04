@@ -39,9 +39,14 @@ src/
     Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
                              # ICurrentActor/IActorContext interfaces, IIntegrationEvent
     Starter.Messaging/       # outbox/inbox entities + EF config, relay, processors, dispatcher
-    Starter.Modularity/      # IModule contract, AddApiPlatform, endpoint group + versioning helpers, permissions,
-                             # error -> ProblemDetails mapping, idempotency + If-Match filters, ICurrentActor implementation,
-                             # audit interceptor, feature-flag helpers, scheduled-job abstraction
+    Starter.Modularity/      # what module code uses: IModule, permissions, error -> ProblemDetails mapping, idempotency +
+                             # If-Match filters (IIdempotencyStore), ICurrentActor implementation, audit interceptor and
+                             # audit-trail reading, module DbContext + migration helpers, runtime options, RequireFeature,
+                             # IJob/JobDescription
+    Starter.Platform/        # host composition, hosts only (approved 2026-12-04): AddApiPlatform (auth, versioning,
+                             # OpenAPI + Scalar, rate limits, timeouts), feature-management + App Configuration refresh,
+                             # caching, the idempotency store + platform schema, PlatformJobs, audit maintenance, role
+                             # membership the MigrationService applies
   Modules/
     Starter.Modules/         # the module catalog: ModuleCatalog.All, the one explicit list; the only project referencing modules
     Orders/
@@ -61,16 +66,17 @@ tests/
 See `design-testing.md` for what each test project covers.
 
 ## Dependency rules (each one is an architecture test)
-1. Hosts may reference BuildingBlocks and Modules. Nothing references a Host.
+1. Hosts may reference BuildingBlocks, `Starter.Platform` and the module catalog (modules only through it). Nothing references a Host.
 2. A module may reference another module's `.Contracts` only — never its implementation project.
 3. `.Contracts` projects reference only the BCL and `Starter.SharedKernel` (for `IIntegrationEvent`). They are the stable, versioned public API of a module, and consuming them never pulls in Service Bus, EF Core or ASP.NET Core (approved 2026-12-04).
-4. BuildingBlocks never reference Modules.
+4. BuildingBlocks and `Starter.Platform` never reference Modules or the module catalog.
 5. A module's `Domain` namespace may not use EF Core, ASP.NET Core, or Azure SDK types.
 6. Module implementation types are `internal`; only the module entry point (`OrdersModule`) is public. Tests use `InternalsVisibleTo`.
 7. Each module's DbContext uses its own SQL schema. No cross-schema foreign keys or queries.
 8. BuildingBlocks contain no business concepts (rule of thumb: if two modules disagree about it, it doesn't belong there).
 9. `Starter.Api` does not reference the Azure Service Bus SDK.
 10. Every module is listed once in `ModuleCatalog.All`, and hosts reach modules only through the catalog (explicit registration safety net).
+11. Only hosts reference `Starter.Platform`; modules use `Starter.Modularity` (approved 2026-12-04).
 
 ## Module anatomy (Orders)
 
@@ -161,7 +167,7 @@ Alternative considered: CSharpFunctionalExtensions `Result<T, Error>`. Rejected 
 ## Data
 - One Azure SQL database, one schema per module. A module can move to its own database later because nothing crosses schemas.
 - Outbox, inbox and audit tables live in each module's schema, so the business change, outgoing events and audit entries commit in one transaction.
-- `platform` schema (owned by `Starter.Modularity`) holds cross-cutting infrastructure tables: idempotency records.
+- `platform` schema (owned by `Starter.Platform`) holds cross-cutting infrastructure tables: idempotency records.
 - Migrations live in the module; `Starter.MigrationService` runs them all. Locally the API waits for it to finish (`WaitForCompletion`); in Azure it runs as a manual Container Apps Job, started by the AppHost's `run-migrations` pipeline step before the apps roll out (`Infrastructure/Migrations.cs`, S05).
 
 ## Events

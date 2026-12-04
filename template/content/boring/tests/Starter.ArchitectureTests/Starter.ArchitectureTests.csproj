@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\src\Hosts\Starter.MigrationService\Starter.MigrationService.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Platform\Starter.Platform.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Starter.SharedKernel\Starter.SharedKernel.csproj" />
     <ProjectReference Include="..\Starter.Testing\Starter.Testing.csproj" />
   </ItemGroup>

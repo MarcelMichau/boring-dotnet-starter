@@ -95,7 +95,7 @@ Overlays are named after the app environment (`Development`, `Testing`, `Dev`, `
 ## Feature flags — built on Microsoft.FeatureManagement
 **Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware.
 
-**Registration** (in `Starter.Modularity`, shared by API and Worker)
+**Registration** (in `Starter.Platform`, shared by API and Worker; modules use only `RequireFeature` and `[FeatureFlag]` from `Starter.Modularity`)
 ```csharp
 builder.Services
     .AddFeatureManagement()                          // reads the feature_management section

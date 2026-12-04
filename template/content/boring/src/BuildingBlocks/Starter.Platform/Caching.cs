@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace Starter.Modularity;
+namespace Starter.Platform;
 
 /// <summary>
 /// HybridCache for handlers that want it (design-api-pipeline.md: explicit, no output caching), in memory per replica.

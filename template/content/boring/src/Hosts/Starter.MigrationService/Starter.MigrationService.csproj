@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\Starter.Platform\Starter.Platform.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->

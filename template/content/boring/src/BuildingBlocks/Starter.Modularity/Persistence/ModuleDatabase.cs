@@ -3,7 +3,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Starter.Modularity.Idempotency;
 using Starter.SharedKernel;
 
 namespace Starter.Modularity.Persistence;
@@ -35,18 +34,6 @@ public static class ModuleDatabase
         return builder;
     }
 
-    /// <summary>The <c>platform</c> schema (idempotency records), owned by Starter.Modularity. Added by AddApiPlatform.</summary>
-    public static IHostApplicationBuilder AddPlatformDatabase(this IHostApplicationBuilder builder)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseSqlServer(
-            builder.Configuration.GetConnectionString(ConnectionName),
-            sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", PlatformDbContext.Schema)));
-        builder.EnrichSqlServerDbContext<PlatformDbContext>();
-        return builder;
-    }
-
     /// <summary>
     /// Registers a DbContext whose migrations the MigrationService applies, in registration order
     /// (a module's <c>IModule.AddMigrations</c> calls this).
@@ -56,18 +43,6 @@ public static class ModuleDatabase
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddSingleton<IDatabaseMigration, DatabaseMigration<TContext>>();
         return builder;
-    }
-
-    /// <summary>
-    /// The platform schema's migrations; the MigrationService applies them before the modules'. Also the settings for
-    /// joining the app identities to <see cref="AppRuntimeRole"/> afterwards.
-    /// </summary>
-    public static IHostApplicationBuilder AddPlatformMigrations(this IHostApplicationBuilder builder)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        builder.Services.AddOptions<DatabaseOptions>().BindConfiguration(DatabaseOptions.SectionName).ValidateOnStart();
-        builder.Services.TryAddSingleton<Microsoft.Extensions.Options.IValidateOptions<DatabaseOptions>, DatabaseOptionsValidator>();
-        return builder.AddPlatformDatabase().AddMigrations<PlatformDbContext>();
     }
 
     /// <summary>
