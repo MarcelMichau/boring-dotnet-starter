@@ -31,17 +31,12 @@ public static class Extensions
     private const string ConfigurationTelemetry = "Starter.Configuration";
 
     /// <summary>
-    /// Adds the service defaults. Configuration comes first (shared settings, runtime settings and flags; see
-    /// <see cref="AppConfiguration"/>), so everything after it, telemetry included, sees the shared settings.
+    /// Adds the service defaults. Configuration comes first (runtime settings and flags; see <see cref="AppConfiguration"/>),
+    /// so everything after it sees them. Shared settings arrive earlier still, as environment variables from the AppHost.
     /// </summary>
-    /// <param name="builder">The host builder.</param>
-    /// <param name="sharedSettingsFromFiles">
-    /// Read shared settings from <c>config/shared*.json</c> even in Azure, without App Configuration as a source. Only
-    /// the MigrationService passes true: it writes the snapshot the other hosts load.
-    /// </param>
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder, bool sharedSettingsFromFiles = false) where TBuilder : IHostApplicationBuilder
+    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        builder.AddAppConfiguration(sharedSettingsFromFiles);
+        builder.AddAppConfiguration();
         builder.ConfigureOpenTelemetry();
         builder.AddDefaultHealthChecks();
 
@@ -92,7 +87,7 @@ public static class Extensions
 
         // Azure: the Azure Monitor OpenTelemetry Distro to Application Insights (the AppHost injects the connection
         // string). Prod keeps the distro's rate-limited sampling; the shared setting AzureMonitor:SamplingRatio
-        // (config/shared.Dev.json: 1.0) replaces it (design-observability.md, "Sampling").
+        // (the AppHost's SharedSettings:Environments:Dev: 1.0) replaces it (design-observability.md, "Sampling").
         if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
         {
             var samplingRatio = builder.Configuration.GetValue<float?>("AzureMonitor:SamplingRatio");

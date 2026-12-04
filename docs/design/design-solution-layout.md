@@ -20,7 +20,6 @@ ps-rule.yaml                 # PSRule for Azure options + justified suppressions
 .editorconfig                # incl. [scripts/*.cs]: LF, UTF-8 without BOM (shebang)
 .gitattributes               # scripts/*.cs eol=lf
 .github/workflows/           # ci.yml (PRs), deploy.yml (aspire deploy: dev, prod)
-config/                      # shared settings: shared.json + shared.{Environment}.json (→ App Configuration snapshot in Azure)
 openapi/                     # committed, build-generated OpenAPI documents (v1.json)
 contracts/                   # committed integration-event JSON Schemas
 scripts/                     # .NET file-based apps: bootstrap.cs, teardown.cs, dev-token.cs
@@ -28,12 +27,13 @@ templates/module/            # the boring-module item template, names already su
 docs/                        # design decisions, runbooks.md, data-handling.md
 src/
   Hosts/
-    Starter.AppHost/         # Aspire: resources, wiring, Service Bus topology, Entra Bicep, Azure publish settings
+    Starter.AppHost/         # Aspire: resources, wiring, Service Bus topology, Entra Bicep, Azure publish settings,
+                             # shared settings (appsettings.json: SharedSettings), forwarded to every app and job
     Starter.ServiceDefaults/ # OpenTelemetry, health checks, resilience, service discovery
     Starter.Api/             # composition root only: auth, versioning, OpenAPI, Scalar, module registration
     Starter.Worker/          # composition root only: consumers, outbox relay, workflows, job runner
                              # (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase)
-    Starter.MigrationService/# writes the shared-settings snapshot (Azure), applies every module's EF migrations, then exits
+    Starter.MigrationService/# applies every module's EF migrations, then exits
   BuildingBlocks/
     Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
                              # ICurrentActor/IActorContext interfaces

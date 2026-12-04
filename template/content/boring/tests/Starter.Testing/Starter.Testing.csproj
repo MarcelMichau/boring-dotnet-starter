@@ -8,4 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hosts\Starter.Api\Starter.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The shared settings (AppHostSettings): the AppHost's appsettings.json under its own name in every test output. -->
+    <Content Include="..\..\src\Hosts\Starter.AppHost\appsettings.json" Link="Starter.AppHost.appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

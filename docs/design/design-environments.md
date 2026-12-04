@@ -79,8 +79,7 @@ Starter.AppHost/
     Data.cs                  # Azure SQL (+ container locally), private endpoint
     Migrations.cs            # MigrationService: manual Container Apps Job + `run-migrations` pipeline step
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
-    Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints,
-                             # shared-settings snapshot name (SharedSettings__Snapshot)
+    Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
     Workflows.cs             # Durable Task Scheduler (only with --workflows): Aspire's emulator locally; in Azure a Bicep
                              # template (scheduler, task hub, role, private endpoint), because Aspire's DTS integration doesn't publish (S13)
     Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
@@ -166,7 +165,6 @@ deploy.yml   (push to main)
   - `aspire deploy` deploys a manual job but never runs it, and `WaitForCompletion` only orders local `aspire run`. The AppHost keeps `WaitForCompletion(migrations)` for local runs.
   - A custom pipeline step, `run-migrations` (`builder.Pipeline.AddStep`), depends on `provision-<migrations>-containerapp` and is required by every `provision-<api|worker>-containerapp`. It starts a job execution through ARM (`Azure.ResourceManager.AppContainers`), polls it, and throws unless it ends `Succeeded`. The deploy, and with it the rollout, stops, and the previous revisions keep serving.
   - The job sets `ReplicaRetryLimit = 0`, so a bad migration isn't retried blindly, and an explicit `ReplicaTimeout`.
-  - Before migrating, the job writes the shared-settings snapshot `shared-<hash>` to App Configuration over its private endpoint, or skips it if the snapshot already exists (`design-configuration.md`). A failed write fails the job, and the rollout stops the same way.
   - The step uses the same credential source Aspire uses for provisioning, so CI and a local `aspire deploy` behave the same.
   - A failed deploy still updates the job definition to the new image. The next successful deploy overwrites it, and the job is manual, so nothing runs it by accident.
   - `aspire deploy --list-steps` reports the step's dependency as unknown, because per-resource compute steps only exist once a deploy starts. A real deploy resolves it.

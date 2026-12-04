@@ -14,8 +14,9 @@ public static class HostCapture
     private const string HostingListener = "Microsoft.Extensions.Hosting";
 
     /// <summary>
-    /// The built (not started) host. Settings become command-line configuration after any leading
-    /// <paramref name="arguments"/> (e.g. the Worker's <c>job smoke-test</c>); dispose the host afterwards.
+    /// The built (not started) host. The AppHost's shared settings for <paramref name="environment"/>, then
+    /// <paramref name="settings"/>, become command-line configuration after any leading <paramref name="arguments"/>
+    /// (e.g. the Worker's <c>job smoke-test</c>); later values win. Dispose the host afterwards.
     /// </summary>
     public static IHost Build(
         Assembly entryAssembly, IReadOnlyDictionary<string, string?> settings, string environment = ApiFactory.TestingEnvironment, IReadOnlyList<string>? arguments = null)
@@ -42,7 +43,12 @@ public static class HostCapture
 
         // The host's own project folder is the content root, as WebApplicationFactory does for web hosts: every host's
         // appsettings*.json is copied to the test output folder, and there only one of each name survives.
-        string[] args = [.. arguments ?? [], $"--environment={environment}", $"--contentRoot={ProjectDirectory(entryAssembly)}", .. settings.Select(setting => $"--{setting.Key}={setting.Value}")];
+        string[] args =
+        [
+            .. arguments ?? [], $"--environment={environment}", $"--contentRoot={ProjectDirectory(entryAssembly)}",
+            .. AppHostSettings.SharedFor(environment).Select(setting => $"--{setting.Key}={setting.Value}"),
+            .. settings.Select(setting => $"--{setting.Key}={setting.Value}"),
+        ];
         try
         {
             entryPoint.Invoke(null, [args]);

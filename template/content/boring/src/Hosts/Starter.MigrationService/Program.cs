@@ -6,8 +6,7 @@ using Starter.Orders;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.AddServiceDefaults(sharedSettingsFromFiles: true);   // it writes the snapshot the other hosts load
-builder.AddSharedSettingsSnapshot();  // Azure: the shared-settings snapshot, written before the migrations
+builder.AddServiceDefaults();
 builder.AddPlatformMigrations();  // the platform schema (idempotency records) first
 builder.Services.AddHostedService<MigrationRunner>();
 

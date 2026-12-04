@@ -6,7 +6,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Starter.AppHost.Infrastructure;
 
-/// <summary>App Configuration (flags, runtime settings, shared-settings snapshots) and Key Vault; both null locally.</summary>
+/// <summary>App Configuration (flags and runtime settings) and Key Vault; both null locally.</summary>
 internal sealed record ConfigurationStores(
     IResourceBuilder<AzureAppConfigurationResource>? AppConfiguration,
     IResourceBuilder<AzureKeyVaultResource>? KeyVault);
@@ -18,11 +18,10 @@ internal static class Configuration
 
     /// <summary>
     /// App Configuration holds feature flags and runtime settings, which people change at runtime and deployments never
-    /// write, and the shared-settings snapshots, which only the migration job writes (design-configuration.md). Access
-    /// keys are disabled (Aspire's default); people who toggle flags or change runtime settings get App Configuration
-    /// Data Owner outside the AppHost. Dev keeps public access, Entra-only, so they can work from a laptop (difference
-    /// #3); prod is private only. Locally flags and runtime settings come from appsettings.Development.json and shared
-    /// settings from config/shared*.json.
+    /// write (design-configuration.md). Access keys are disabled (Aspire's default); people who toggle flags or change
+    /// runtime settings get App Configuration Data Owner outside the AppHost. Dev keeps public access, Entra-only, so
+    /// they can work from a laptop (difference #3); prod is private only. Locally flags and runtime settings come from
+    /// appsettings.Development.json. Shared settings don't come from here: the AppHost forwards them (Compute.cs).
     /// Key Vault is provisioned with its private endpoint and read access for the apps, but holds no secrets until a
     /// third-party secret appears (then: AddAzureKeyVaultSecrets in the app).
     /// </summary>

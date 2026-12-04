@@ -124,7 +124,7 @@ internal sealed class EntraTargetingContextAccessor(IHttpContextAccessor httpCon
 /// <summary>
 /// Refreshes App Configuration flags and runtime settings in hosts without requests (the Worker). Gap filled: the
 /// library's refresh is triggered by middleware or explicit <c>TryRefreshAsync</c> calls (design-configuration.md,
-/// "Refresh"). The shared-settings snapshot never changes, so refresh leaves it alone.
+/// "Refresh").
 /// </summary>
 internal sealed partial class AppConfigurationRefresher(IConfigurationRefresherProvider refreshers, TimeProvider clock, ILogger<AppConfigurationRefresher> logger)
     : BackgroundService

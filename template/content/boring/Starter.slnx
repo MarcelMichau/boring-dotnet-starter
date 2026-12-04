@@ -9,11 +9,6 @@
     <File Path="NuGet.config" />
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/config/">
-    <File Path="config/shared.Dev.json" />
-    <File Path="config/shared.json" />
-    <File Path="config/shared.Prod.json" />
-  </Folder>
   <Folder Name="/docs/">
     <File Path="docs/runbooks.md" />
   </Folder>

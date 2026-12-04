@@ -55,9 +55,8 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
   </ItemGroup>
 
-  <ItemGroup Label="Configuration">
-    <!-- The MigrationService writes the shared-settings snapshot (design-configuration.md). -->
-    <PackageVersion Include="Azure.Data.AppConfiguration" Version="1.11.2" />
+  <ItemGroup Label="Identity">
+    <!-- The scripts sign in with it; the hosts get it through the Aspire client integrations. -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
 

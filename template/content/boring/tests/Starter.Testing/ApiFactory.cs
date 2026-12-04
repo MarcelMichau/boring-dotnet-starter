@@ -6,7 +6,8 @@ namespace Starter.Testing;
 
 /// <summary>
 /// The real Starter.Api in-process, running as the <c>Testing</c> environment (design-testing.md, layer 2), trusting
-/// <see cref="TestTokens"/>. Extra settings (a connection string, a flag, a tighter limit) override the app's files.
+/// <see cref="TestTokens"/>, with the AppHost's shared settings for <c>Testing</c> as the AppHost would set them. Extra
+/// settings (a connection string, a flag, a tighter limit) override both.
 /// </summary>
 public class ApiFactory(IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
@@ -16,7 +17,8 @@ public class ApiFactory(IReadOnlyDictionary<string, string?>? settings = null) :
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment(TestingEnvironment);
-        foreach (var (key, value) in TestTokens.ApiSettings.Concat(settings ?? new Dictionary<string, string?>()))
+        var shared = AppHostSettings.SharedFor(TestingEnvironment).Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value));
+        foreach (var (key, value) in shared.Concat(TestTokens.ApiSettings).Concat(settings ?? new Dictionary<string, string?>()))
         {
             builder.UseSetting(key, value);
         }

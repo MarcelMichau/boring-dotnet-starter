@@ -26,18 +26,19 @@ internal static class Jobs
     /// Returns the database users the migration job must create (Azure only).
     /// </summary>
     public static IReadOnlyList<DatabasePrincipal> AddJobs(
-        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, AppDependencies dependencies, IResourceBuilder<DotnetProjectResource> migrations)
+        this IDistributedApplicationBuilder builder, EnvironmentProfile profile, AppDependencies dependencies, IResourceBuilder<DotnetProjectResource> migrations,
+        IReadOnlyList<KeyValuePair<string, string>> sharedSettings)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(dependencies);
         var principals = new List<DatabasePrincipal>();
-        var sharedSettings = SharedSettings.SnapshotNameFor(SharedSettings.Read(profile.AppEnvironment));
 
         foreach (var description in PlatformJobs.All.Concat(Modules.Jobs))
         {
             var job = builder.AddDotnetProject(description.Name, "../Starter.Worker/Starter.Worker.csproj")
                 .WithArgs("job", description.Name)
-                .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment);
+                .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
+                .WithSharedSettings(sharedSettings);   // a module job reads its module's options, as the apps do
             var usesDatabase = (description.Access & (JobAccess.Database | JobAccess.AuditRetention | JobAccess.AuditErase)) != 0;
             var usesServiceBus = description.Access.HasFlag(JobAccess.ServiceBus);
 
@@ -61,12 +62,7 @@ internal static class Jobs
             job.WithAzureUserAssignedIdentity(identity)
                 .WithTelemetryPublisher(dependencies.Telemetry, identity);
 
-            // Shared settings and App Configuration, read-only, like the apps (a module job reads its module's options).
-            if (sharedSettings is not null)
-            {
-                job.WithEnvironment("SharedSettings__Snapshot", sharedSettings);
-            }
-
+            // App Configuration, read-only, like the apps.
             if (dependencies.Configuration.AppConfiguration is { } appConfiguration)
             {
                 job.WithReference(appConfiguration)

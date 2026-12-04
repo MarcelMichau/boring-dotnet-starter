@@ -8,10 +8,10 @@ using Starter.Modularity.Persistence;
 namespace Starter.MigrationService;
 
 /// <summary>
-/// In Azure, first writes the shared-settings snapshot (design-configuration.md). Then applies every registered schema's
-/// migrations in registration order (platform first, then each module), joins the app and job identities to their
-/// database roles (app_runtime, audit_retention, audit_erase; design-audit.md), and stops the host so the process exits: exit code 0 on success; an exception
-/// fails the run and, in Azure, the job execution.
+/// Applies every registered schema's migrations in registration order (platform first, then each module), joins the
+/// app and job identities to their database roles (app_runtime, audit_retention, audit_erase; design-audit.md), and
+/// stops the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job
+/// execution.
 /// </summary>
 internal sealed partial class MigrationRunner(
     IEnumerable<IDatabaseMigration> migrations,
@@ -28,12 +28,6 @@ internal sealed partial class MigrationRunner(
 
         try
         {
-            // Azure: the shared-settings snapshot the new revisions load, before anything else changes.
-            if (services.GetService<SharedSettingsSnapshot>() is { } sharedSettings)
-            {
-                await sharedSettings.EnsureAsync(stoppingToken);
-            }
-
             foreach (var migration in migrations)
             {
                 var applied = await migration.ApplyAsync(services, stoppingToken);

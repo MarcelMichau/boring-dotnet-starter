@@ -77,13 +77,19 @@ internal static class Compute
         ArgumentNullException.ThrowIfNull(dependencies);
         var (database, serviceBus, configuration, telemetry, entra) = dependencies;
 
+        // Shared settings (design-configuration.md): the same values for every app and job, as environment variables, so a
+        // settings-only change gives every app a new revision and a rollback restores the revision's own values.
+        var sharedSettings = SharedSettings.For(builder.Configuration, profile.AppEnvironment);
+
         var migrations = builder.AddDotnetProject("migrations", "../Starter.MigrationService/Starter.MigrationService.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
+            .WithSharedSettings(sharedSettings)
             .WithReference(database)
             .WaitFor(database);
 
         var api = builder.AddDotnetProject(Identity.ApiName, "../Starter.Api/Starter.Api.csproj")
             .WithEnvironment("ASPNETCORE_ENVIRONMENT", profile.AppEnvironment)
+            .WithSharedSettings(sharedSettings)
             .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")   // TLS ends at the Container Apps ingress
             .WithExternalHttpEndpoints()   // dev: public behind IP rules; prod: reachable from the VNet only (internal environment)
             .WithHttpProbe(ProbeType.Liveness, "/health/live")
@@ -92,6 +98,7 @@ internal static class Compute
 
         var worker = builder.AddDotnetProject("worker", "../Starter.Worker/Starter.Worker.csproj")
             .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
+            .WithSharedSettings(sharedSettings)
             .WithReference(serviceBus)
             .WaitFor(serviceBus)
             .WaitForCompletion(migrations);
@@ -101,7 +108,8 @@ internal static class Compute
         // workflow also starts after each deploy (S16: one scheduled job serves both).
         var smokeTest = builder.AddDotnetProject(SmokeTestName, "../Starter.Worker/Starter.Worker.csproj")
             .WithArgs("job", SmokeTestName)
-            .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment);
+            .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
+            .WithSharedSettings(sharedSettings);
 
         if (!profile.IsAzure)
         {
@@ -115,7 +123,7 @@ internal static class Compute
 
             //#endif
             smokeTest.WithReference(api).WaitFor(api).WithExplicitStart();
-            builder.AddJobs(profile, dependencies, migrations);
+            builder.AddJobs(profile, dependencies, migrations, sharedSettings);
             return;
         }
 
@@ -123,23 +131,7 @@ internal static class Compute
         var workerIdentity = builder.AddAzureUserAssignedIdentity("worker-identity");
         var migrationsIdentity = builder.AddAzureUserAssignedIdentity("migrations-identity");
 
-        // Shared settings (design-configuration.md): every app gets the snapshot name, so a settings-only change gives
-        // every app a new revision. The migration job writes the snapshot, so it alone gets Data Owner.
-        var sharedSettings = SharedSettings.SnapshotNameFor(SharedSettings.Read(profile.AppEnvironment));
-        if (sharedSettings is not null)
-        {
-            foreach (var app in new IResourceBuilder<IResourceWithEnvironment>[] { migrations, api, worker })
-            {
-                app.WithEnvironment("SharedSettings__Snapshot", sharedSettings);
-            }
-        }
-
-        if (configuration.AppConfiguration is { } appConfiguration)
-        {
-            migrations.WithReference(appConfiguration)
-                .WithRoleAssignments(appConfiguration, AppConfigurationBuiltInRole.AppConfigurationDataOwner);
-        }
-
+        // The migration job reads neither flags nor runtime settings, so it gets no App Configuration access at all.
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
             .WithTelemetryPublisher(telemetry, migrationsIdentity)
             .PublishAsMigrationJob();
@@ -185,7 +177,7 @@ internal static class Compute
             new(apiIdentity, AppRuntimeRole.Name),
             new(workerIdentity, AppRuntimeRole.Name),
         };
-        principals.AddRange(builder.AddJobs(profile, dependencies, migrations));
+        principals.AddRange(builder.AddJobs(profile, dependencies, migrations, sharedSettings));
         for (var i = 0; i < principals.Count; i++)
         {
             migrations.WithEnvironment($"Database__AppPrincipals__{i}__Name", principals[i].Identity.Resource.PrincipalName)
@@ -212,6 +204,18 @@ internal static class Compute
         builder.AddRunMigrationsStep(migrations.Resource, [api.Resource, worker.Resource]);
     }
 
+    /// <summary>Sets each shared setting as an environment variable (<c>Orders:Limit</c> → <c>Orders__Limit</c>).</summary>
+    internal static IResourceBuilder<T> WithSharedSettings<T>(this IResourceBuilder<T> app, IReadOnlyList<KeyValuePair<string, string>> settings)
+        where T : IResourceWithEnvironment
+    {
+        foreach (var (key, value) in settings)
+        {
+            app.WithEnvironment(SharedSettings.EnvironmentVariableName(key), value);
+        }
+
+        return app;
+    }
+
     // Aspire infers its default SQL db_owner grant from compute resource references, including environment values.
     // Bind the connection string only in the Container Apps template, after that inference. The migration job gets
     // the default grant, and creates the runtime users before either app's provisioning step.
@@ -227,7 +231,7 @@ internal static class Compute
         });
 
     /// <summary>
-    /// App Configuration Data Reader (flags, runtime settings and the shared-settings snapshot) and Key Vault Secrets
+    /// App Configuration Data Reader (flags and runtime settings) and Key Vault Secrets
     /// User; nothing else on either store.
     /// </summary>
     private static IResourceBuilder<T> WithReadOnlyConfiguration<T>(this IResourceBuilder<T> app, ConfigurationStores stores)

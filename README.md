@@ -34,7 +34,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Long-running workflows on Durable Task Scheduler (`--workflows`) | Yes |
 | | Scheduled and manual jobs: outbox and idempotency cleanup, dead-letter replay, audit retention and erasure | Yes |
 | | KEDA scaling of the Worker on Service Bus | Yes |
-| Configuration | Validated settings: host settings per host, shared settings deployed as an immutable App Configuration snapshot | Yes |
+| Configuration | Validated settings: host settings per host, shared settings forwarded by the AppHost to every app and job | Yes |
 | | Feature flags on Microsoft.FeatureManagement and App Configuration; the build fails once a flag passes its removal date | Yes |
 | | Runtime settings people change without a deploy; an invalid edit keeps the last valid value | Yes |
 | Audit | Business audit trail written in the same transaction, insert-only for the apps, sensitive values never stored | Yes |

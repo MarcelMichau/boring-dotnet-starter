@@ -109,8 +109,9 @@ the command instead. Run it from the repository root: it adds the project refere
 Where a setting lives is decided by who owns it (`docs/runbooks.md` lists the ones people change in Azure):
 
 - **Host settings** (one host reads them): that host's `appsettings.json` and `appsettings.{Environment}.json`.
-- **Shared settings** (more than one host reads them): `config/shared.json` and `config/shared.{Environment}.json`. In
-  Azure each deploy writes them to App Configuration as an immutable snapshot.
+- **Shared settings** (more than one host reads them): the AppHost's `appsettings.json`, under `SharedSettings`, with
+  an overlay per environment under `SharedSettings:Environments:<Development|Testing|Dev|Prod>`. The AppHost sets them
+  as environment variables on every app and job, so they roll back with each revision; the tests load the same file.
 - **Feature flags and runtime settings** (people change them without a deploy): App Configuration in Azure, the
   `feature_management` and `Runtime` sections of `appsettings.Development.json` locally.
 - **Secrets**: Key Vault. Never in files, environment variables or App Configuration values.
@@ -159,7 +160,7 @@ location and resource group. There are no secrets. Pushing to `main` deploys dev
 It also registers the resource providers the AppHost's resources need on the subscription; the deploy identity can't.
 
 Deploys run `aspire deploy --environment <env> --non-interactive` as the deploy identity. They build the images, apply
-the infrastructure, run the migration job (which also writes the shared-settings snapshot), then roll out the API and
+the infrastructure, run the migration job, then roll out the API and
 the Worker. After each deploy, and every 5 minutes, the `smoke-test` Container Apps Job checks the API from inside the
 environment: `/health/ready` answers 200 and a protected endpoint answers 401 without a token. Locally, start
 `smoke-test` from the Aspire dashboard.

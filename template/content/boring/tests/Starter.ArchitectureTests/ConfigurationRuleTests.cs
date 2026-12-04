@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Starter.Modularity.Configuration;
 using Starter.Testing;
@@ -32,21 +33,33 @@ public sealed class ConfigurationRuleTests
         ["AzureAd:Audience"] = "api://unused",
     };
 
-    // A key is a host setting or a shared setting, never both, so precedence between the two never matters.
+    // A key is a host setting or a shared setting, never both. The AppHost sets shared settings as environment
+    // variables, which silently override a host's appsettings, so a key in both places would hide the file's value.
     [TestMethod]
     public void SharedSettings_KeyAlsoInAHostsAppSettings_NeverHappens()
     {
-        var shared = SharedFiles().SelectMany(file => Keys(file).Select(key => (Key: key, File: file))).ToList();
-        Assert.IsNotEmpty(SharedFiles(), "No config/shared*.json found; this rule would pass vacuously.");
-
+        var shared = SharedKeys().ToList();
         var violations = HostSettingsFiles()
             .SelectMany(file => Keys(file).Select(key => (Key: key, File: file)))
             .Join(shared, host => host.Key, sharedKey => sharedKey.Key, (host, sharedKey) =>
-                $"{sharedKey.Key} is in {Relative(sharedKey.File)} and in {Relative(host.File)}: keep it in one place " +
-                "(config/shared*.json when more than one host reads it, otherwise the host's appsettings)", StringComparer.OrdinalIgnoreCase)
+                $"{sharedKey.Key} is in the AppHost's {sharedKey.Where} and in {Relative(host.File)}: keep it in one place " +
+                "(the AppHost's SharedSettings when more than one host reads it, otherwise the host's appsettings)", StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         DependencyRuleTests.AssertNoViolations(violations, "A key is a host setting or a shared setting, never both.");
+    }
+
+    // An overlay for an environment no app runs as (a typo such as "Production") would silently never apply.
+    [TestMethod]
+    public void SharedSettings_OverlayForAnUnknownEnvironment_NeverHappens()
+    {
+        var violations = AppHostConfiguration().GetSection(SharedSettings.SectionName).GetSection(SharedSettings.EnvironmentsKey).GetChildren()
+            .Where(overlay => !SharedSettings.EnvironmentNames.Contains(overlay.Key, StringComparer.Ordinal))
+            .Select(overlay => $"SharedSettings:{SharedSettings.EnvironmentsKey}:{overlay.Key} is not an app environment " +
+                               $"({string.Join(", ", SharedSettings.EnvironmentNames)})")
+            .ToList();
+
+        DependencyRuleTests.AssertNoViolations(violations, "Shared-settings overlays are named after an app environment.");
     }
 
     // In Azure the App Configuration store is the only source of runtime settings; files may hold them for local runs and tests.
@@ -54,12 +67,13 @@ public sealed class ConfigurationRuleTests
     public void RuntimeSettings_OutsideDevelopmentAndTestingFiles_NeverHappen()
     {
         string[] allowed = ["appsettings.Development.json", "appsettings.Testing.json"];
-        var violations = HostSettingsFiles().Concat(SharedFiles())
+        var violations = HostSettingsFiles()
             .Where(file => !allowed.Contains(file.Name, StringComparer.Ordinal))
-            .SelectMany(file => Keys(file)
-                .Where(key => key.StartsWith(RuntimeSettings.SectionPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(key => $"{Relative(file)} sets {key}: runtime settings live in App Configuration (people own them); " +
-                               "files may only set them in appsettings.Development.json or appsettings.Testing.json"))
+            .SelectMany(file => Keys(file).Select(key => (Key: key, Where: Relative(file))))
+            .Concat(SharedKeys().Select(shared => (shared.Key, Where: $"the AppHost's {shared.Where}")))
+            .Where(setting => setting.Key.StartsWith(RuntimeSettings.SectionPrefix, StringComparison.OrdinalIgnoreCase))
+            .Select(setting => $"{setting.Where} sets {setting.Key}: runtime settings live in App Configuration (people own them); " +
+                               "files may only set them in appsettings.Development.json or appsettings.Testing.json")
             .ToList();
 
         DependencyRuleTests.AssertNoViolations(violations, "Runtime settings come only from App Configuration in Azure.");
@@ -93,7 +107,7 @@ public sealed class ConfigurationRuleTests
         }
     }
 
-    // Each host starts in each Azure environment: its appsettings.{Env}.json and config/shared.{Env}.json bind and pass
+    // Each host starts in each Azure environment: its appsettings.{Env}.json and the AppHost's shared settings bind and pass
     // validation (ValidateOnStart), with fake wiring in place of what provisioning produces.
     [TestMethod]
     [DataRow("Api", "Dev")]
@@ -152,8 +166,37 @@ public sealed class ConfigurationRuleTests
     private static Assembly HostAssembly(string host) =>
         SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
 
-    private static List<FileInfo> SharedFiles() =>
-        [.. new DirectoryInfo(Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "config")).EnumerateFiles("shared*.json")];
+    /// <summary>The AppHost's own appsettings.json, read from the source tree (it holds the shared settings).</summary>
+    private static IConfiguration AppHostConfiguration() =>
+        new ConfigurationBuilder().AddJsonFile(
+            Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", $"{SolutionAssemblies.RootNamespace}.AppHost", "appsettings.json"),
+            optional: false, reloadOnChange: false).Build();
+
+    /// <summary>Every shared-settings key, from the base values and from each environment's overlay.</summary>
+    private static IEnumerable<(string Key, string Where)> SharedKeys()
+    {
+        var overlays = $"{SharedSettings.EnvironmentsKey}{ConfigurationPath.KeyDelimiter}";
+        foreach (var (key, value) in AppHostConfiguration().GetSection(SharedSettings.SectionName).AsEnumerable(makePathsRelative: true))
+        {
+            if (value is null)
+            {
+                continue;
+            }
+
+            if (!key.StartsWith(overlays, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return (key, SharedSettings.SectionName);
+                continue;
+            }
+
+            var environmentAndKey = key[overlays.Length..];
+            var separator = environmentAndKey.IndexOf(ConfigurationPath.KeyDelimiter, StringComparison.Ordinal);
+            if (separator > 0)
+            {
+                yield return (environmentAndKey[(separator + 1)..], $"{SharedSettings.SectionName}:{overlays}{environmentAndKey[..separator]}");
+            }
+        }
+    }
 
     /// <summary>The appsettings files of the hosts that read shared settings (not the AppHost).</summary>
     private static IEnumerable<FileInfo> HostSettingsFiles() =>

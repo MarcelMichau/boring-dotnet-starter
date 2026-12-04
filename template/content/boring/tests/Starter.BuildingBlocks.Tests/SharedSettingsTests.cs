@@ -1,96 +1,107 @@
+using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 namespace Starter.BuildingBlocks.Tests;
 
 /// <summary>
-/// The AppHost names the snapshot and the migration job writes it, both from <see cref="SharedSettings"/>
-/// (design-configuration.md, "Tests"): the name must depend only on the settings, and the key-values must be exactly
-/// what the hosts read from the same files.
+/// Shared settings live in the AppHost's <c>SharedSettings</c> section (design-configuration.md, "Shared settings"):
+/// the base values, with the app environment's overlay on top. The AppHost forwards them to every app and job as
+/// environment variables, and the tests load them the same way, so both must see exactly these key-values.
 /// </summary>
 [TestClass]
 public sealed class SharedSettingsTests
 {
-    private DirectoryInfo _directory = null!;
-
-    [TestInitialize]
-    public void CreateDirectory() => _directory = Directory.CreateTempSubdirectory("shared-settings-");
-
-    [TestCleanup]
-    public void DeleteDirectory() => _directory.Delete(recursive: true);
-
     [TestMethod]
-    public void Read_NestedAndArrays_FlattenedLikeTheJsonProviderWithEnvironmentOverrides()
+    public void For_BaseAndOverlay_OverlayWinsAndKeysAreFlattenedLikeConfiguration()
     {
-        Write("shared.json", """{ "Orders": { "Limit": 5, "Recipients": [ "a@x", "b@x" ] }, "Other": "base" }""");
-        Write("shared.Dev.json", """{ "Other": "dev" }""");
+        var appHost = Configuration("""
+            {
+              "SharedSettings": {
+                "Orders": { "Limit": 5, "Recipients": [ "a@x", "b@x" ] },
+                "Other": "base",
+                "Environments": {
+                  "Dev": { "Other": "dev", "Extra": { "On": true } },
+                  "Prod": { "Other": "prod" }
+                }
+              },
+              "Logging": { "LogLevel": { "Default": "Information" } }
+            }
+            """);
 
-        var settings = SharedSettings.Read("Dev", _directory.FullName);
+        var settings = SharedSettings.For(appHost, "Dev");
 
         CollectionAssert.AreEqual(
-            new[] { Pair("Orders:Limit", "5"), Pair("Orders:Recipients:0", "a@x"), Pair("Orders:Recipients:1", "b@x"), Pair("Other", "dev") },
+            new[]
+            {
+                Pair("Extra:On", "True"), Pair("Orders:Limit", "5"), Pair("Orders:Recipients:0", "a@x"),
+                Pair("Orders:Recipients:1", "b@x"), Pair("Other", "dev"),
+            },
             settings.ToArray());
-        var hostView = new ConfigurationBuilder().AddSharedSettingsFiles("Dev", _directory.FullName).Build();
-        foreach (var (key, value) in settings)
+    }
+
+    [TestMethod]
+    public void For_EnvironmentWithoutOverlay_BaseOnly()
+    {
+        var appHost = Configuration("""{ "SharedSettings": { "A": "1", "Environments": { "Prod": { "A": "2" } } } }""");
+
+        CollectionAssert.AreEqual(new[] { Pair("A", "1") }, SharedSettings.For(appHost, "Testing").ToArray());
+    }
+
+    [TestMethod]
+    public void For_EnvironmentName_MatchedLikeConfigurationKeys()
+    {
+        var appHost = Configuration("""{ "SharedSettings": { "Environments": { "Dev": { "A": "dev" } } } }""");
+
+        CollectionAssert.AreEqual(new[] { Pair("A", "dev") }, SharedSettings.For(appHost, "dev").ToArray());
+    }
+
+    [TestMethod]
+    public void For_NoSection_NoSettings()
+    {
+        Assert.IsEmpty(SharedSettings.For(Configuration("""{ "Logging": {} }"""), "Dev"));
+    }
+
+    [TestMethod]
+    [DataRow("AzureMonitor:SamplingRatio", "AzureMonitor__SamplingRatio")]
+    [DataRow("Orders:Recipients:0", "Orders__Recipients__0")]
+    public void EnvironmentVariableName_ConfigurationKey_DoubleUnderscores(string key, string expected)
+    {
+        Assert.AreEqual(expected, SharedSettings.EnvironmentVariableName(key));
+    }
+
+    [TestMethod]
+    public void EnvironmentVariables_ReadBackByAHost_SameKeyValues()
+    {
+        // The round trip the apps rely on: what the AppHost sets as environment variables is what a host's
+        // configuration reads back.
+        var settings = SharedSettings.For(
+            Configuration("""{ "SharedSettings": { "Orders": { "Recipients": [ "a@x" ], "Limit": 5 } } }"""), "Dev");
+        var prefix = $"STARTER_SHARED_{Guid.NewGuid():N}_";
+        try
         {
-            Assert.AreEqual(hostView[key], value, key);
+            foreach (var (key, value) in settings)
+            {
+                Environment.SetEnvironmentVariable(prefix + SharedSettings.EnvironmentVariableName(key), value);
+            }
+
+            var host = new ConfigurationBuilder().AddEnvironmentVariables(prefix).Build();
+            foreach (var (key, value) in settings)
+            {
+                Assert.AreEqual(value, host[key], key);
+            }
+        }
+        finally
+        {
+            foreach (var (key, _) in settings)
+            {
+                Environment.SetEnvironmentVariable(prefix + SharedSettings.EnvironmentVariableName(key), null);
+            }
         }
     }
 
-    [TestMethod]
-    public void SnapshotNameFor_SameSettingsInAnyOrder_SameName()
-    {
-        var name = SharedSettings.SnapshotNameFor([Pair("A", "1"), Pair("B", "2")]);
-
-        Assert.AreEqual(name, SharedSettings.SnapshotNameFor([Pair("B", "2"), Pair("A", "1")]));
-        Assert.IsNotNull(name);
-        Assert.MatchesRegex("^shared-[0-9a-f]{16}$", name);
-    }
-
-    [TestMethod]
-    [DataRow("A", "2")]   // value changed
-    [DataRow("C", "1")]   // key changed
-    public void SnapshotNameFor_AnyChange_NewName(string key, string value)
-    {
-        var before = SharedSettings.SnapshotNameFor([Pair("A", "1")]);
-
-        Assert.AreNotEqual(before, SharedSettings.SnapshotNameFor([Pair(key, value)]));
-    }
-
-    [TestMethod]
-    public void SnapshotNameFor_SeparatorInsideValues_NoCollision()
-    {
-        Assert.AreNotEqual(
-            SharedSettings.SnapshotNameFor([Pair("A", "1\nB"), Pair("C", "2")]),
-            SharedSettings.SnapshotNameFor([Pair("A", "1"), Pair("B\nC", "2")]));
-    }
-
-    [TestMethod]
-    public void SnapshotNameFor_NoSettings_NoSnapshot()
-    {
-        Write("shared.json", "{ /* nothing shared yet */ }");
-
-        Assert.IsNull(SharedSettings.SnapshotNameFor(SharedSettings.Read("Prod", _directory.FullName)));
-    }
-
-    [TestMethod]
-    public void StagingLabelFor_SnapshotName_IsTheHash()
-    {
-        Assert.AreEqual("0123456789abcdef", SharedSettings.StagingLabelFor("shared-0123456789abcdef"));
-        Assert.ThrowsExactly<ArgumentException>(() => SharedSettings.StagingLabelFor("other-0123"));
-    }
-
-    [TestMethod]
-    public void RepositoryFiles_EveryEnvironment_Load()
-    {
-        // The files the template ships: valid JSON for each Azure environment, read from the test output like the hosts.
-        foreach (var environment in new[] { "Dev", "Prod" })
-        {
-            _ = SharedSettings.Read(environment);
-        }
-    }
-
-    private void Write(string name, string json) => File.WriteAllText(Path.Combine(_directory.FullName, name), json);
+    private static IConfiguration Configuration(string json) =>
+        new ConfigurationBuilder().AddJsonStream(new MemoryStream(Encoding.UTF8.GetBytes(json))).Build();
 
     private static KeyValuePair<string, string> Pair(string key, string value) => KeyValuePair.Create(key, value);
 }
