@@ -11,13 +11,6 @@ using OpenTelemetry;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// Relays one module's outbox to its Service Bus topic (design-messaging.md). Exactly one replica relays a given
-/// module at a time (<see cref="OutboxLock"/>), so rows go out in write order: <c>OccurredAt</c>, then <c>Id</c> as the
-/// tiebreak. Guid v7 alone doesn't sort chronologically in SQL Server's <c>uniqueidentifier</c> order (phase 2).
-/// A crash between the send and marking rows sent resends them; topic duplicate detection drops the copies within
-/// its window, and the consumers' inboxes catch anything later.
-/// </summary>
 public sealed partial class OutboxRelay<TDbContext>(
     string module,
     string topic,
@@ -32,7 +25,6 @@ public sealed partial class OutboxRelay<TDbContext>(
     private static readonly Meter s_meter = new(IntegrationEventDispatcher.TelemetryName);
     private static readonly Counter<long> s_relayed = s_meter.CreateCounter<long>("starter.outbox.relayed", description: "Outbox rows sent to Service Bus.");
 
-    // Backlog per module, measured by the replica that holds the module's relay lock (the others report nothing for it).
     private static readonly ConcurrentDictionary<string, Backlog> s_backlog = new(StringComparer.Ordinal);
     private static readonly ObservableGauge<long> s_pending = s_meter.CreateObservableGauge(
         "starter.outbox.pending", () => s_backlog.Select(entry => new Measurement<long>(entry.Value.Pending, new KeyValuePair<string, object?>("module", entry.Key))),
@@ -58,7 +50,7 @@ public sealed partial class OutboxRelay<TDbContext>(
                 await using var held = await OutboxLock.TryAcquireAsync(connectionString, module, _options.RelayLockWait, stoppingToken);
                 if (held is null)
                 {
-                    continue;   // another replica relays this module; keep waiting to take over
+                    continue;
                 }
 
                 LogRelaying(logger, module, topic);
@@ -76,7 +68,7 @@ public sealed partial class OutboxRelay<TDbContext>(
                 }
                 finally
                 {
-                    s_backlog.TryRemove(module, out _);   // the next lock holder reports it
+                    s_backlog.TryRemove(module, out _);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -91,11 +83,6 @@ public sealed partial class OutboxRelay<TDbContext>(
         }
     }
 
-    /// <summary>
-    /// Sends the oldest unsent rows (one batch) and marks them sent. A failed send marks nothing sent and records the
-    /// error on the batch, so the same rows, in the same order, go out on the next attempt. Returns the rows sent.
-    /// Call only while holding the module's <see cref="OutboxLock"/>.
-    /// </summary>
     public async Task<int> RelayBatchAsync(ServiceBusSender sender, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sender);
@@ -103,7 +90,7 @@ public sealed partial class OutboxRelay<TDbContext>(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
         List<OutboxMessage> rows;
-        using (SuppressInstrumentationScope.Begin())   // a poll every second would otherwise export a trace every second
+        using (SuppressInstrumentationScope.Begin())
         {
             rows = await db.Set<OutboxMessage>()
                 .Where(row => row.SentAt == null)
@@ -128,8 +115,6 @@ public sealed partial class OutboxRelay<TDbContext>(
                 }
             }
 
-            // Keep the oldest prefix that fits the broker's batch size. Premium can accept an individual message
-            // larger than the batch limit, so try sending it alone when the first message does not fit.
             var attempted = Math.Max(1, batch.Count);
             rows.RemoveRange(attempted, rows.Count - attempted);
             await SendAsync(sender, batch, rows, cancellationToken);
@@ -154,7 +139,6 @@ public sealed partial class OutboxRelay<TDbContext>(
             row.LastError = null;
         }
 
-        // Not cancellable: the messages are out, so record that even during shutdown, or they'd be resent.
         await db.SaveChangesAsync(CancellationToken.None);
         foreach (var subject in rows.GroupBy(row => row.Type))
         {
@@ -192,7 +176,6 @@ public sealed partial class OutboxRelay<TDbContext>(
 
     private async Task SendAsync(ServiceBusSender sender, ServiceBusMessageBatch batch, List<OutboxMessage> rows, CancellationToken cancellationToken)
     {
-        // A batch can contain many requests, so its span links to each row's trace.
         var links = rows.Select(row => ActivityContext.TryParse(row.TraceParent, null, out var context) ? new ActivityLink(context) : default)
             .Where(link => link.Context != default);
         using var activity = s_activitySource.StartActivity($"send {topic}", ActivityKind.Producer, parentContext: default, links: links);

@@ -15,7 +15,6 @@ namespace Starter.Orders.Persistence.Migrations;
 [Migration("20261202151831_InitialOrders")]
 partial class _20261202151831_InitialOrders
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

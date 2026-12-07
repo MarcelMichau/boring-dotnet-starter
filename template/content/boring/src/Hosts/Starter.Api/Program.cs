@@ -5,12 +5,10 @@ using Starter.Platform.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
-builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
-                                  // idempotency store, rate limits, timeouts
+builder.AddServiceDefaults();
+builder.AddApiPlatform();
 builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
 
-// Modules: every module in ModuleCatalog.All (src/Modules/Starter.Modules), the one explicit list.
 foreach (var module in ModuleCatalog.All)
 {
     module.AddApi(builder);
@@ -18,19 +16,19 @@ foreach (var module in ModuleCatalog.All)
 
 var app = builder.Build();
 
-app.UseExceptionHandler();        // unexpected exceptions -> 500 ProblemDetails
-app.UseStatusCodePages();         // bare 4xx/5xx -> ProblemDetails
-app.UseAppConfigurationRefresh(); // flags + runtime settings refresh from App Configuration in Azure (no-op locally)
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseAppConfigurationRefresh();
 app.UseAuthentication();
-app.UseCallerTelemetry();         // enduser.id, caller type and client app on the request span and its logs
+app.UseCallerTelemetry();
 app.UseAuthorization();
-app.UseRateLimiter();             // after auth: partitions by caller identity
+app.UseRateLimiter();
 app.UseRequestTimeouts();
 
-app.MapHealthEndpoints();         // /health/live, /health/ready: anonymous, no details
-app.MapApiDocs();                 // /openapi/v1.json + /scalar/: only when Api:Docs:Enabled
+app.MapHealthEndpoints();
+app.MapApiDocs();
 
-var api = app.MapApi();           // versioned group /v{version:apiVersion}, requires auth + rate limit
+var api = app.MapApi();
 
 foreach (var module in ModuleCatalog.All)
 {

@@ -7,14 +7,8 @@ using Starter.SharedKernel;
 
 namespace Starter.Modularity.Persistence;
 
-/// <summary>
-/// One Azure SQL database, one schema per module (design-solution-layout.md). Each module registers its DbContext
-/// through <see cref="AddModuleDbContext{TContext}"/>, so every module gets the same interceptor, history table
-/// placement, health check, retries and telemetry.
-/// </summary>
 public static class ModuleDatabase
 {
-    /// <summary>The connection name the AppHost wires (<c>ConnectionStrings__app-db</c>).</summary>
     public const string ConnectionName = "app-db";
 
     public static IHostApplicationBuilder AddModuleDbContext<TContext>(this IHostApplicationBuilder builder, string schema)
@@ -34,10 +28,6 @@ public static class ModuleDatabase
         return builder;
     }
 
-    /// <summary>
-    /// Registers a DbContext whose migrations the MigrationService applies, in registration order
-    /// (a module's <c>IModule.AddMigrations</c> calls this).
-    /// </summary>
     public static IHostApplicationBuilder AddMigrations<TContext>(this IHostApplicationBuilder builder) where TContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -45,10 +35,6 @@ public static class ModuleDatabase
         return builder;
     }
 
-    /// <summary>
-    /// Conventions every module model shares: aggregates' domain events aren't mapped. Call from
-    /// <c>ConfigureConventions</c>.
-    /// </summary>
     public static ModelConfigurationBuilder AddModuleConventions(this ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -56,10 +42,6 @@ public static class ModuleDatabase
         return configurationBuilder;
     }
 
-    /// <summary>
-    /// Maps each aggregate's <see cref="AggregateRoot.RowVersion"/> as a SQL rowversion concurrency token. Call at the
-    /// end of <c>OnModelCreating</c>.
-    /// </summary>
     public static ModelBuilder MapAggregateRowVersions(this ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -73,7 +55,6 @@ public static class ModuleDatabase
     }
 }
 
-/// <summary>One DbContext's migrations, applied by the MigrationService.</summary>
 public interface IDatabaseMigration
 {
     string Name { get; }
@@ -91,8 +72,6 @@ internal sealed class DatabaseMigration<TContext> : IDatabaseMigration where TCo
         var db = scope.ServiceProvider.GetRequiredService<TContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
 
-        // Aspire's EnrichSqlServerDbContext enables retries; migrations open their own transactions, so they run
-        // inside the execution strategy as one retriable unit.
         await db.Database.CreateExecutionStrategy().ExecuteAsync(db, (context, ct) => context.Database.MigrateAsync(ct), cancellationToken);
         return pending;
     }

@@ -16,7 +16,6 @@ namespace Starter.Platform.Idempotency.Migrations;
 [Migration("20261202150046_InitialPlatform")]
 partial class _20261202150046_InitialPlatform
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

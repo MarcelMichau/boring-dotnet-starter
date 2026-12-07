@@ -11,18 +11,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Starter.AppHost.Infrastructure;
 
-/// <summary>
-/// The MigrationService as a manual Container Apps Job, and the <c>run-migrations</c> pipeline step that runs it
-/// between provisioning the job and rolling out the apps (S05, design-environments.md "Database migrations in Azure").
-/// <c>aspire deploy</c> deploys a manual job but never runs it, and <c>WaitForCompletion</c> only orders local runs.
-/// </summary>
 internal static partial class Migrations
 {
     public const string StepName = "run-migrations";
 
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
-    /// <summary>Manual trigger, no blind retries of a bad migration, an explicit timeout (30 minutes).</summary>
     public static IResourceBuilder<DotnetProjectResource> PublishAsMigrationJob(this IResourceBuilder<DotnetProjectResource> migrations) =>
         migrations.PublishAsAzureContainerAppJob((_, job) =>
         {
@@ -31,14 +25,6 @@ internal static partial class Migrations
             job.Configuration.ReplicaRetryLimit = 0;
         });
 
-    /// <summary>
-    /// Starts one execution of the job through ARM, polls it, and throws unless it ends <c>Succeeded</c>: the deploy stops
-    /// there and the previous revisions keep serving. Required by every app's container app step, so no new revision
-    /// is created before the schema is migrated. Uses Aspire's own provisioning credential, so CI (OIDC through the
-    /// Azure CLI) and a local <c>aspire deploy</c> behave the same.
-    /// <c>aspire deploy --list-steps</c> reports the dependency as unknown, because per-resource compute steps only exist
-    /// once a deploy starts; a real deploy resolves it (S05).
-    /// </summary>
     public static void AddRunMigrationsStep(this IDistributedApplicationBuilder builder, IResource migrations, IEnumerable<IResource> apps)
     {
         builder.Pipeline.AddStep(

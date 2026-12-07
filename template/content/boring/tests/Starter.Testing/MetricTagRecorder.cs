@@ -3,21 +3,14 @@ using System.Diagnostics.Metrics;
 
 namespace Starter.Testing;
 
-/// <summary>
-/// Rule 18 at run time (design-observability.md, "Cost controls"): records every measurement on a <c>Starter.*</c> meter
-/// while a test assembly runs, and <see cref="Violations"/> lists instruments not named <c>starter.*</c> and tags
-/// outside the allow-list. Metric dimensions stay low-cardinality: never IDs (including <c>oid</c>).
-/// Start it in <c>[AssemblyInitialize]</c> and check it in <c>[AssemblyCleanup]</c>.
-/// </summary>
 public sealed class MetricTagRecorder : IDisposable
 {
-    /// <summary>The tags a <c>Starter.*</c> metric may carry. Add a tag here only if its values are a small, fixed set.</summary>
     public static readonly IReadOnlySet<string> AllowedTags = new HashSet<string>(StringComparer.Ordinal)
     {
-        "module",        // a module's name
-        "subject",       // an integration event's subject
-        "outcome",       // handled, duplicate, retry, poison
-        "options.type",  // a runtime options class
+        "module",
+        "subject",
+        "outcome",
+        "options.type",
     };
 
     private readonly MeterListener _listener = new();
@@ -43,7 +36,6 @@ public sealed class MetricTagRecorder : IDisposable
         _listener.Start();
     }
 
-    /// <summary>Instruments and tags that break rule 18; empty when the assembly's runs kept to it.</summary>
     public IReadOnlyList<string> Violations
     {
         get

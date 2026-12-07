@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Starter.ModuleName.Persistence.Migrations;
 
-/// <inheritdoc />
 public partial class _20261203163353_AddModuleNameItems : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateTable(
@@ -34,7 +32,6 @@ public partial class _20261203163353_AddModuleNameItems : Migration
             unique: true);
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(

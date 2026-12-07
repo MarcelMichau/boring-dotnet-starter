@@ -6,11 +6,6 @@ using Starter.Modularity;
 
 namespace Starter.Testing;
 
-/// <summary>
-/// The authorization matrix, data-driven from endpoint metadata (design-testing.md, layer 2): for every endpoint that
-/// declares a permission, no token → 401, a token without the permission → 403, the scope (user) or the app role
-/// (service) → neither 401 nor 403. Module test projects call <see cref="RunAsync"/> for their route prefix.
-/// </summary>
 public static class AuthorizationMatrix
 {
     public static async Task<IReadOnlyList<string>> RunAsync(ApiFactory api, string routePrefix, CancellationToken cancellationToken)
@@ -38,7 +33,7 @@ public static class AuthorizationMatrix
             using var unauthorized = api.CreateUserClient("Unrelated.Permission");
             using var user = api.CreateUserClient(permission!.Scope);
             using var service = api.CreateServiceClient(permission.AppRole);
-            using var userWithRole = api.CreateServiceClient(permission.Scope);   // a role named like the scope isn't the app role
+            using var userWithRole = api.CreateServiceClient(permission.Scope);
 
             await Expect(anonymous, "no token", status => status == HttpStatusCode.Unauthorized);
             await Expect(unauthorized, "token without the permission", status => status == HttpStatusCode.Forbidden);
@@ -65,7 +60,6 @@ public static class AuthorizationMatrix
         return failures;
     }
 
-    /// <summary>A concrete URL for a route pattern: version 1, a new GUID for each route parameter.</summary>
     private static string Path(RouteEndpoint endpoint) =>
         "/" + string.Join("/", endpoint.RoutePattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
         {

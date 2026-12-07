@@ -2,17 +2,10 @@ using Microsoft.Data.SqlClient;
 
 namespace Starter.Platform.Persistence;
 
-/// <summary>
-/// Retention and erasure over every module's audit table (design-audit.md). Plain SQL over the conventional
-/// <c>&lt;schema&gt;.AuditEntries</c> tables, so a new module is covered without registering anything. Each runs as its
-/// job's identity: the <c>audit_retention</c> or <c>audit_erase</c> role, which sees only the audit tables.
-/// </summary>
 public static class AuditMaintenance
 {
-    /// <summary>The value an erased actor's ID is replaced with: the history of what changed stays, who is removed.</summary>
     public const string ErasedActor = "erased";
 
-    /// <summary>Deletes entries older than <paramref name="cutoff"/>, in batches, per module. Returns the rows deleted per schema.</summary>
     public static async Task<IReadOnlyDictionary<string, long>> DeleteExpiredAsync(
         SqlConnection connection, DateTimeOffset cutoff, int batchSize, CancellationToken cancellationToken)
     {
@@ -43,10 +36,6 @@ public static class AuditMaintenance
         return deleted;
     }
 
-    /// <summary>
-    /// Replaces <paramref name="actorId"/> with <see cref="ErasedActor"/> in <c>ActorId</c> and <c>OnBehalfOfId</c> of every
-    /// module's audit table. Returns the rows changed per schema.
-    /// </summary>
     public static async Task<IReadOnlyDictionary<string, long>> EraseActorAsync(SqlConnection connection, string actorId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -77,10 +66,8 @@ public static class AuditMaintenance
     }
 }
 
-/// <summary>The conventional per-module tables (outbox, inbox, audit), found by name in every schema.</summary>
 public static class ModuleTables
 {
-    /// <summary>The schemas that have a table called <paramref name="table"/> and that the caller may see.</summary>
     public static async Task<IReadOnlyList<string>> SchemasWithAsync(SqlConnection connection, string table, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);

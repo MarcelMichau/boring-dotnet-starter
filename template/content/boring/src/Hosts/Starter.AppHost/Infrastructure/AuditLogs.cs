@@ -6,17 +6,8 @@ using Azure.Provisioning.Primitives;
 
 namespace Starter.AppHost.Infrastructure;
 
-/// <summary>
-/// Audit logs to the environment's Log Analytics workspace (design-observability.md): a diagnostic setting declared in
-/// the resource's own module, scoped to it, so PSRule links it to the resource (Azure.*.AuditLogs, Azure.KeyVault.Logs)
-/// and it deploys with the resource.
-/// Gap filled: Aspire doesn't model diagnostic settings, and Azure.Provisioning.Monitor (still beta) can't scope one to
-/// a resource, so <see cref="DiagnosticSetting"/> is a minimal provisioning type for
-/// <c>Microsoft.Insights/diagnosticSettings</c>.
-/// </summary>
 internal static class AuditLogs
 {
-    /// <summary>Sends <paramref name="category"/> (or, with <paramref name="isGroup"/>, a category group) to Log Analytics.</summary>
     public static IResourceBuilder<T> WithAuditLogs<T, TResource>(
         this IResourceBuilder<T> resource, Telemetry telemetry, string category, bool isGroup = false)
         where T : AzureProvisioningResource
@@ -52,7 +43,6 @@ internal static class AuditLogs
         });
     }
 
-    /// <summary><c>Microsoft.Insights/diagnosticSettings</c>, an extension resource: only what the template uses.</summary>
     private sealed class DiagnosticSetting(string bicepIdentifier)
         : ProvisionableResource(bicepIdentifier, new ResourceType("Microsoft.Insights/diagnosticSettings"), "2021-05-01-preview")
     {

@@ -20,10 +20,6 @@ using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The consumer through the real dispatcher with fabricated messages, no Service Bus (design-testing.md, layer 2):
-/// state change + inbox row + audit entry on behalf of the original caller; the same message twice is handled once.
-/// </summary>
 [TestClass]
 public sealed class OrderPlacedConsumerTests
 {
@@ -39,13 +35,12 @@ public sealed class OrderPlacedConsumerTests
     [ClassInitialize]
     public static void StartWorker(TestContext context)
     {
-        // The Worker's registration of the module, in-process, against the shared test database.
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(OrdersApi.Sql.Settings);
         var orders = new OrdersModule();
         builder.Services.AddIntegrationEventDispatch(new IntegrationEventRegistry([orders.Messaging]));
         orders.AddWorker(builder);
-        builder.Logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information);   // Testing's default is Warning
+        builder.Logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information);
         //#if (workflows)
         builder.Services.AddSingleton<DurableTaskClient>(s_workflows);
         //#endif
@@ -73,7 +68,6 @@ public sealed class OrderPlacedConsumerTests
         Assert.IsTrue(await InboxHasAsync(message.MessageId));
         //#if (workflows)
 
-        // The confirmation starts the order's fulfilment workflow, on behalf of the same caller.
         var started = s_workflows.Started[FulfilOrderOrchestration.InstanceIdFor(orderId)];
         Assert.AreEqual(nameof(FulfilOrderOrchestration), started.Name.Name);
         Assert.AreEqual(new FulfilOrder(orderId, caller), started.Input);
@@ -150,7 +144,6 @@ public sealed class OrderPlacedConsumerTests
         return (await response.Content.ReadFromJsonAsync<OrderDto>(Ct))!.Id;
     }
 
-    /// <summary>What the relay would send for the order: the outbox row as a received message.</summary>
     private async Task<IncomingMessage> OutboxMessageAsync(Guid orderId)
     {
         var row = await OrdersApi.QueryAsync(db => db.OutboxMessages.SingleAsync(m => m.OrderingKey == orderId.ToString(), Ct));

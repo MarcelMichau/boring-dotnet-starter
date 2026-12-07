@@ -34,15 +34,10 @@ using Starter.Orders.Workflows;
 
 namespace Starter.Orders;
 
-/// <summary>
-/// The Orders module's entry point: the only public type (rule 6), listed once in <c>ModuleCatalog.All</c> (rule 10).
-/// </summary>
 public sealed class OrdersModule : IModule
 {
-    /// <summary>The module's name: its SQL schema, Service Bus topic and subscription name.</summary>
     public string Name => OrdersDbContext.Schema;
 
-    /// <summary>Topic <c>orders</c>; Orders consumes its own <see cref="OrderPlacedV1"/> on <c>orders/orders</c>.</summary>
     public MessagingDescription Messaging { get; } = new(
         Topic: OrdersDbContext.Schema,
         Publications: [PublishedIntegrationEvent.For(OrdersIntegrationEventsJsonContext.Default.OrderPlacedV1)],
@@ -59,7 +54,6 @@ public sealed class OrdersModule : IModule
         JobDescription.For<ExpireUnpaidOrdersJob>(ExpireUnpaidOrdersJob.Name, "15 * * * *", JobAccess.Database, AddCore),
     ];
 
-    /// <summary>The API's registration: endpoints' handlers, options, persistence, outbox publishing.</summary>
     public void AddApi(IHostApplicationBuilder builder)
     {
         AddCore(builder);
@@ -71,13 +65,10 @@ public sealed class OrdersModule : IModule
         builder.AddRuntimeOptions<OrdersRuntimeOptions, OrdersRuntimeOptionsValidator>(
             OrdersRuntimeOptions.SectionName, static (section, options) => section.Bind(options));
 
-        // Built-in validation: this call lets the validation source generator emit metadata for this assembly's
-        // request types (the documented cross-assembly registration).
         builder.Services.AddValidation();
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolverChain.Insert(0, OrdersJsonContext.Default));
     }
 
-    /// <summary>Maps <c>/orders</c> into the versioned API group.</summary>
     public void MapApi(IEndpointRouteBuilder api)
     {
         var orders = api.MapGroup("/orders").WithTags("Orders");
@@ -88,7 +79,6 @@ public sealed class OrdersModule : IModule
         GetOrderAuditEndpoint.Map(orders);
     }
 
-    /// <summary>The Worker's registration: persistence, the outbox relay and domain-event handlers.</summary>
     public void AddWorker(IHostApplicationBuilder builder)
     {
         AddCore(builder);
@@ -99,7 +89,6 @@ public sealed class OrdersModule : IModule
     }
 
     //#if (workflows)
-    /// <summary>The Worker's Durable Task registration: the fulfilment workflow and its activity.</summary>
     public void AddWorkflows(DurableTaskRegistry workflows)
     {
         ArgumentNullException.ThrowIfNull(workflows);
@@ -107,7 +96,6 @@ public sealed class OrdersModule : IModule
     }
 
     //#endif
-    /// <summary>The MigrationService's registration: the <c>orders</c> schema's migrations.</summary>
     public void AddMigrations(IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

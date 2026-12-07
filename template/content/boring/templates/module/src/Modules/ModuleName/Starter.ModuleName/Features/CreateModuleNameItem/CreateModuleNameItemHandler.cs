@@ -19,7 +19,7 @@ internal sealed class CreateModuleNameItemHandler(ModuleNameDbContext db, TimePr
 
         var created = ModuleNameItem.Create(name, clock.GetUtcNow());
         db.Items.Add(created);
-        await db.SaveChangesAsync(cancellationToken);   // the item + its audit entry, one transaction
+        await db.SaveChangesAsync(cancellationToken);
         return VersionedModuleNameItem.From(created);
     }
 }

@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <IsAspireSharedProject>true</IsAspireSharedProject>
-    <!-- Shared by every host, so it is its own layer: hosts may reference it, nothing else may. -->
     <ArchitectureLayer>ServiceDefaults</ArchitectureLayer>
   </PropertyGroup>
 

@@ -6,7 +6,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisMode>Recommended</AnalysisMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <!-- Test names are Method_Scenario_Expected. -->
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 </Project>

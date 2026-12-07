@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The Orders module's stable public surface: integration events, permissions, IOrdersModule. BCL + SharedKernel only (rule 3). -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\Starter.SharedKernel\Starter.SharedKernel.csproj" />
   </ItemGroup>

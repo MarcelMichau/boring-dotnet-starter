@@ -56,7 +56,6 @@ api.MapGroup("/v{version:apiVersion}").HasApiVersion(v1)
 api.MapGroup("/v{version:apiVersion}").HasApiVersion(v2)
     .MapGet("/orders/current", () => TypedResults.Ok(new[] { 2 })).WithSummary("List current orders");
 
-// ASP.NET Core 11 resolves the versioned documents through ApiVersionDocumentNames.
 #pragma warning disable AV0030
 app.MapOpenApi();
 #pragma warning restore AV0030

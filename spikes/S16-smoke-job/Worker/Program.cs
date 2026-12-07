@@ -1,4 +1,3 @@
-// One image, two modes: the Worker (default) and `job smoke-test`.
 if (args is ["job", "smoke-test"])
 {
     foreach (var (key, value) in Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()

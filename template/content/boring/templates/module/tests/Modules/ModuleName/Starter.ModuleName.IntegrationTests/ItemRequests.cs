@@ -3,7 +3,6 @@ using Starter.Modularity.Idempotency;
 
 namespace Starter.ModuleName.IntegrationTests;
 
-/// <summary>Request helpers shared by the endpoint tests.</summary>
 internal static class ItemRequests
 {
     public static async Task<HttpResponseMessage> CreateItemAsync(this HttpClient client, string name, CancellationToken ct, string? idempotencyKey = null)
@@ -15,5 +14,4 @@ internal static class ItemRequests
     }
 }
 
-/// <summary>The item JSON the API returns (tests read it with System.Text.Json web defaults).</summary>
 internal sealed record ItemDto(Guid Id, string Name, DateTimeOffset CreatedAt);

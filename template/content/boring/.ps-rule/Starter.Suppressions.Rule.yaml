@@ -1,5 +1,3 @@
-# Justified PSRule suppressions (design-testing.md, layer 7). .ps-rule/analyse.ps1 names the resource group
-# psrule-<env>, so `id` contains the environment. Each group's synopsis is its justification.
 
 ---
 # Synopsis: Tags are an organisation's cost-allocation choice. One resource group per environment is the ownership and cost boundary, and Aspire tags its resources with aspire-resource-name.

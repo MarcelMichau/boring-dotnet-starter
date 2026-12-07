@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# S18 T5b: lock files for file-based apps. Default path is scripts/packages.lock.json (shared by every script);
-# try a per-script NuGetLockFilePath, and locked-mode restore.
 set -u
 cd "$(dirname "$0")"
 rm -f scripts/packages.lock.json

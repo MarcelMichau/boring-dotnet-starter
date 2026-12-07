@@ -10,7 +10,6 @@ using Starter.Platform.Jobs;
 
 namespace Starter.AppHost.Infrastructure;
 
-/// <summary>A job identity's database user and the role it joins (created by the migration job).</summary>
 internal sealed record DatabasePrincipal(IResourceBuilder<AzureUserAssignedIdentityResource> Identity, string Role);
 
 internal static class Jobs
@@ -18,14 +17,6 @@ internal static class Jobs
     /// <summary>The longest any job may run before Container Apps stops it (30 minutes).</summary>
     private const int ReplicaTimeoutSeconds = 1800;
 
-    /// <summary>
-    /// One Container Apps Job per job (design-solution-layout.md, "Jobs"): the platform's (<see cref="PlatformJobs"/>) and
-    /// the modules', all from the Worker project in <c>job &lt;name&gt;</c> mode. Cron jobs
-    /// run on their schedule in UTC; the others start by hand (<c>az containerapp job start</c>, runbooks.md). Each job
-    /// has its own identity with only what its <see cref="JobAccess"/> asks for. A failed execution isn't retried: it
-    /// raises alert #6 instead. Locally each is a resource started from the dashboard.
-    /// Returns the database users the migration job must create (Azure only).
-    /// </summary>
     public static IReadOnlyList<DatabasePrincipal> AddJobs(
         this IDistributedApplicationBuilder builder, IEnumerable<JobDescription> descriptions, EnvironmentProfile profile, AppDependencies dependencies, IResourceBuilder<DotnetProjectResource> migrations,
         IReadOnlyList<KeyValuePair<string, string>> sharedSettings)
@@ -39,7 +30,7 @@ internal static class Jobs
             var job = builder.AddDotnetProject(description.Name, "../Starter.Worker/Starter.Worker.csproj")
                 .WithArgs("job", description.Name)
                 .WithEnvironment("DOTNET_ENVIRONMENT", profile.AppEnvironment)
-                .WithSharedSettings(sharedSettings);   // a module job reads its module's options, as the apps do
+                .WithSharedSettings(sharedSettings);
             var usesDatabase = (description.Access & (JobAccess.Database | JobAccess.AuditRetention | JobAccess.AuditErase)) != 0;
             var usesServiceBus = description.Access.HasFlag(JobAccess.ServiceBus);
 
@@ -63,7 +54,6 @@ internal static class Jobs
             job.WithAzureUserAssignedIdentity(identity)
                 .WithTelemetryPublisher(dependencies.Telemetry, identity);
 
-            // App Configuration, read-only, like the apps.
             if (dependencies.Configuration.AppConfiguration is { } appConfiguration)
             {
                 job.WithReference(appConfiguration)
@@ -104,11 +94,6 @@ internal static class Jobs
         return principals;
     }
 
-    /// <summary>
-    /// No retries (a failed run raises an alert and the next scheduled run tries again), a 30-minute limit, and the
-    /// database connection string bound here, as for the apps (<c>Compute.WithRuntimeDatabase</c>), so Aspire grants
-    /// the job no db_owner: its user's role comes from the migration job.
-    /// </summary>
     private static void Configure(AzureResourceInfrastructure infra, ContainerAppJob job, IResourceBuilder<AzureSqlDatabaseResource>? database)
     {
         job.Configuration.ReplicaTimeout = ReplicaTimeoutSeconds;

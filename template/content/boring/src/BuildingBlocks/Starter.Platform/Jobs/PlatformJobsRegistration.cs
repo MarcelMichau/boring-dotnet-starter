@@ -15,7 +15,6 @@ using Starter.Platform.Persistence;
 
 namespace Starter.Platform.Jobs;
 
-/// <summary>The platform's jobs (<see cref="PlatformJobs"/>) and what each needs.</summary>
 internal static class PlatformJobsRegistration
 {
     public static void AddAuditRetention(IHostApplicationBuilder builder)
@@ -40,10 +39,6 @@ internal static class PlatformJobsRegistration
         builder.Services.AddSingleton<DeadLetterReplay>();
     }
 
-    /// <summary>
-    /// An open connection to the application database as the job's own identity (its database role decides what it may
-    /// do). The connection string is the one the AppHost binds for every app: managed identity in Azure.
-    /// </summary>
     public static void AddJobDatabase(IHostApplicationBuilder builder)
     {
         builder.Services.AddCurrentActor();
@@ -53,7 +48,6 @@ internal static class PlatformJobsRegistration
     }
 }
 
-/// <summary>Daily: sent outbox rows older than 7 days and expired idempotency keys, in batches.</summary>
 internal sealed partial class HousekeepingJob(SqlConnection connection, TimeProvider clock, ILogger<HousekeepingJob> logger) : IJob
 {
     private const int BatchSize = 1000;
@@ -79,12 +73,10 @@ internal sealed partial class HousekeepingJob(SqlConnection connection, TimeProv
     private static partial void LogIdempotency(ILogger logger, long count);
 }
 
-/// <summary>The audit retention period, a Worker host setting per environment (design-audit.md, "Retention").</summary>
 internal sealed class AuditOptions
 {
     public const string SectionName = "Audit";
 
-    /// <summary>Prod 2557 (7 years), dev 90 (appsettings.{Environment}.json); locally the default.</summary>
     [Range(1, 36_500)]
     public int RetentionDays { get; set; } = 90;
 }
@@ -92,7 +84,6 @@ internal sealed class AuditOptions
 [OptionsValidator]
 internal sealed partial class AuditOptionsValidator : IValidateOptions<AuditOptions>;
 
-/// <summary>Daily: audit entries older than <c>Audit:RetentionDays</c>, in small batches, per module.</summary>
 internal sealed partial class AuditRetentionJob(SqlConnection connection, IOptions<AuditOptions> options, TimeProvider clock, ILogger<AuditRetentionJob> logger) : IJob
 {
     private const int BatchSize = 500;
@@ -113,7 +104,6 @@ internal sealed partial class AuditRetentionJob(SqlConnection connection, IOptio
     private static partial void LogDeleted(ILogger logger, long count, string schema, int days);
 }
 
-/// <summary><c>job audit-erase --actor &lt;oid&gt;</c>: whose actor columns to pseudonymise.</summary>
 internal sealed class AuditEraseOptions
 {
     public const string SectionName = "AuditErase";
@@ -123,7 +113,6 @@ internal sealed class AuditEraseOptions
         ["--actor"] = $"{SectionName}:{nameof(ActorId)}",
     };
 
-    /// <summary>The Entra object ID (<c>oid</c>) to erase from every audit table.</summary>
     [Required]
     public string? ActorId { get; set; }
 }
@@ -131,10 +120,6 @@ internal sealed class AuditEraseOptions
 [OptionsValidator]
 internal sealed partial class AuditEraseOptionsValidator : IValidateOptions<AuditEraseOptions>;
 
-/// <summary>
-/// By hand, for an erasure request (runbooks.md, "Erasure request"): replaces the actor's ID in every audit table's
-/// actor columns with a fixed tombstone. What changed stays; who did it is gone. The log names no actor ID.
-/// </summary>
 internal sealed partial class AuditEraseJob(SqlConnection connection, IOptions<AuditEraseOptions> options, ILogger<AuditEraseJob> logger) : IJob
 {
     public async Task<int> RunAsync(CancellationToken cancellationToken)
@@ -152,7 +137,6 @@ internal sealed partial class AuditEraseJob(SqlConnection connection, IOptions<A
     private static partial void LogErased(ILogger logger, long count, string schema);
 }
 
-/// <summary>By hand: replays a subscription's dead letters (<see cref="DeadLetterReplay"/>).</summary>
 internal sealed class DeadLetterReplayJob(DeadLetterReplay replay) : IJob
 {
     public async Task<int> RunAsync(CancellationToken cancellationToken)

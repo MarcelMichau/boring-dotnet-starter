@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Packs Boring.Templates, installs it, instantiates the boring template for each switch combination and checks that
-# the output builds with warnings as errors, its tests pass and its scripts build and plan (--what-if). The module
-# cases also add modules with the generated boring-module template, register them and run everything again.
-#
-# Usage: eng/verify-template.sh <work dir outside this repository> [case ...]
-#   Cases: default no-sample no-workflows no-ci minimal skip-restore modules orders-modules (default: all).
-#   VERIFY_INFRA=1 also runs `aspire publish` for dev and prod with PSRule for Azure over each (needs pwsh with the
-#   PSRule and PSRule.Rules.Azure modules), and actionlint over the GitHub workflows (needs actionlint or Docker).
 set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 W="${1:?work dir outside the repository}"; shift
@@ -29,8 +21,6 @@ dotnet new install "$PKG" 2>&1 | grep -E "Success|boring|error" || exit 1
 
 case_failed() { fail=1; failed_cases+=("$1"); }
 
-# Adds Billing (with the example feature) and, unless told otherwise, Inventory with the generated module template,
-# applies the catalog line it printed, and accepts the new OpenAPI document.
 add_modules() {
   local name_of_case="$1"; shift
   local modules=("$@")
@@ -42,7 +32,6 @@ add_modules() {
     [ "$spec" != "$name" ] && extra=(--with-example)
     if ! dotnet new boring-module -n "$name" "${extra[@]}" --allow-scripts yes > "module-$name.log" 2>&1; then cat "module-$name.log"; return 1; fi
     grep -qE "added to the solution" "module-$name.log" && grep -c "added to the project" "module-$name.log" | sed "s/^/--- $name: catalog references added: /"
-    # The printed catalog line must be the one register-module.py applies.
     grep -qF "new Acme.Shop.$name.${name}Module()," "module-$name.log" \
       || { echo "--- $name: the printed instructions lack the catalog line"; cat "module-$name.log"; return 1; }
     python3 "$REPO/eng/register-module.py" . Acme.Shop "$name" || return 1
@@ -54,7 +43,6 @@ add_modules() {
   UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests --no-build > module-contracts.log 2>&1 || { tail -30 module-contracts.log; return 1; }
 }
 
-# Exercise a generated consumer referencing only the publisher's Contracts project.
 add_billing_consumer() {
   local billing="src/Modules/Billing/Acme.Shop.Billing"
   local fixture="$REPO/eng/fixtures/orders-modules"
@@ -82,7 +70,6 @@ module.write_text(source.replace(declaration, '''Subscriptions:
 PY
 }
 
-# A missing catalog line fails the architecture tests with a message naming it (design-template.md).
 check_missing_registration() {
   local name="$1"
   local file="src/Modules/Acme.Shop.Modules/ModuleCatalog.cs" probe="new Acme.Shop.$name.${name}Module(),"
@@ -92,7 +79,7 @@ check_missing_registration() {
     echo "--- removing '$probe' from $file did not fail the architecture tests"; mv "$file.bak" "$file"; return 1
   fi
   grep -F "isn't in ModuleCatalog.All" missing.log | head -1 | sed 's/^ *- */--- missing line caught: /' | cut -c1-170
-  mv "$file.bak" "$file"; touch "$file"   # newer than the build, so the next build sees the restored file
+  mv "$file.bak" "$file"; touch "$file"
   dotnet build Acme.Shop.slnx -v q > /dev/null 2>&1
 }
 
@@ -130,7 +117,7 @@ run_case() {
   if ! dotnet new boring -n Acme.Shop "$@" > new.log 2>&1; then cat new.log; return 1; fi
   grep -E "created successfully|Restore succeeded|Post action" new.log
   cd Acme.Shop || return 1
-  git init -q && git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -qm generated   # a repo, as after cloning
+  git init -q && git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -qm generated
   echo "--- leftover 'Starter' tokens: $(grep -rIl --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git 'Starter' . | wc -l)"
   echo "--- files: $(git ls-files | wc -l); workflows files: $(git ls-files | grep -c Workflows)"
   if [ ${#modules[@]} -gt 0 ]; then add_modules "$name" "${modules[@]}" || return 1; fi
@@ -148,7 +135,6 @@ run_case() {
   for s in scripts/*.cs; do
     if dotnet build "$s" -v q > script.log 2>&1; then printf '%s ok (%s); ' "$s" "$(file -b "$s" | sed 's/, ASCII text//')"; else cat script.log; return 1; fi
   done; echo
-  # The scripts' planning paths, with fake IDs: no Azure or GitHub calls (bootstrap runs aspire publish for the roles).
   local fake="--subscription 00000000-0000-0000-0000-000000000001 --tenant 00000000-0000-0000-0000-000000000002"
   dotnet tool restore > tools.log 2>&1 || dotnet tool restore > tools.log 2>&1 || { cat tools.log; return 1; }
   dotnet scripts/bootstrap.cs -- --environment dev $fake --location westeurope --oidc-subject repo:acme/shop:environment:dev --what-if > bootstrap.log 2>&1 \

@@ -5,15 +5,10 @@ using Microsoft.Extensions.Options;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// What <c>job dlq-replay</c> replays, from its command line (design-messaging.md, "Dead-letter replay job"):
-/// <c>--subscription orders/billing [--subject orders.order-placed.v1] [--since 2026-12-01T00:00Z] [--max 100] [--dry-run]</c>.
-/// </summary>
 public sealed class DeadLetterReplayOptions
 {
     public const string SectionName = "DeadLetterReplay";
 
-    /// <summary>The command-line switches, mapped onto this section.</summary>
     public static IDictionary<string, string> SwitchMappings { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["--subscription"] = $"{SectionName}:{nameof(Subscription)}",
@@ -23,21 +18,17 @@ public sealed class DeadLetterReplayOptions
         ["--dry-run"] = $"{SectionName}:{nameof(DryRun)}",
     };
 
-    /// <summary><c>&lt;topic&gt;/&lt;subscription&gt;</c>: the subscription whose dead letters to replay, to it alone.</summary>
     [Required]
     [RegularExpression(@"^[^/\s]+/[^/\s]+$", ErrorMessage = "Use --subscription <topic>/<subscription>.")]
     public string? Subscription { get; set; }
 
-    /// <summary>Only messages with this subject.</summary>
     public string? Subject { get; set; }
 
-    /// <summary>Only messages enqueued at or after this time.</summary>
     public DateTimeOffset? Since { get; set; }
 
     [Range(1, 10_000)]
     public int Max { get; set; } = 100;
 
-    /// <summary>List what would be replayed; change nothing.</summary>
     public bool DryRun { get; set; }
 
     internal string Topic => Subscription![..Subscription!.IndexOf('/', StringComparison.Ordinal)];
@@ -48,18 +39,10 @@ public sealed class DeadLetterReplayOptions
 [OptionsValidator]
 public sealed partial class DeadLetterReplayOptionsValidator : IValidateOptions<DeadLetterReplayOptions>;
 
-/// <summary>
-/// Replays one subscription's dead letters (design-messaging.md): each matching message is sent to the topic again
-/// as a copy with a new <c>MessageId</c>, <c>ReplayTo</c> = the subscription and <c>OriginalMessageId</c> = the first
-/// message's ID (the consumer's inbox key, so a message already handled is completed as a duplicate), with the same
-/// body, subject, session and application properties; then the dead letter is completed. The subscriptions' SQL filters
-/// let a replay through to its target only. Messages that don't match the filters are left in the dead-letter queue.
-/// </summary>
 public sealed partial class DeadLetterReplay(ServiceBusClient client, IOptions<DeadLetterReplayOptions> options, ILogger<DeadLetterReplay> logger)
 {
     private static readonly TimeSpan s_receiveWait = TimeSpan.FromSeconds(5);
 
-    /// <summary>Returns the number of messages replayed (or, in a dry run, that would be).</summary>
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -141,7 +124,6 @@ public sealed partial class DeadLetterReplay(ServiceBusClient client, IOptions<D
         (settings.Subject is null || string.Equals(message.Subject, settings.Subject, StringComparison.Ordinal))
         && (settings.Since is null || message.EnqueuedTime >= settings.Since);
 
-    /// <summary>The copy sent to the topic for one subscription. Also the replay a system test sends by hand.</summary>
     public static ServiceBusMessage Copy(ServiceBusReceivedMessage deadLetter, string subscription)
     {
         ArgumentNullException.ThrowIfNull(deadLetter);

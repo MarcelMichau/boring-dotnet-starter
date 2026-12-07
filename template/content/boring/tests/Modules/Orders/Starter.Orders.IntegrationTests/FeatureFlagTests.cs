@@ -8,10 +8,6 @@ using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The <c>Orders.ExpressCheckout</c> flag, set through test configuration (design-testing.md): the gated endpoint with the
-/// flag off and on, targeting on the caller's Entra identity, and an undefined flag evaluating to off.
-/// </summary>
 [TestClass]
 public sealed class FeatureFlagTests
 {

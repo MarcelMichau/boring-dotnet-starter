@@ -1,4 +1,3 @@
-// S15: Azure Monitor dashboard with Grafana; the JSON model comes from the AppHost.
 param location string = resourceGroup().location
 param name string
 param definition string

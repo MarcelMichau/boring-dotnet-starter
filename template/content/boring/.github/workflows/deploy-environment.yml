@@ -1,6 +1,3 @@
-# One environment's deploy, called by deploy.yml: log in as the environment's deploy identity (OIDC), check that it may
-# assign every role the AppHost grants, run `aspire deploy` (one retry), then run the smoke test inside the environment.
-# Aspire's deployment state cache is never used or kept: it can hold prompted values in plain text.
 name: Deploy environment
 
 on:
@@ -37,8 +34,6 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        # dotnet/sdk#53783: into an empty tool cache, a restore of several tools can mix up their commands; the second
-        # run succeeds.
         run: dotnet tool restore || dotnet tool restore
       - uses: azure/login@v3.1.0
         with:
@@ -52,8 +47,6 @@ jobs:
       - name: aspire deploy
         run: |
           deploy() { dotnet aspire deploy --environment "$ENVIRONMENT" --non-interactive; }
-          # Entra can lag behind a new app registration's service principal on the first deploy (S04). Every resource
-          # is idempotent, so one retry after a short wait is safe.
           if ! deploy; then
             echo "::warning::aspire deploy failed; retrying once in 60 seconds."
             sleep 60

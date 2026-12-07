@@ -25,12 +25,10 @@ public sealed class OrderTests
         Assert.AreEqual("orders.order.placed", placed.AuditAction);
     }
 
-    // The threshold is a runtime setting (Runtime:Orders:FreeDeliveryThreshold); the order keeps the decision made when
-    // it was placed, so a later change to the threshold never rewrites past orders.
     [TestMethod]
-    [DataRow(25.01, false)]   // the 25.00 total is below the threshold
-    [DataRow(25.00, true)]    // at it
-    [DataRow(24.99, true)]    // above it
+    [DataRow(25.01, false)]
+    [DataRow(25.00, true)]
+    [DataRow(24.99, true)]
     public void Place_TotalAgainstFreeDeliveryThreshold_FreeDeliveryFromTotal(double threshold, bool expected)
     {
         var outcome = Order.Place("CUST-1", "address", [new("SKU-1", 2, 10.50m), new("SKU-2", 1, 4m)], maxLines: 10,

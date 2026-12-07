@@ -5,12 +5,9 @@ param(
     [ValidateSet('dev', 'prod')] [string[]] $Profiles = @('dev', 'prod')
 )
 
-# S02 bootstrap: deploy identity per shape. The RBAC condition's role list is derived from
-# `aspire publish` output (S03 design change), not hand-maintained.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-# Resolve the tenant from the subscription, never from the CLI default (S03).
 $tenant = az account show --subscription $Subscription --query tenantId -o tsv
 $repo = gh api "repos/$Repository" | ConvertFrom-Json
 $oidc = gh api "repos/$Repository/actions/oidc/customization/sub" | ConvertFrom-Json
@@ -24,7 +21,6 @@ foreach ($profile in $Profiles) {
     $environment = "spike-02-$profile"
     $group = if ($profile -eq 'dev') { 'rg-spike-02' } else { 'rg-spike-02-prod' }
 
-    # Roles the AppHost grants, from the published Bicep.
     $out = Join-Path ([IO.Path]::GetTempPath()) "s02-publish-$profile-$([guid]::NewGuid().ToString('N'))"
     aspire publish --non-interactive --environment $profile --apphost $appHost --output-path $out | Out-Null
     $roles = Get-ChildItem $out -Recurse -Filter *.bicep | Select-String -Pattern "roleDefinitions', '([0-9a-f-]{36})'" -AllMatches |
@@ -78,7 +74,6 @@ AND
     foreach ($key in $variables.Keys) { gh variable set $key --repo $Repository --env $environment --body $variables[$key] }
 }
 
-# Wait until the role assignments are visible (S03: a login ~30s after assignment saw no subscription).
 foreach ($profile in $Profiles) {
     $group = if ($profile -eq 'dev') { 'rg-spike-02' } else { 'rg-spike-02-prod' }
     $principal = az identity show --name "id-spike-02-$profile-deploy" --resource-group $group --subscription $Subscription --query principalId -o tsv

@@ -14,7 +14,7 @@ internal sealed class PlaceOrderHandler(
     public async Task<PlaceOrderResult> HandleAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
     {
         var lines = request.Lines.Select(line => new NewOrderLine(line.Sku, line.Quantity, line.UnitPrice)).ToList();
-        var freeDeliveryThreshold = runtimeOptions.CurrentValue.FreeDeliveryThreshold;   // read once: one value per request
+        var freeDeliveryThreshold = runtimeOptions.CurrentValue.FreeDeliveryThreshold;
         return Order.Place(request.CustomerReference, request.DeliveryAddress, lines, options.Value.MaxLinesPerOrder, freeDeliveryThreshold, clock.GetUtcNow()) switch
         {
             Order order => await SaveAsync(order, cancellationToken),
@@ -25,7 +25,7 @@ internal sealed class PlaceOrderHandler(
     private async Task<VersionedOrder> SaveAsync(Order order, CancellationToken cancellationToken)
     {
         db.Orders.Add(order);
-        await db.SaveChangesAsync(cancellationToken);   // order + OrderPlacedV1 outbox row + audit entry, one transaction
+        await db.SaveChangesAsync(cancellationToken);
         return VersionedOrder.From(order);
     }
 }

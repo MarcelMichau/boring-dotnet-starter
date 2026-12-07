@@ -6,10 +6,6 @@ using Starter.Modularity.Idempotency;
 
 namespace Starter.Platform.Idempotency;
 
-/// <summary>
-/// Idempotency records in the <c>platform</c> schema (design-api-pipeline.md): kept 24 hours, and an in-progress
-/// request owns its key for a 60-second lease, after which a retry may take it over.
-/// </summary>
 internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clock) : IIdempotencyStore
 {
     private static readonly TimeSpan s_lease = TimeSpan.FromSeconds(60);
@@ -40,20 +36,18 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
             }
             catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2627 or 2601 })
             {
-                db.Entry(record).State = EntityState.Detached; // a concurrent request claimed it first
+                db.Entry(record).State = EntityState.Detached;
                 return Held((await db.IdempotencyRecords.FindAsync([callerId, key], cancellationToken))!);
             }
         }
 
         var expired = existing.ExpiresAt <= now;
-        // A lapsed lease means the earlier attempt died, or outlived the lease (accepted gap, see the design).
         var leaseLapsed = existing.State == IdempotencyState.InProgress && existing.LeaseUntil <= now && existing.RequestHash == requestHash;
         if (!expired && !leaseLapsed)
         {
             return Held(existing);
         }
 
-        // An expired record is a new request.
         existing.RequestHash = requestHash;
         existing.State = IdempotencyState.InProgress;
         existing.LeaseUntil = now + s_lease;
@@ -68,7 +62,6 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Another retry took the key over first; report its in-progress record.
             await db.Entry(existing).ReloadAsync(cancellationToken);
             return Held(existing);
         }
@@ -106,10 +99,6 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
                 record.ResponseBody ?? [])
             : null);
 
-    /// <summary>
-    /// Saves unless another request took the key over after our lease lapsed; that request owns the record now, and
-    /// this response still goes to its client.
-    /// </summary>
     private async Task SaveIfStillOursAsync()
     {
         try
@@ -122,9 +111,5 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
     }
 }
 
-/// <summary>
-/// Source-generated JSON for the replayed response headers (<see cref="IdempotencyRecord.ResponseHeaders"/>). Default
-/// serializer options, the same as the rows already stored.
-/// </summary>
 [JsonSerializable(typeof(IReadOnlyDictionary<string, string>))]
 internal sealed partial class IdempotencyJsonContext : JsonSerializerContext;

@@ -1,13 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- Composition root only: auth, versioning, OpenAPI, Scalar, module registration (design-api-pipeline.md). -->
   <PropertyGroup>
-    <!--
-      SDK container publishing (no Dockerfile), used by aspire deploy: chiseled Ubuntu 26.04 (.NET 11 images ship on
-      resolute; there are no noble tags), no shell or package manager;
-      -extra keeps ICU and time zone data for SqlClient and TimeProvider. Runs as the non-root app user.
-    -->
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
-    <!-- dotnet user-jwts keeps its signing key in this project's user secrets (Development only). -->
     <UserSecretsId>4b0f7c2e-9a51-4e3d-8c26-1f5e7a9d0b34</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
@@ -16,7 +9,6 @@
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Platform\Starter.Platform.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->
     <ProjectReference Include="..\..\Modules\Starter.Modules\Starter.Modules.csproj" />
   </ItemGroup>
 </Project>

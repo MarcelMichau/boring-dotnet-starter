@@ -10,22 +10,13 @@ using Starter.Modularity.Persistence;
 
 namespace Starter.Modularity.Audit;
 
-/// <summary>
-/// Reading a module's audit trail (design-audit.md, "Reading the audit trail"): newest first, cursor-paginated. Every
-/// module's <c>GET .../audit</c> endpoint uses it, so they all page and validate alike and share one response schema.
-/// </summary>
 public static class AuditTrail
 {
-    /// <summary>The audit responses' source-generated JSON metadata; the API platform chains it into the API's options.</summary>
     public static System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver JsonTypeInfoResolver => AuditJsonContext.Default;
 
     public const int DefaultLimit = 50;
     public const int MaxLimit = 100;
 
-    /// <summary>
-    /// The paging query parameters. Invalid values are request shape, so <paramref name="problem"/> is a 400 validation
-    /// problem, like any other invalid field.
-    /// </summary>
     public static bool TryReadPaging(int? limit, string? cursor, [NotNullWhen(true)] out AuditPaging? paging, [NotNullWhen(false)] out IResult? problem)
     {
         var size = limit ?? DefaultLimit;
@@ -53,7 +44,6 @@ public static class AuditTrail
         return true;
     }
 
-    /// <summary>One page of <paramref name="entries"/> (already filtered by the caller), newest first.</summary>
     public static async Task<AuditPage> ReadPageAsync(IQueryable<AuditEntry> entries, AuditPaging paging, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entries);
@@ -61,7 +51,6 @@ public static class AuditTrail
         var query = entries.AsNoTracking();
         if (paging.After is { } after)
         {
-            // Guid v7 doesn't sort chronologically in SQL Server's uniqueidentifier order, so page on (OccurredAt, Id).
             query = query.Where(entry => entry.OccurredAt < after.OccurredAt || (entry.OccurredAt == after.OccurredAt && entry.Id.CompareTo(after.Id) < 0));
         }
 
@@ -79,13 +68,10 @@ public static class AuditTrail
     }
 }
 
-/// <summary>How many entries to return, and after which one.</summary>
 public sealed record AuditPaging(int Limit, AuditCursor? After);
 
-/// <summary>A page of audit entries and the cursor for the next one (<c>null</c> on the last page).</summary>
 public sealed record AuditPage(IReadOnlyList<AuditEntryResponse> Items, string? NextCursor);
 
-/// <summary>An audit entry as the API returns it.</summary>
 public sealed record AuditEntryResponse(
     Guid Id,
     DateTimeOffset OccurredAt,
@@ -100,7 +86,6 @@ public sealed record AuditEntryResponse(
     string? Reason,
     string? TraceId);
 
-/// <summary>The position after the last entry of a page: opaque to clients.</summary>
 public sealed record AuditCursor(DateTimeOffset OccurredAt, Guid Id)
 {
     public string Encode() =>
@@ -128,7 +113,6 @@ public sealed record AuditCursor(DateTimeOffset OccurredAt, Guid Id)
     }
 }
 
-/// <summary>Source-generated JSON for <see cref="AuditPage"/>, chained into the API's options by <c>AddApiPlatform</c>.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(AuditPage))]
 internal sealed partial class AuditJsonContext : JsonSerializerContext;

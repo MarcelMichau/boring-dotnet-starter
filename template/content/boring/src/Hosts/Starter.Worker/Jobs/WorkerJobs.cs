@@ -7,16 +7,8 @@ using Starter.Platform.Jobs;
 
 namespace Starter.Worker.Jobs;
 
-/// <summary>
-/// <c>job &lt;name&gt; [options]</c> mode (design-solution-layout.md): the Worker image runs one job and exits with its
-/// result, so a Container Apps Job execution succeeds or fails with it. The job host has the service defaults
-/// (telemetry, shared settings, resilience, service discovery) and only what the named job needs, not the Worker's
-/// processors and relays, so a job validates only its own settings. The job runs as the actor named after it
-/// (<c>ActorType.System</c>, design-audit.md).
-/// </summary>
 internal static class WorkerJobs
 {
-    /// <summary>Exit code for a name no job has.</summary>
     public const int UnknownJob = 2;
 
     public static async Task<int> RunAsync(string name, string[] args)
@@ -40,7 +32,7 @@ internal static class WorkerJobs
         registration.Description.Register(builder);
 
         using var host = builder.Build();
-        await host.StartAsync();   // telemetry exporters and options validation
+        await host.StartAsync();
         try
         {
             await using var scope = host.Services.CreateAsyncScope();
@@ -50,7 +42,7 @@ internal static class WorkerJobs
         }
         finally
         {
-            await host.StopAsync();   // flushes telemetry before the container exits
+            await host.StopAsync();
         }
     }
 }

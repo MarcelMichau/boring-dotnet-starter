@@ -1,17 +1,6 @@
 #!/usr/bin/env -S dotnet --
 #:package System.CommandLine
 
-// Mints a local development token for the API with chosen module permissions (wraps `dotnet user-jwts`):
-// scopes for a user caller, app roles for a service caller, the same claims Entra puts in v2 access tokens
-// (design-api-pipeline.md). The token goes to stdout, so it can be captured:
-//
-//   dotnet scripts/dev-token.cs -- --scope Orders.Read --scope Orders.Write
-//   dotnet scripts/dev-token.cs -- --role Orders.Read.All
-//   TOKEN=$(dotnet scripts/dev-token.cs -- --scope Orders.Read)
-//
-// The API trusts these tokens only in the Development environment (aspire run). The signing key lives in the API
-// project's user secrets. appsettings.Development.json already holds the issuer and audience, so user-jwts writes its
-// settings to a throwaway file instead of rewriting (and reformatting) that file.
 using System.CommandLine;
 using System.Diagnostics;
 using System.Security.Cryptography;
@@ -59,8 +48,6 @@ root.SetAction(parse =>
     var requestedScopes = parse.GetValue(scopes) ?? [];
     var requestedRoles = parse.GetValue(roles) ?? [];
 
-    // Entra's v2 claims: scp is one space-separated claim; app roles are a list (user-jwts writes them as "role",
-    // which Microsoft.Identity.Web reads like "roles").
     List<string> arguments = ["user-jwts", "create", "--project", apiProject, "--audience", audience, "--name", callerName,
         "--claim", $"oid={Permission.ObjectIdFor(callerName)}", "--valid-for", parse.GetValue(validFor)!, "--output", "token"];
     if (requestedScopes.Length > 0)
@@ -79,7 +66,6 @@ root.SetAction(parse =>
         return 0;
     }
 
-    // user-jwts accepts only an existing .json file.
     var settings = Path.Combine(Path.GetTempPath(), $"dev-token-{Guid.NewGuid():N}.json");
     try
     {
@@ -117,7 +103,6 @@ static partial class Permission
     [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)+$")]
     public static partial Regex Format();
 
-    /// <summary>A stable GUID per name (name-based, like a v5 UUID), so a dev caller keeps one identity across tokens.</summary>
     public static Guid ObjectIdFor(string name)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"dev-token:{name}"));
@@ -129,7 +114,6 @@ static partial class Permission
 
 static class Repository
 {
-    /// <summary>The folder holding the solution (.slnx), found from this script's folder or the current one.</summary>
     public static string Root()
     {
         var start = AppContext.GetData("EntryPointFileDirectoryPath") as string ?? Environment.CurrentDirectory;
@@ -144,7 +128,6 @@ static class Repository
         throw new InvalidOperationException($"No .slnx found above {start}; run the script from the repository.");
     }
 
-    /// <summary>The audience the API trusts in Development (Authentication:Schemes:Bearer:ValidAudiences[0]).</summary>
     public static string DevelopmentAudience(string settingsFile)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(settingsFile), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });

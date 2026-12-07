@@ -9,7 +9,6 @@ internal sealed class RecordPlacedOrder(BillingDbContext db, TimeProvider clock)
 {
     public Task<HandleResult> HandleAsync(OrderPlacedV1 integrationEvent, CancellationToken cancellationToken)
     {
-        // Each invocation would write a distinct item, so the test detects duplicate execution even with a unique index.
         db.Items.Add(BillingItem.Create($"order-{integrationEvent.OrderId:N}-{Guid.NewGuid():N}", clock.GetUtcNow()));
         return Task.FromResult<HandleResult>(new Handled());
     }

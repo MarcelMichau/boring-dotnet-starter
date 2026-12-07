@@ -2,7 +2,6 @@ using Starter.Orders.Domain;
 
 namespace Starter.Orders.Tests;
 
-/// <summary>Test data builder for orders (design-testing.md).</summary>
 internal sealed class OrderBuilder
 {
     public static readonly DateTimeOffset PlacedAt = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

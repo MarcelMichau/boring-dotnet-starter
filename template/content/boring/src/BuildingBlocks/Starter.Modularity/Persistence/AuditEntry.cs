@@ -2,10 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Starter.Modularity.Persistence;
 
-/// <summary>
-/// Who changed what, when, from what to what, and on whose behalf. One table per module schema, written by the
-/// SaveChanges interceptor in the same transaction as the change; insert-only for the apps (design-audit.md).
-/// </summary>
 public sealed class AuditEntry
 {
     public Guid Id { get; init; }
@@ -21,14 +17,12 @@ public sealed class AuditEntry
 
     public required string ActorId { get; init; }
 
-    /// <summary><c>user</c>, <c>service</c> or <c>system</c>.</summary>
     public required string ActorType { get; init; }
 
     public string? ClientAppId { get; init; }
 
     public string? OnBehalfOfId { get; init; }
 
-    /// <summary>JSON: <c>[{"property":"Status","from":"Placed","to":"Cancelled"}]</c>; classified properties as <c>{"property":"DeliveryAddress","changed":true}</c>.</summary>
     public required string Changes { get; init; }
 
     public string? Reason { get; init; }
@@ -38,7 +32,6 @@ public sealed class AuditEntry
 
 public static class AuditModel
 {
-    /// <summary>Maps <c>AuditEntries</c> into the module DbContext's default schema.</summary>
     public static ModelBuilder AddAuditEntries(this ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

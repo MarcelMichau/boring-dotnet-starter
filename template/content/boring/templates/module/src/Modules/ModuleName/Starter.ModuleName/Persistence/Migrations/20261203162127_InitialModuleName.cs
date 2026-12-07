@@ -6,10 +6,8 @@ using Starter.Modularity.Persistence;
 
 namespace Starter.ModuleName.Persistence.Migrations;
 
-/// <inheritdoc />
 public partial class _20261203162127_InitialModuleName : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.EnsureSchema(
@@ -92,12 +90,10 @@ public partial class _20261203162127_InitialModuleName : Migration
             column: "OccurredAt",
             filter: "[SentAt] IS NULL");
 
-        // The app identities' access (app_runtime role) and the insert-only audit trail (design-audit.md).
         migrationBuilder.GrantRuntimeAccess("modulename");
         migrationBuilder.MakeAuditEntriesInsertOnly("modulename");
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.RevokeAuditEntriesRestriction("modulename");

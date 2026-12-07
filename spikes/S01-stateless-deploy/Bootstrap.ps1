@@ -8,7 +8,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-# This spike uses a GitHub.com repository with the immutable default subject.
 $repo = gh api "repos/$Repository" | ConvertFrom-Json
 $oidc = gh api "repos/$Repository/actions/oidc/customization/sub" | ConvertFrom-Json
 if (!$oidc.use_default -or [datetimeoffset]$repo.created_at -le [datetimeoffset]'2026-07-15') {

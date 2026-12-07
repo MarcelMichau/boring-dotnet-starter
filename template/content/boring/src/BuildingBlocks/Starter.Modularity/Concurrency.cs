@@ -6,7 +6,6 @@ using Starter.SharedKernel;
 
 namespace Starter.Modularity;
 
-/// <summary>Strong ETags from SQL rowversions: <c>"&lt;base64&gt;"</c> (design-api-pipeline.md).</summary>
 public static class ETags
 {
     public static string From(byte[] rowVersion) => $"\"{Convert.ToBase64String(rowVersion)}\"";
@@ -17,7 +16,6 @@ public static class ETags
         return From(aggregate.RowVersion);
     }
 
-    /// <summary>Adds the <c>ETag</c> header to a result.</summary>
     public static IResult WithETag(this IResult result, string etag) => new ETagResult(result, etag);
 
     private sealed class ETagResult(IResult inner, string etag) : IResult
@@ -30,15 +28,10 @@ public static class ETags
     }
 }
 
-/// <summary>
-/// The client's <c>If-Match</c> header. Bind it as <c>IfMatch? ifMatch</c>; <c>.RequireIfMatch()</c> guarantees it is
-/// present (428 otherwise), so endpoints may use <c>ifMatch!</c>.
-/// </summary>
 public sealed record IfMatch(string Value)
 {
     public const string HeaderName = "If-Match";
 
-    /// <summary>The rowversion the client last saw; null when the value isn't one of our ETags (it then can't match).</summary>
     public byte[]? RowVersion
     {
         get
@@ -61,7 +54,6 @@ public sealed record IfMatch(string Value)
         return ValueTask.FromResult(string.IsNullOrWhiteSpace(header) ? null : new IfMatch(header));
     }
 
-    /// <summary>True when the client's ETag is the aggregate's current version.</summary>
     public bool Matches(AggregateRoot aggregate)
     {
         ArgumentNullException.ThrowIfNull(aggregate);
@@ -69,12 +61,10 @@ public sealed record IfMatch(string Value)
     }
 }
 
-/// <summary>Marks an endpoint that requires <c>If-Match</c>. Read by the architecture tests and OpenAPI.</summary>
 public sealed record RequiresIfMatch;
 
 public static class ConcurrencyEndpoints
 {
-    /// <summary>Every state change to an existing resource requires <c>If-Match</c>: missing → 428.</summary>
     public static TBuilder RequireIfMatch<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
     {
         builder.WithMetadata(new RequiresIfMatch());
@@ -91,10 +81,6 @@ public static class ConcurrencyEndpoints
         return builder;
     }
 
-    /// <summary>
-    /// Sets the version the client last saw as the original concurrency value, so a concurrent change between the
-    /// read and the save surfaces as a <see cref="PreconditionFailedError"/>.
-    /// </summary>
     public static void UseExpectedVersion(this DbContext db, AggregateRoot aggregate, IfMatch ifMatch)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -102,7 +88,6 @@ public static class ConcurrencyEndpoints
         db.Entry(aggregate).Property(a => a.RowVersion).OriginalValue = ifMatch.RowVersion ?? [];
     }
 
-    /// <summary>Saves; a concurrency conflict becomes a <see cref="PreconditionFailedError"/> (null on success).</summary>
     public static async Task<PreconditionFailedError?> TrySaveChangesAsync(this DbContext db, string resource, string id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);

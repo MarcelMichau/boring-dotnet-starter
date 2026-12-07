@@ -6,10 +6,6 @@ using Starter.SharedKernel;
 
 namespace Starter.BuildingBlocks.Tests;
 
-/// <summary>
-/// Redaction in the service defaults (design-observability.md, "Logs"; design-testing.md): a property classified as
-/// personal data never reaches a log sink, while unclassified properties of the same object do.
-/// </summary>
 [TestClass]
 public sealed partial class RedactionTests
 {

@@ -4,11 +4,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace Starter.Testing;
 
-/// <summary>
-/// Builds a non-web host from its real <c>Program.cs</c> without running it, to inspect its services: runs the entry
-/// point and stops it at <c>HostBuilt</c>, the hosting diagnostic event Microsoft's own tooling uses
-/// (<c>WebApplicationFactory</c>, <c>dotnet ef</c>). Gap filled: WebApplicationFactory covers web hosts only.
-/// </summary>
 public static class HostCapture
 {
     private const string HostingListener = "Microsoft.Extensions.Hosting";
@@ -60,7 +55,6 @@ public static class HostCapture
         return captured ?? throw new InvalidOperationException($"{entryAssembly.GetName().Name} never built a host.");
     }
 
-    /// <summary>The folder of the project that builds <paramref name="assembly"/>, found under the folder holding the .slnx.</summary>
     private static string ProjectDirectory(Assembly assembly)
     {
         var name = assembly.GetName().Name;

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The ModuleName module: internal by default; only ModuleNameModule is public (rule 6). -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -9,7 +8,6 @@
   </ItemGroup>
   <!--#if (workflows) -->
   <ItemGroup>
-    <!-- Durable Task orchestrations and activities (Workflows/). -->
     <PackageReference Include="Microsoft.DurableTask.Worker" />
   </ItemGroup>
   <!--#endif -->

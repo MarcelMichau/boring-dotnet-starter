@@ -1,0 +1,164 @@
+{
+  "eng/verify-template.sh": {
+    "4d6202fbae6ae6ef4006fedf251426a18e43eb40b8ade8915f47eb8284038f2f": 1
+  },
+  "spikes/S12-dev-features/Worker/Program.cs": {
+    "0f9a53a7b2ff421b19f10c742bfab603befe8184c5e7540a198c0efa4cec042b": 1
+  },
+  "spikes/S17-post-actions/tests/TemplateSnapshotTests.cs": {
+    "5f179acff3552a4cea07bbb9dcab52e8aa3369ce55f029cda48b872690561ba8": 1
+  },
+  "spikes/S18-file-based-scripts/shebang-linux.sh": {
+    "394b8edc123608dd47e49e1bef4dc68f3955fb87761176ec70f26cf0f4243eb6": 1,
+    "89b5c03de0fdbaa88d69b0ab020be2f3a5bd2fb97beada3cf726d01ddd0e6806": 1,
+    "c14daf27d5725b5316e0815f3d35c689ffa52c045c146e26f55a2afc4e09e2c9": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Messaging/DeadLetterReplay.cs": {
+    "7369e9b7a7501383d344ce3d2500c456784d5a2bc7dcbbac857c1a203519422f": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Messaging/OutboxRelay.cs": {
+    "2fb14f9c6fec81a7a001a4920594f6a396f048d82d7b68d1f0fa90f972afb67f": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Modularity/Persistence/AuditEntry.cs": {
+    "74f934f710ac0b2215c7ab88e599e41069a8ad70fdc9cd2473fb0c7f8754fcf2": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Modularity/Persistence/ModuleDatabase.cs": {
+    "10c9dd06983fb90f1375ea7f883cacf2cf75a327d80cfe2e0f7c8f5786bc79ec": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Platform/Jobs/SmokeTest.cs": {
+    "ccedfad38e0965d3c06b83e7bc35f93951a5e336c7d3ff29e85f2047571a2218": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.Platform/Starter.Platform.csproj": {
+    "da3e5f6e039ad106a100791feb2d876415c73a03a198aa700531614cda0f707a": 1
+  },
+  "template/content/boring/src/BuildingBlocks/Starter.SharedKernel/Errors.cs": {
+    "c5f3c4731068ad065cfceed738970fc6902e6bcf9c8bf11956d0f0e7204c5a8d": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/EnvironmentProfile.cs": {
+    "abb8eec3c05ba377d1871f668d9b4833d4018c26bdab9d34c6a6fe8927e1459f": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Bicep/entra-preauth.bicep": {
+    "d2c6d4a9913193fc35252aef80dd2e21b313df8680ef3d56c84d8815045d4ae4": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Data.cs": {
+    "ef02993c506af3d950dfe0158cf5eab741e7793e626aabe8ff2c31e9af09d0b6": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Jobs.cs": {
+    "ab8e47754cd984e36704b62854915c60b2d9e0fc4511df8f4fe0a419a8013c4e": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Messaging.cs": {
+    "a7a2444ad46870d4d1c08fb846c53cc6284d14033cd1e479c6a73c3a9a180155": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Networking.cs": {
+    "9b6c91e8ed4927025a00ac7c2e089c0888fd951131b32430db206e6e3b1d7b2f": 1
+  },
+  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Observability.cs": {
+    "4a199c44a4fc21adeced8b3a22d412f8b4728da7e804903ec51f917a1feb57f9": 1
+  },
+  "template/content/boring/src/Hosts/Starter.ServiceDefaults/Extensions.cs": {
+    "70c80103605626f7c3c8869c40b5c1317b43bce6b178db840db7610e4468ebb8": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/Domain/Order.cs": {
+    "b256c79527fc9ba6f21d3ba2f889dbf168a85b2c43f41f0064a13f64b61327ae": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/Domain/OrderStatus.cs": {
+    "39086b4b5ec65426c9450e94f281de5c500fc2b48d6f27fb21af9ef59be484f8": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/Features/CancelOrder/CancelOrderRequest.cs": {
+    "f5cbd7a3a2d9d482c937dc2463aec257365e1d0a782675489ec0f9bb7e88f0f4": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/IntegrationEvents/Consuming/OrderPlacedConsumer.cs": {
+    "8421f44d37490598e748b520a75d5ba805f025fe9adaf2ae88481977c9ee132f": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/Jobs/ExpireUnpaidOrdersJob.cs": {
+    "7ed6f004a50fa2e85b09d3536e6594e4ae66a736afd872c1967b87867763f4cf": 1
+  },
+  "template/content/boring/src/Modules/Orders/Starter.Orders/Starter.Orders.csproj": {
+    "470dc92ad102f86d9d7f01cc04e4ec92ffd2bb080fb129b688234c9516f65501": 1
+  },
+  "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/Features/GetModuleNameAudit/GetModuleNameAuditEndpoint.cs": {
+    "bf5f7372164e319ced0781ae3480df5ebbd698c269f938e11714bac7dd199cf5": 1
+  },
+  "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/ModuleNameOptions.cs": {
+    "22159039e437ad6489f1f62d1270a5e6a7f4770258109d21184ef5a42d2c6b0d": 1
+  },
+  "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj": {
+    "4b9e0c3e0e6a5a5d87e9b66478c6c85a9ecaa09ac1cd0fe4878eefe67d405fb1": 1
+  },
+  "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/ApiPlatformTests.cs": {
+    "2531c9884284ce0b68cb4c5ceed8fd28a512f16ceb2bdc08be86ec9c2be5a85c": 1,
+    "b52ed6d6b7c7e6d6d984609c949c7424aae6e3af52b782dd328afdeb93f0beec": 1,
+    "ecef2f8063586cf6cc647add05f378986514f6aeb7bbf4ac31b47c1e54b7f2a5": 1
+  },
+  "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/JobDatabaseTests.cs": {
+    "3a19e228e66a041358c796174e7a1372b8648914372e31462605b6f209d907b8": 1,
+    "c30351799ae481ac1309d0665aeb95d665b441e408371c5a56f55f683b00568d": 1,
+    "ea721f5efab54cbb39c4a8db96208c840fab69fbf0e7a17dbe9844b62f23a309": 1
+  },
+  "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/OrderPlacedConsumerTests.cs": {
+    "5e2bd7e9d102652d71844e9c4ab5256c759b08c1a45e18f591b838c3891a735b": 1
+  },
+  "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/OutboxRelayTests.cs": {
+    "7134b35d86ec151059d9df84c40b6798d70a31f57247ea3cbd97a8d8e5b7bbdd": 1,
+    "99b1815cd6367d06b77f3f7c874c2c3c9d7889e1797cf73957f40a4101643007": 1,
+    "d1dcc64b48737b82acc84d90ba1510e34f065e8c92e14badcf011e798160cc34": 1
+  },
+  "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/RecordingWorkflowClient.cs": {
+    "120805fbda4549e46fcf7d265a410a115e7a71a19c9c6f4916621b816ea2eaf9": 1
+  },
+  "template/content/boring/tests/Starter.ArchitectureTests/ConfigurationRuleTests.cs": {
+    "c47902e44b34d560d3ca4076d25f9f20777da30e4c4191c972027b125caec4ef": 1,
+    "c4c7a7364ce7cf4f39cd367bb4b7af95fe99fd47c8999500de6fad6385c0b8df": 1,
+    "d94f03e3ee7f9bc913cfbf6d706c5e04bf3813f625e27845206ae974c4a4d405": 1,
+    "f469af3d0ce96bac62ffa0c75b76f7988a588e81a0df4acdf2a6144eb990fd1d": 1
+  },
+  "template/content/boring/tests/Starter.ArchitectureTests/ConventionRuleTests.cs": {
+    "90cbad853ea8ed5e4e0bf3907fb55a458ed6425779478bd7bd1afc1380c3fd40": 1,
+    "96301791d5792b4f6beaece14f2bd41aa7b5aa9561701ccd20b5af7632c0c704": 1
+  },
+  "template/content/boring/tests/Starter.ArchitectureTests/DependencyRuleTests.cs": {
+    "412764dccfbad3763f8737f1ea826771d1bb4987c43712ef1b2846790c465f0b": 1,
+    "7f8aee16a93bbd5fd6d9c7346e7c81c2fea60b2c759b5e536e0f27f9aeb66dab": 1,
+    "98da960e422e64654632af24296a647c9b417ddcc7115dc04ff9951ea341192e": 1,
+    "bc0bb8bfa79aea4d3348738f756ec537b99d0369044d20567954dbbf6a741c33": 1,
+    "fd58ba1752fa9f6f28501810c05925b7c060f4c455cfff8d811fd91f12c4dc9b": 1
+  },
+  "template/content/boring/tests/Starter.ArchitectureTests/EndpointRuleTests.cs": {
+    "2d84fd4ca406dc14290fe27f94e9c6ce14bb91fd615f372930bbfe2421a73fad": 1
+  },
+  "template/content/boring/tests/Starter.ArchitectureTests/RegistrationRuleTests.cs": {
+    "768eb5a7f788b8937920e4a7930fe50dc05d46fc1db9cae72f71c07f6af8952c": 1,
+    "8827c1c70a43b5f2f77f786f285f4634cbb19c640c484d47e65997550387fadc": 1
+  },
+  "template/content/boring/tests/Starter.ContractTests/IntegrationEventSchemaTests.cs": {
+    "80eb17b74671b27b4fafae70c18f25ba764214db8e15db0b8e683e2fa8fced95": 1
+  },
+  "template/content/boring/tests/Starter.ContractTests/OpenApiTests.cs": {
+    "49e94daa0aa7037221118277a0f272ba04cd259c07706b0d71fb78e64495117d": 1
+  },
+  "template/content/boring/tests/Starter.ContractTests/Snapshots.cs": {
+    "764f443a737c2d070fdab53dc8df449eace28ade38e180ea21c96f6539aeee58": 1
+  },
+  "template/content/boring/tests/Starter.SystemTests/AppFixture.cs": {
+    "0d558a6b4583bb132d74b28e71d8bcc486aebd8d8b77a71b0b38e1a00fdcf2f7": 1,
+    "3db47374e14873d9e29ba6e37aae645d7560196c02e69ee20a895d16949773dd": 1,
+    "66dd6c118f14eb23a2054f164f26bec64ab3f7999d9752d57a3320fa30fac419": 1,
+    "d2c03ea8deab24970e51e89f3229a0c600bb06628c715f01facc33107167b539": 1
+  },
+  "template/content/boring/tests/Starter.SystemTests/OrderMessagingTests.cs": {
+    "4e63d6e32266922fbb8bdb672f5d81bbcb5e45ba4745061ba4897a4170371151": 1,
+    "a4855af57156f323577b7281d6bfc0dbe28c66245ac3f21482e8cfe871aea1ac": 1
+  },
+  "template/content/boring/tests/Starter.Testing/HostCapture.cs": {
+    "213235418f1a40a476dc46c056be363dbd300945c4c0e56971fe396d1f38e332": 1,
+    "6b6fc14207e4d9949ba8a41d778a2f013898ed66b586f6d3aa79d628e17aec17": 1,
+    "748e8fa8f8ab4fc779e5b3b03814c4604690077fa066555a19f2b089137903ad": 1
+  },
+  "template/content/boring/tests/Starter.Testing/SqlServerFixture.cs": {
+    "3d971cb78e8828ee0fda18642d53408994c29560013f072b4e21bc2e85740818": 1,
+    "cb150bb9161b2df930dcdd1568c52c0449b3d520c1345fcb6b2aecc762b5b582": 1
+  },
+  "template/content/boring/tests/Starter.Testing/TestTokens.cs": {
+    "a4d5ab3ce625cc96141941dfee5a16c818e9ec49d2b66ea4e736439a6db6a6ec": 1
+  }
+}

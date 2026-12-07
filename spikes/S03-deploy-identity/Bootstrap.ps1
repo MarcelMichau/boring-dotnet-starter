@@ -5,15 +5,13 @@ param(
     [Parameter(Mandatory)] [string] $Repository
 )
 
-# S03: deploy identity = user-assigned MI + exact-subject OIDC credential, conditioned RBAC,
-# and the Graph Application.ReadWrite.OwnedBy app role. Run as an Entra admin.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $environment = 'spike-03'
 $group = 'rg-spike-03'
 $graphAppId = '00000003-0000-0000-c000-000000000000'
-$ownedByRoleId = '18a4783c-866b-4cc7-a460-3d5e5662c884' # Application.ReadWrite.OwnedBy
+$ownedByRoleId = '18a4783c-866b-4cc7-a460-3d5e5662c884'
 $acrPull = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 
 $repo = gh api "repos/$Repository" | ConvertFrom-Json
@@ -30,7 +28,6 @@ $identity = az identity create --name "id-$environment-deploy" --resource-group 
 az identity federated-credential create --name github --identity-name $identity.name --resource-group $group --subscription $Subscription `
     --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --subject $subject --query subject -o tsv
 
-# Azure RBAC on the resource group only.
 $condition = @"
 ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR
  (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$acrPull}))
@@ -56,7 +53,6 @@ foreach ($role in $roles.Keys) {
     finally { [IO.File]::Delete($body.FullName) }
 }
 
-# Microsoft Graph, in the subscription's tenant (az's default tenant may differ).
 $token = az account get-access-token --tenant $Tenant --resource-type ms-graph --query accessToken -o tsv
 $headers = @{ Authorization = "Bearer $token" }
 $graph = 'https://graph.microsoft.com/v1.0'
@@ -65,7 +61,6 @@ $assignment = Invoke-RestMethod -Method Post -Headers $headers -ContentType 'app
     -Body (@{ principalId = $identity.principalId; resourceId = $graphSp.id; appRoleId = $ownedByRoleId } | ConvertTo-Json)
 "Graph app role assigned: $($assignment.appRoleId) -> $($assignment.principalDisplayName)"
 
-# An app registration the deploy identity does NOT own, for the negative test.
 $foreign = Invoke-RestMethod -Method Post -Headers $headers -ContentType 'application/json' -Uri "$graph/applications" `
     -Body (@{ displayName = 'spike-03-foreign'; signInAudience = 'AzureADMyOrg' } | ConvertTo-Json)
 

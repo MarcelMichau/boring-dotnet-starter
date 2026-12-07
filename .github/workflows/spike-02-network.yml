@@ -48,7 +48,6 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Parameters
         run: |
-          # Not a real secret: a per-run value the probe reads back from Key Vault.
           echo "Parameters__probesecret=probe-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
           echo "Parameters__devallowedip=$(curl -fsS https://api.ipify.org)/32" >> "$GITHUB_ENV"
       - name: Published roles are covered by the deploy identity's RBAC condition

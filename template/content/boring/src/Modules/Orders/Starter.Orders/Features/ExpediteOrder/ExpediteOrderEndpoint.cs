@@ -12,7 +12,7 @@ internal static class ExpediteOrderEndpoint
 {
     public static void Map(IEndpointRouteBuilder orders) =>
         orders.MapPost("/{id:guid}/expedite", async Task<IResult> (Guid id, IfMatch? ifMatch, ExpediteOrderHandler handler, CancellationToken ct) =>
-                await handler.HandleAsync(new ExpediteOrder(id, ifMatch!), ct) switch   // RequireIfMatch guarantees the header
+                await handler.HandleAsync(new ExpediteOrder(id, ifMatch!), ct) switch
                 {
                     VersionedOrder expedited => TypedResults.Ok(expedited.Order).WithETag(expedited.ETag),
                     NotFoundError e => e.ToProblem(),

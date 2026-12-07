@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The Orders sample module: internal by default; only OrdersModule is public (rule 6). -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -9,7 +8,6 @@
   </ItemGroup>
   <!--#if (workflows) -->
   <ItemGroup>
-    <!-- The fulfilment workflow (Workflows/): orchestration and activity types, and the client the consumer starts it with. -->
     <PackageReference Include="Microsoft.DurableTask.Client" />
     <PackageReference Include="Microsoft.DurableTask.Worker" />
   </ItemGroup>

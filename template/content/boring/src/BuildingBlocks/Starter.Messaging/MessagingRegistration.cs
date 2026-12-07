@@ -9,7 +9,6 @@ namespace Starter.Messaging;
 
 public static class MessagingRegistration
 {
-    /// <summary>Registers outbox writing without connecting to Service Bus.</summary>
     public static IServiceCollection AddOutboxMessaging(this IServiceCollection services, IntegrationEventRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -24,7 +23,6 @@ public static class MessagingRegistration
         return services;
     }
 
-    /// <summary>Registers the transport-independent dispatcher and the declared handlers.</summary>
     public static IServiceCollection AddIntegrationEventDispatch(this IServiceCollection services, IntegrationEventRegistry registry)
     {
         services.AddOutboxMessaging(registry);
@@ -38,11 +36,6 @@ public static class MessagingRegistration
         return services;
     }
 
-    /// <summary>
-    /// The Worker's Service Bus side (design-messaging.md): the Aspire Service Bus client (managed identity in Azure, the
-    /// emulator locally), one processor per declared subscription,
-    /// and the messaging settings. Only the Worker calls this; the API never talks to Service Bus.
-    /// </summary>
     public static IHostApplicationBuilder AddServiceBusMessaging(
         this IHostApplicationBuilder builder, IntegrationEventRegistry registry, string connectionName = "messaging")
     {
@@ -54,9 +47,6 @@ public static class MessagingRegistration
         return builder;
     }
 
-    /// <summary>
-    /// The relay for a module's outbox (in <typeparamref name="TDbContext"/>) to its declared topic.
-    /// </summary>
     public static IServiceCollection AddOutboxRelay<TDbContext>(this IServiceCollection services, MessagingDescription description)
         where TDbContext : DbContext
     {

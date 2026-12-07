@@ -33,7 +33,6 @@ internal sealed partial class OrderPlacedConsumer(OrdersDbContext db, TimeProvid
         };
     }
 
-    /// <summary>Cancelled before confirmation, or already confirmed: nothing left to do.</summary>
     private Handled NothingToDo(Guid orderId, ConflictError conflict)
     {
         LogNotConfirmed(logger, orderId, conflict.Code);

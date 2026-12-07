@@ -10,11 +10,6 @@ using Starter.Modularity.Configuration;
 
 namespace Starter.BuildingBlocks.Tests;
 
-/// <summary>
-/// <c>IRuntimeOptions&lt;T&gt;</c> keeps the last valid value (design-configuration.md, "Runtime settings"): a valid refresh
-/// replaces the value, an invalid one is rejected with a warning and a counted rejection, and an invalid value at
-/// startup fails the host.
-/// </summary>
 [TestClass]
 public sealed class RuntimeOptionsTests
 {
@@ -37,8 +32,8 @@ public sealed class RuntimeOptionsTests
         using var rejected = new MetricCollector<long>(host.Services.GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>(),
             RuntimeSettings.TelemetryName, "starter.runtime_settings.rejected");
 
-        Refresh(host, "500");   // out of range
-        Refresh(host, "lots");  // not a number
+        Refresh(host, "500");
+        Refresh(host, "lots");
 
         Assert.AreEqual(5, Current(host).Limit);
         Assert.HasCount(2, rejected.GetMeasurementSnapshot());
@@ -48,7 +43,7 @@ public sealed class RuntimeOptionsTests
         Assert.Contains(Section, warnings[0].Message);
         Assert.DoesNotContain("500", warnings[0].Message, "Rejections name the setting, never its value.");
 
-        Refresh(host, "9");   // fixed in the store
+        Refresh(host, "9");
 
         Assert.AreEqual(9, Current(host).Limit);
     }
@@ -95,7 +90,6 @@ public sealed class RuntimeOptionsTests
         }
     }
 
-    /// <summary>What an App Configuration refresh does: new values in a source, then a configuration reload.</summary>
     private static void Refresh(IHost host, string limit)
     {
         var configuration = (IConfigurationRoot)host.Services.GetRequiredService<IConfiguration>();

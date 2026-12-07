@@ -6,11 +6,6 @@ using Microsoft.TemplateEngine.Authoring.TemplateVerifier;
 
 namespace Boring.Templates.Tests;
 
-/// <summary>
-/// The <c>boring</c> template's output per switch combination, compared with committed snapshots (design-template.md,
-/// "Testing the template"; S17). Each snapshot holds the generated file tree, the contents of the files the switches
-/// shape (hosts, solution, the module template's configuration), and what <c>dotnet new</c> printed.
-/// </summary>
 [TestClass]
 public sealed class TemplateSnapshotTests
 {
@@ -66,18 +61,12 @@ public sealed class TemplateSnapshotTests
     }
 }
 
-/// <summary>
-/// The snapshot comparison TemplateVerifier leaves to its caller (<c>WithCustomDirectoryVerifier</c>), with MSTest's
-/// <c>Assert</c> only, so Verify itself stays at its last MIT version (S17). Gap filled: writing and comparing
-/// snapshot files. <c>UPDATE_SNAPSHOTS=1</c> rewrites them.
-/// </summary>
 internal static partial class SnapshotDirectory
 {
     private const string TreeFile = "tree.txt";
     private const string FilesFolder = "files";
     private const string OutputFolder = "boring/";
 
-    /// <summary>Files whose contents the snapshot keeps: the ones the switches change and the module template's config.</summary>
     [GeneratedRegex(@"^(std-streams/stdout\.txt|[^/]+\.slnx|src/Hosts/[^/]+/Program\.cs|src/Modules/[^/]+\.Modules/(ModuleCatalog\.cs|[^/]+\.csproj)|src/Hosts/[^/]+/[^/]+\.csproj|src/Hosts/[^/]+\.Worker/Jobs/WorkerJobs\.cs|templates/module/\.template\.config/[^/]+\.json|\.template\.config/[^/]+\.json)$")]
     private static partial Regex KeptContent();
 
@@ -92,7 +81,6 @@ internal static partial class SnapshotDirectory
         {
             var relative = Path.GetRelativePath(outputRoot, Path.GetFullPath(filePath, outputRoot)).Replace('\\', '/');
             Assert.IsFalse(relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative), $"Unexpected path {filePath} (content dir {contentDirectory})");
-            // TemplateVerifier writes the output into a folder named after the template.
             actual[relative.StartsWith(OutputFolder, StringComparison.Ordinal) ? relative[OutputFolder.Length..] : relative] = scrubbedContent.ReplaceLineEndings("\n");
         }
 
@@ -103,7 +91,7 @@ internal static partial class SnapshotDirectory
         };
         foreach (var (relative, content) in actual.Where(file => KeptContent().IsMatch(file.Key)))
         {
-            snapshot[$"{FilesFolder}/{relative}"] = Guid().Replace(content, "<guid>");   // generated per run (UserSecretsId)
+            snapshot[$"{FilesFolder}/{relative}"] = Guid().Replace(content, "<guid>");
         }
 
         if (Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1")

@@ -1,6 +1,5 @@
 namespace Starter.Orders.Domain;
 
-/// <summary>One product line of an order. Part of the Order aggregate.</summary>
 internal sealed class OrderLine
 {
     public OrderLine(string sku, int quantity, decimal unitPrice)
@@ -19,5 +18,4 @@ internal sealed class OrderLine
     public decimal LineTotal => Quantity * UnitPrice;
 }
 
-/// <summary>What a caller asks for when placing an order.</summary>
 internal sealed record NewOrderLine(string Sku, int Quantity, decimal UnitPrice);

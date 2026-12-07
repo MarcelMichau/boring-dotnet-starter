@@ -5,13 +5,8 @@ using ArchUnitNET.Loader;
 
 namespace Starter.ArchitectureTests;
 
-/// <summary>The layer each project stamps into its assembly (Directory.Build.props, <c>Starter.Layer</c> metadata).</summary>
 internal enum Layer { Host, ServiceDefaults, BuildingBlock, Platform, Module, ModuleContracts, ModuleCatalog }
 
-/// <summary>
-/// Loads the solution's assemblies from the test output folder and classifies them by layer.
-/// The layer comes from the folder a project lives in, so the rules need no naming conventions.
-/// </summary>
 internal static class SolutionAssemblies
 {
     public const string RootNamespace = "Starter";
@@ -34,29 +29,24 @@ internal static class SolutionAssemblies
 
     public static string NameOf(Assembly assembly) => assembly.GetName().Name!;
 
-    /// <summary>The repository root (the folder holding the .slnx), for rules that read project files.</summary>
     public static DirectoryInfo RepositoryRoot { get; } = FindRepositoryRoot();
 
-    /// <summary>The module catalog's project name (<c>src/Modules/Starter.Modules</c>), which isn't a module.</summary>
     public static string CatalogProjectName { get; } = $"{RootNamespace}.Modules";
 
-    /// <summary>The module whose entry point lives in <paramref name="moduleAssembly"/>, as listed in the catalog.</summary>
     public static Starter.Modularity.IModule? ModuleIn(Assembly moduleAssembly) =>
         Starter.Modules.ModuleCatalog.All.FirstOrDefault(module => module.GetType().Assembly == moduleAssembly);
 
-    /// <summary>The module projects (implementation, not .Contracts) the .slnx lists: paths relative to the repository root.</summary>
     public static IReadOnlyList<string> ModuleProjectsInSolution() =>
         [.. XDocument.Load(RepositoryRoot.EnumerateFiles("*.slnx").Single().FullName).Descendants("Project")
             .Select(project => project.Attribute("Path")?.Value.Replace('\\', '/'))
             .OfType<string>()
             .Where(IsModuleProject)];
 
-    /// <summary>The module projects (implementation, not .Contracts) a project file references: paths relative to the repository root.</summary>
     public static IReadOnlyList<string> ModuleProjectReferences(FileInfo project)
     {
         ArgumentNullException.ThrowIfNull(project);
         return [.. XDocument.Load(project.FullName).Descendants("ProjectReference")
-            .Select(reference => reference.Attribute("Include")?.Value)   // an Update item adds metadata, not a reference
+            .Select(reference => reference.Attribute("Include")?.Value)
             .OfType<string>()
             .Select(include => Path.GetRelativePath(RepositoryRoot.FullName,
                 Path.GetFullPath(Path.Combine(project.DirectoryName!, include.Replace('\\', Path.DirectorySeparatorChar)))).Replace('\\', '/'))

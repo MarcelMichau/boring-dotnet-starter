@@ -22,7 +22,6 @@ public sealed class SqlServerFixture : IAsyncDisposable
 
     public string ConnectionString { get; }
 
-    /// <summary>The setting that points the API (and module registrations) at this database.</summary>
     public IReadOnlyDictionary<string, string?> Settings => new Dictionary<string, string?> { [$"ConnectionStrings:{DatabaseName}"] = ConnectionString };
 
     public static async Task<SqlServerFixture> StartAsync<TAppHost>(CancellationToken cancellationToken) where TAppHost : class

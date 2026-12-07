@@ -4,10 +4,6 @@ using Starter.Modularity.Idempotency;
 
 namespace Starter.Platform.Idempotency;
 
-/// <summary>
-/// Cross-cutting infrastructure tables in the <c>platform</c> schema (design-solution-layout.md): idempotency records.
-/// Infrastructure, not business data, so no audit trail.
-/// </summary>
 public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> options) : DbContext(options)
 {
     public const string Schema = "platform";
@@ -39,7 +35,6 @@ internal enum IdempotencyState
     Completed,
 }
 
-/// <summary>One create request per caller and key, kept 24 hours (design-api-pipeline.md).</summary>
 internal sealed class IdempotencyRecord
 {
     public required string CallerId { get; init; }
@@ -50,23 +45,19 @@ internal sealed class IdempotencyRecord
 
     public IdempotencyState State { get; set; }
 
-    /// <summary>An in-progress request owns the key until then (60 s); after that, a retry may take it over.</summary>
     public DateTimeOffset LeaseUntil { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
 
     public int? ResponseStatus { get; set; }
 
-    /// <summary>JSON object of the replayed headers: Location, ETag, Content-Type.</summary>
     public string? ResponseHeaders { get; set; }
 
     public byte[]? ResponseBody { get; set; }
 
-    /// <summary>Concurrency token: of two retries taking over a lapsed lease, only one wins.</summary>
     public byte[] Version { get; set; } = [];
 }
 
-/// <summary>Lets <c>dotnet ef migrations add</c> build the model without a running app.</summary>
 internal sealed class PlatformDbContextDesignTimeFactory : IDesignTimeDbContextFactory<PlatformDbContext>
 {
     public PlatformDbContext CreateDbContext(string[] args) =>

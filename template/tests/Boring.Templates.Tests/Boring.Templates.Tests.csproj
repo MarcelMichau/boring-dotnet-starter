@@ -1,9 +1,4 @@
 <Project Sdk="MSTest.Sdk">
-  <!--
-    Snapshot tests of the boring template's generated file tree per switch combination (design-template.md, "Testing the
-    template"). UPDATE_SNAPSHOTS=1 rewrites Snapshots/. Building, testing and publishing each combination is
-    eng/verify-template.sh.
-  -->
   <ItemGroup>
     <Compile Remove="Snapshots/**" />
     <None Remove="Snapshots/**" />

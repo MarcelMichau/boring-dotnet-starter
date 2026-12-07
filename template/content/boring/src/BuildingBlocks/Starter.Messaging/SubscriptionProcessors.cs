@@ -6,13 +6,6 @@ using Polly;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// One Service Bus processor per subscription the host's modules consume (design-messaging.md, "Consuming"): PeekLock,
-/// no auto-complete, lock renewal up to 5 minutes, a session processor for ordered subscriptions. Each message goes
-/// through <see cref="IntegrationEventDispatcher"/>; the outcome decides complete, abandon or dead-letter.
-/// Unexpected exceptions are retried in process (3 tries, exponential backoff with jitter) and then abandoned, so
-/// Service Bus redelivers until <c>MaxDeliveryCount</c> dead-letters the message.
-/// </summary>
 public sealed partial class SubscriptionProcessors(
     IntegrationEventRegistry registry,
     ServiceBusClient client,
@@ -24,7 +17,7 @@ public sealed partial class SubscriptionProcessors(
         .AddRetry(new Polly.Retry.RetryStrategyOptions
         {
             ShouldHandle = new PredicateBuilder().Handle<Exception>(exception => exception is not OperationCanceledException),
-            MaxRetryAttempts = 2,   // 3 tries in all
+            MaxRetryAttempts = 2,
             BackoffType = DelayBackoffType.Exponential,
             UseJitter = true,
             Delay = TimeSpan.FromMilliseconds(200),
@@ -92,7 +85,6 @@ public sealed partial class SubscriptionProcessors(
         }
     }
 
-    /// <summary>The transport-independent message the dispatcher handles (tests fabricate the same type).</summary>
     public static IncomingMessage ToIncoming(ServiceBusReceivedMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -145,7 +137,6 @@ public sealed partial class SubscriptionProcessors(
     private static string? Property(ServiceBusReceivedMessage message, string name) =>
         message.ApplicationProperties.TryGetValue(name, out var value) ? value?.ToString() : null;
 
-    /// <summary>The settle operations both processor kinds offer, with their own event-args types.</summary>
     private sealed record Settlement(
         Func<ServiceBusReceivedMessage, CancellationToken, Task> Complete,
         Func<ServiceBusReceivedMessage, IDictionary<string, object>?, CancellationToken, Task> Abandon,

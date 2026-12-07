@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Adds a coverage summary of artifacts/coverage to the job summary (reported, not gated: design-testing.md).
-#   .github/scripts/coverage-summary.sh "<title>"
 set -euo pipefail
 shopt -s nullglob globstar
 reports=(artifacts/coverage/**/*.cobertura.xml)

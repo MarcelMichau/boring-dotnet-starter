@@ -40,7 +40,6 @@ internal static class SnapshotDirectory
     {
         var update = Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1";
         var actual = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        // contentDirectory is the output root; file paths may come back relative to it or absolute.
         var outputRoot = Path.GetFullPath(contentDirectory);
         await foreach (var (filePath, scrubbedContent) in contentFetcher.Value)
         {

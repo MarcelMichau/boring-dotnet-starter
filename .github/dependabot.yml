@@ -1,6 +1,3 @@
-# Dependency updates for the template repository's own tooling: the template tests' NuGet packages and the template CI
-# workflow's actions. Weekly, minor and patch grouped, and only versions published at least 14 days earlier. The
-# generated repositories have their own .github/dependabot.yml (template/content/boring/.github/).
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -13,7 +10,6 @@ updates:
       nuget-minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Verify 33 and later are under a maintenance-fee EULA, not MIT (S17); TemplateVerifier needs only 28.12.0.
       - dependency-name: "Verify*"
         versions: [">= 33"]
 

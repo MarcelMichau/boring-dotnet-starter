@@ -1,13 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!--
-    IIntegrationEvent, outbox/inbox entities + EF configuration, the outbox writer, the outbox relay, the Service Bus
-    processors and the inbox-backed dispatcher (design-messaging.md). Only the Worker registers the relay and processors.
-  -->
   <ItemGroup>
     <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.Extensions.Resilience" />
-    <!-- SuppressInstrumentationScope: idle relay polls aren't traced. -->
     <PackageReference Include="OpenTelemetry.Api" />
   </ItemGroup>
   <ItemGroup>

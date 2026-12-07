@@ -6,11 +6,6 @@ using Starter.Orders.Contracts;
 
 namespace Starter.SystemTests;
 
-/// <summary>
-/// The fulfilment workflow on the Durable Task Scheduler emulator (design-testing.md, layer 3): a placed order is
-/// confirmed by the consumer, which starts <c>FulfilOrderOrchestration</c>; its activity ships the order, audited on
-/// behalf of the person who placed it.
-/// </summary>
 [TestClass]
 public sealed class OrderWorkflowTests
 {

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- S17 throwaway: a template package holding one solution template with a nested item template. -->
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Spike.S17.Templates</PackageId>

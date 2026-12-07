@@ -6,10 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Starter.Platform.Jobs;
 
-/// <summary>Every job runs in the Worker. A module job also gets the module job host defaults.</summary>
 public sealed record WorkerJob(JobDescription Description, string? ModuleName);
 
-/// <summary>Built-in jobs and composition with the modules' declarations.</summary>
 public static class PlatformJobs
 {
     public static JobDescription Smoke { get; } = JobDescription.For<SmokeTest>(

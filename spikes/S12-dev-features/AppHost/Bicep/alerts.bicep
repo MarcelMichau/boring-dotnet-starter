@@ -1,4 +1,3 @@
-// S12: an action group and a log alert over an OpenTelemetry metric in Application Insights.
 param location string = resourceGroup().location
 param appInsightsId string
 

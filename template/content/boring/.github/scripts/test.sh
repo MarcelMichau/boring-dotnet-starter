@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Runs each test project (already built) on Microsoft.Testing.Platform with Cobertura coverage into artifacts/coverage.
-# Every project runs even when an earlier one fails; the script fails if any did.
-#   .github/scripts/test.sh tests/Starter.ArchitectureTests tests/Modules/*/*.Tests
 set -uo pipefail
 failed=0
 for project in "$@"; do

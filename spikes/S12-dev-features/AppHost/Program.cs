@@ -4,13 +4,10 @@ using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.ApplicationInsights;
 using Azure.Provisioning.Expressions;
 
-// S10 (KEDA with managed identity), S12 (Entra-only Application Insights, an alert), S13 (Durable Task Scheduler in
-// Azure, emulator locally) and S15 (Azure Monitor dashboard with Grafana), on one dev-shaped deployment.
 var builder = DistributedApplication.CreateBuilder(args);
 
 if (!builder.ExecutionContext.IsPublishMode)
 {
-    // Local (S13): Service Bus and Durable Task Scheduler emulators only.
     var localBus = builder.AddAzureServiceBus("messaging").RunAsEmulator();
     var localTopic = localBus.AddServiceBusTopic("events");
     localTopic.AddServiceBusSubscription("a");
@@ -38,12 +35,11 @@ var topic = bus.AddServiceBusTopic("events");
 topic.AddServiceBusSubscription("a");
 topic.AddServiceBusSubscription("b");
 
-var config = builder.AddAzureAppConfiguration("config");   // diagnostic categories (Audit) only
+var config = builder.AddAzureAppConfiguration("config");
 
 var workerIdentity = builder.AddAzureUserAssignedIdentity("worker-identity");
 var senderIdentity = builder.AddAzureUserAssignedIdentity("sender-identity");
 
-// Aspire has no WithRoleAssignments for Application Insights: add Monitoring Metrics Publisher in its own module.
 insights.ConfigureInfrastructure(infra =>
 {
     var component = infra.GetProvisionableResources().OfType<ApplicationInsightsComponent>().Single();
@@ -67,10 +63,9 @@ var sender = builder.AddDotnetProject("sender", "../Worker/S12.Worker.csproj")
     .WithExplicitStart();
 
 {
-    // Durable Task Scheduler: Aspire's integration doesn't publish (emulator / existing only), so Bicep.
     var dts = builder.AddBicepTemplate("dts", "Bicep/dts.bicep")
         .WithParameter("principalId", workerIdentity.Resource.PrincipalId)
-        .WithParameter("roleDefinitionId", builder.Configuration["Spike:DtsRole"] ?? "80d0d6b0-f522-40a4-8886-a5a11720c375");   // Durable Task Worker
+        .WithParameter("roleDefinitionId", builder.Configuration["Spike:DtsRole"] ?? "80d0d6b0-f522-40a4-8886-a5a11720c375");
     worker.WithEnvironment("Dts__ConnectionString",
         ReferenceExpression.Create($"Endpoint={dts.GetOutput("endpoint")};Authentication=ManagedIdentity;ClientID={workerIdentity.Resource.ClientId};TaskHub=hub"));
 

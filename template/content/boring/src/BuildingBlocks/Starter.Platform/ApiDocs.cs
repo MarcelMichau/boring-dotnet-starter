@@ -10,18 +10,11 @@ using Starter.Modularity;
 
 namespace Starter.Platform;
 
-/// <summary>
-/// One OpenAPI document per API version group (v1, v2, ...), named from Asp.Versioning's API Explorer, so runtime and
-/// build-time generation agree (S09: replaces Asp.Versioning.OpenApi, which still needs OpenAPI.NET 2.x).
-/// </summary>
 internal sealed class ApiVersionDocumentNames(IApiVersionDescriptionProvider versions) : IAdditionalOpenApiDocumentNameResolver
 {
     public IEnumerable<string> ResolveDocumentNames() => versions.ApiVersionDescriptions.Select(version => version.GroupName);
 }
 
-/// <summary>
-/// Entra's authorization endpoints and the docs client, when the AppHost wired them (dev). Null locally and in tests.
-/// </summary>
 internal sealed record EntraDocsSignIn(Uri AuthorizationUrl, Uri TokenUrl, string ClientId, string ScopePrefix)
 {
     public string ScopeFor(string scope) => $"{ScopePrefix.TrimEnd('/')}/{scope}";
@@ -41,13 +34,10 @@ internal sealed record EntraDocsSignIn(Uri AuthorizationUrl, Uri TokenUrl, strin
     }
 }
 
-/// <summary>Document and operation transformers: security, and the headers our endpoint filters require.</summary>
 internal static class ApiDocTransformers
 {
-    /// <summary>Entra authorization code + PKCE (dev, where the docs client exists).</summary>
     public const string OAuthScheme = "Entra";
 
-    /// <summary>A pasted bearer token (locally: dotnet user-jwts).</summary>
     public const string BearerScheme = "Bearer";
 
     public static void Configure(OpenApiOptions options)

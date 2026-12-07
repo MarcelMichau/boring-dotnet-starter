@@ -1,10 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!--
-    What module code uses (design-solution-layout.md): IModule, permissions, error -> ProblemDetails mapping, idempotency
-    and If-Match filters, ICurrentActor, the SaveChanges interceptor (domain events + audit), module persistence and
-    migration helpers, jobs, runtime options, the feature-flag gate and audit-trail reading. Host composition lives in
-    Starter.Platform, which modules never reference.
-  -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -16,12 +10,10 @@
   </ItemGroup>
   <!--#if (workflows) -->
   <ItemGroup>
-    <!-- IModule.AddWorkflows takes the DurableTaskRegistry. -->
     <PackageReference Include="Microsoft.DurableTask.Abstractions" />
   </ItemGroup>
   <!--#endif -->
   <ItemGroup>
-    <!-- IModule describes a module's messaging (MessagingDescription). -->
     <ProjectReference Include="..\Starter.Messaging\Starter.Messaging.csproj" />
     <ProjectReference Include="..\Starter.SharedKernel\Starter.SharedKernel.csproj" />
   </ItemGroup>

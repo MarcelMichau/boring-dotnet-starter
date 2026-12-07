@@ -5,10 +5,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Starter.Testing;
 
-/// <summary>
-/// Mints real JWTs for the API's real bearer validation (design-testing.md, layer 2): no fake auth handler. Claims
-/// mirror Entra v2 access tokens: <c>oid</c>, <c>azp</c>, and <c>scp</c> (users) or <c>roles</c> (services).
-/// </summary>
 public static class TestTokens
 {
     public const string Issuer = "starter-tests";
@@ -18,7 +14,6 @@ public static class TestTokens
     /// <summary>A fresh signing key per test run; the API factory trusts it through configuration.</summary>
     public static byte[] SigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
-    /// <summary>The configuration the API's JWT bearer handler binds (<c>Authentication:Schemes:Bearer</c>).</summary>
     public static IReadOnlyDictionary<string, string?> ApiSettings { get; } = new Dictionary<string, string?>
     {
         ["Authentication:Schemes:Bearer:ValidIssuer"] = Issuer,
@@ -27,11 +22,9 @@ public static class TestTokens
         ["Authentication:Schemes:Bearer:SigningKeys:0:Value"] = Convert.ToBase64String(SigningKey),
     };
 
-    /// <summary>A delegated (user) token with the given scopes.</summary>
     public static string ForUser(string objectId, params string[] scopes) =>
         Create(objectId, [new Claim("scp", string.Join(' ', scopes))]);
 
-    /// <summary>An app-only (service) token with the given app roles.</summary>
     public static string ForService(string objectId, params string[] roles) =>
         Create(objectId, [.. roles.Select(role => new Claim("roles", role))]);
 

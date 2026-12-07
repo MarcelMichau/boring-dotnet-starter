@@ -6,18 +6,11 @@ using Starter.Modules;
 
 namespace Starter.ArchitectureTests;
 
-/// <summary>
-/// Rule 10 (design-solution-layout.md) / rule 19 (design-testing.md): every module is part of the application through
-/// the module catalog, and only through it. Registration is explicit (one <c>ModuleCatalog.All</c> line per module, no
-/// assembly scanning), so a forgotten line would silently leave a module's endpoints, consumers, jobs, migrations,
-/// topic and permissions out. These tests fail and name what to add.
-/// </summary>
 [TestClass]
 public sealed class RegistrationRuleTests
 {
     private static readonly string s_catalogFile = $"src/Modules/{SolutionAssemblies.CatalogProjectName}/ModuleCatalog.cs";
 
-    // Every module project in the solution is referenced by the catalog project, so its assembly is there to list.
     [TestMethod]
     public void ModuleProjects_InTheSolution_AreReferencedByTheCatalog()
     {
@@ -33,7 +26,6 @@ public sealed class RegistrationRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every module project is referenced by the module catalog (rule 10).");
     }
 
-    // Every module has one entry point, listed once in ModuleCatalog.All; listing one twice would register it twice.
     [TestMethod]
     public void ModuleCatalog_ListsEveryModule_ExactlyOnce()
     {
@@ -88,7 +80,6 @@ public sealed class RegistrationRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every entity configuration is applied by its module's DbContext.");
     }
 
-    // Hosts reach modules through the catalog only, so there is one list to keep complete, not one per host.
     [TestMethod]
     public void Hosts_ReferenceModuleProjects_Never()
     {

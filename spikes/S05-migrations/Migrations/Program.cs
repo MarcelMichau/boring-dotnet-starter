@@ -2,8 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Data.SqlClient;
 
-// S05 stand-in for Starter.MigrationService: applies "schema version" TargetVersion, then exits.
-// FailMigration=true simulates a broken migration (non-zero exit, job execution Failed).
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddSqlServerClient("app-db");
 using var host = builder.Build();
@@ -23,7 +21,7 @@ await using (var command = connection.CreateCommand())
 }
 
 Console.WriteLine($"S05-MIGRATION start target={target} fail={fail} at={DateTimeOffset.UtcNow:O}");
-await Task.Delay(TimeSpan.FromSeconds(45)); // long enough to show the rollout waits for us
+await Task.Delay(TimeSpan.FromSeconds(45));
 
 if (fail)
 {

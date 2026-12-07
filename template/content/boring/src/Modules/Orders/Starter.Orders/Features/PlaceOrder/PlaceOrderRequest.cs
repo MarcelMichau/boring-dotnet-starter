@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Starter.Orders.Features.PlaceOrder;
 
-/// <summary>Shape rules (400) live here as validation attributes; business rules (422) live in the domain.</summary>
 internal sealed record PlaceOrderRequest(
     [property: Required, StringLength(100, MinimumLength = 1)] string CustomerReference,
     [property: Required, StringLength(500, MinimumLength = 1)] string DeliveryAddress,

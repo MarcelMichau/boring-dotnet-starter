@@ -6,23 +6,6 @@
 #:package Azure.ResourceManager.Resources
 #:package Microsoft.Graph
 
-// One-time Azure (and GitHub) setup per environment (design-template.md, "bootstrap.cs"):
-//   1. the resource providers the AppHost's resources need (the deploy identity can't register them), and the
-//      resource group rg-<app>-<env>;
-//   2. the deploy identity: a user-assigned managed identity with a GitHub OIDC federated credential;
-//   3. Contributor + Role Based Access Control Administrator on the resource group, the latter conditioned to the roles
-//      the AppHost grants (read from `aspire publish` output);
-//   4. Microsoft Graph Application.ReadWrite.OwnedBy for the deploy identity (needs an admin; printed otherwise);
-//   5. GitHub: the Environment and its variables (no secrets);
-//   6. a wait until the new role assignments are visible.
-// Idempotent: rerun it whenever the AppHost starts granting a new role. --what-if prints the plan and changes nothing.
-// --check-roles changes nothing either: CI runs it as the deploy identity before each deploy, and it fails, naming the
-// role, when the AppHost grants a role the identity's RBAC condition doesn't allow (design-environments.md).
-//
-//   dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> [--what-if | --check-roles]
-//
-// Runs as you: Azure through DefaultAzureCredential (Azure CLI, Visual Studio, ...), always in the subscription's own
-// tenant, never the CLI's default one (S03); GitHub through `gh`.
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
@@ -110,7 +93,6 @@ root.SetAction(async (parse, cancellationToken) =>
     var sub = arm.GetSubscriptionResource(SubscriptionResource.CreateResourceIdentifier(subscriptionId.ToString()));
 
     Out.Step($"1. Resource providers and resource group {plan.ResourceGroup}");
-    // The deploy identity is Contributor on its resource group only, which can't register providers on the subscription.
     await Arm.EnsureProvidersRegisteredAsync(sub, published.ResourceProviders, cancellationToken);
     var group = (await sub.GetResourceGroups().CreateOrUpdateAsync(WaitUntil.Completed, plan.ResourceGroup,
         new ResourceGroupData(new AzureLocation(plan.Location)) { Tags = { ["app"] = Plan.AppName, ["environment"] = env } }, cancellationToken)).Value;
@@ -186,7 +168,6 @@ root.SetAction(async (parse, cancellationToken) =>
 
 return await root.Parse(args).InvokeAsync();
 
-/// <summary>Every role the AppHost grants is in the deploy identity's RBAC Administrator condition (run as that identity).</summary>
 static async Task<int> CheckRolesAsync(Plan plan, Guid tenantId, CancellationToken cancellationToken)
 {
     var roles = AspireRoles.Published(plan.Environment).Roles;
@@ -212,10 +193,8 @@ static async Task<int> CheckRolesAsync(Plan plan, Guid tenantId, CancellationTok
     return 1;
 }
 
-/// <summary>Names and fixed values for one environment.</summary>
 sealed record Plan(string Environment, Guid Subscription, string Location)
 {
-    /// <summary>The AppHost's short name (Identity.ApplicationName): <c>dotnet new boring -n Acme.Shop</c> gives acme-shop.</summary>
     public static readonly string AppName = "Starter".ToLowerInvariant().Replace('.', '-');
 
     public const string Contributor = "b24988ac-6180-42a0-ab88-20f7382dd24c";
@@ -223,7 +202,6 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
 
     public string ResourceGroup => $"rg-{AppName}-{Environment}";
 
-    /// <summary>Readable names for the built-in roles the template's AppHost grants; others show as their ID.</summary>
     public static string RoleName(string id) => id switch
     {
         "0ad04412-c4d5-4796-b79c-f76d14c8d402" => "Durable Task Data Contributor",
@@ -240,7 +218,6 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
 
     public string IdentityName => $"id-{AppName}-{Environment}-deploy";
 
-    /// <summary>The deploy identity may assign and delete exactly these roles, nothing else (S03).</summary>
     public static string RoleAssignmentCondition(IReadOnlyCollection<string> roles)
     {
         var list = string.Join(", ", roles);
@@ -250,7 +227,6 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
                $"(@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {{{list}}}))";
     }
 
-    /// <summary>Every deploy input, as CI variables (design-environments.md, "CI/CD"). None is a secret.</summary>
     public Dictionary<string, string> Variables(Guid clientId, Guid tenantId) => new()
     {
         ["AZURE_CLIENT_ID"] = clientId.ToString(),
@@ -277,9 +253,6 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
     }
 }
 
-/// <summary>What the AppHost deploys for an environment, read from <c>aspire publish</c>.</summary>
-/// <param name="Roles">The role definitions it assigns (S03).</param>
-/// <param name="ResourceProviders">The resource providers its resources need registered on the subscription.</param>
 sealed record PublishedModel(IReadOnlyList<string> Roles, IReadOnlyList<string> ResourceProviders);
 
 static partial class AspireRoles
@@ -310,7 +283,6 @@ static partial class AspireRoles
                     $"aspire publish produced {assignments} role assignment(s) but only {literal} with a literal role definition ID; the condition can't be derived.");
             }
 
-            // Microsoft.Graph is the Bicep extension for the Entra templates, not a resource provider.
             var providers = bicep.SelectMany(text => ResourceType().Matches(text)).Select(match => match.Groups["namespace"].Value)
                 .Where(name => !name.Equals("Microsoft.Graph", StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
@@ -325,7 +297,6 @@ static partial class AspireRoles
 
 static class Arm
 {
-    /// <summary>Registers each provider that isn't yet, and waits (up to 10 minutes) until all are registered.</summary>
     public static async Task EnsureProvidersRegisteredAsync(SubscriptionResource subscription, IEnumerable<string> providers, CancellationToken cancellationToken)
     {
         foreach (var name in providers)
@@ -352,10 +323,6 @@ static class Arm
         }
     }
 
-    /// <summary>
-    /// The subscription's tenant, from the unauthenticated challenge ARM returns: its <c>WWW-Authenticate</c> header names
-    /// the tenant's authority. Works whatever tenant the Azure CLI defaults to.
-    /// </summary>
     public static async Task<Guid> TenantOfAsync(Guid subscription, CancellationToken cancellationToken)
     {
         using var http = new HttpClient();
@@ -367,7 +334,6 @@ static class Arm
             : throw new InvalidOperationException($"Couldn't resolve the tenant of subscription {subscription}; pass --tenant.");
     }
 
-    /// <summary>Creates the assignment, or updates its condition; a new identity's principal may not have replicated yet.</summary>
     public static async Task EnsureRoleAssignmentAsync(
         ResourceGroupResource group, Guid subscription, Guid principalId, string role, string? condition, CancellationToken cancellationToken)
     {
@@ -381,7 +347,7 @@ static class Arm
 
         var content = new RoleAssignmentCreateOrUpdateContent(roleDefinitionId, principalId)
         {
-            PrincipalType = RoleManagementPrincipalType.ServicePrincipal,   // lets ARM accept a principal Entra hasn't replicated yet
+            PrincipalType = RoleManagementPrincipalType.ServicePrincipal,
             Condition = condition,
             ConditionVersion = condition is null ? null : "2.0",
         };
@@ -393,7 +359,6 @@ static class Arm
         Out.Detail($"{Name(role)}: {(existing is null ? "assigned" : "condition updated")}");
     }
 
-    /// <summary>The role definition IDs the principal's conditioned RBAC Administrator assignment allows; empty without one.</summary>
     public static async Task<HashSet<string>> AllowedRolesAsync(ResourceGroupResource group, Guid principalId, CancellationToken cancellationToken)
     {
         var assignment = await FindAsync(group, principalId, Plan.RbacAdministrator, cancellationToken);
@@ -430,7 +395,6 @@ static class Arm
 
     private static string Name(string role) => role == Plan.Contributor ? "Contributor" : "Role Based Access Control Administrator (conditioned)";
 
-    /// <summary>The same name on every run for the same assignment, like Bicep's guid().</summary>
     private static Guid DeterministicGuid(string seed) => new(SHA256.HashData(Encoding.UTF8.GetBytes(seed)).AsSpan(0, 16));
 }
 
@@ -439,7 +403,6 @@ static class Entra
     private const string GraphAppId = "00000003-0000-0000-c000-000000000000";
     private const string OwnedBy = "Application.ReadWrite.OwnedBy";
 
-    /// <summary>Grants the app role, or prints the admin step when the caller can't. Returns whether it is granted.</summary>
     public static async Task<bool> EnsureOwnedByAsync(GraphServiceClient graph, Guid principalId, Guid tenantId, CancellationToken cancellationToken)
     {
         var (resourceId, appRoleId) = await GraphRoleAsync(graph, cancellationToken);
@@ -454,7 +417,7 @@ static class Entra
             await Retry.OnAsync(
                 () => graph.ServicePrincipals[principalId.ToString()].AppRoleAssignments.PostAsync(
                     new AppRoleAssignment { PrincipalId = principalId, ResourceId = resourceId, AppRoleId = appRoleId }, cancellationToken: cancellationToken),
-                exception => exception is ODataError { ResponseStatusCode: 404 or 400 },   // the new service principal hasn't replicated yet
+                exception => exception is ODataError { ResponseStatusCode: 404 or 400 },
                 cancellationToken);
             Out.Detail($"{OwnedBy}: granted");
             return true;
@@ -492,23 +455,17 @@ static class Entra
         }
         catch (ODataError error) when (error.ResponseStatusCode == 404)
         {
-            return false;   // not replicated yet
+            return false;
         }
     }
 }
 
 //#if (ci == "github")
-/// <summary>GitHub through the gh CLI (design-template.md): repository metadata, OIDC settings, Environments, variables.</summary>
 static class GitHub
 {
     public static string CurrentRepository() =>
         Shell.Run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).Trim();
 
-    /// <summary>
-    /// The repository's effective OIDC subject for an environment: GitHub reports the default template's prefix, including
-    /// the owner and repository IDs for immutable claims. A customised template can't be resolved reliably: pass
-    /// --oidc-subject. https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
-    /// </summary>
     public static string EnvironmentSubject(string repository, string environment)
     {
         using var settings = JsonDocument.Parse(Shell.Run("gh", ["api", $"repos/{repository}/actions/oidc/customization/sub"]));
@@ -532,7 +489,6 @@ static class GitHub
             : $"repo:{repo.RootElement.GetProperty("full_name").GetString()}:environment:{environment}";
     }
 
-    /// <summary>Creates or updates the Environment; prod gets required reviewers (users, or org/team slugs).</summary>
     public static void EnsureEnvironment(string repository, string environment, string[] reviewers)
     {
         var body = new Dictionary<string, object>();
@@ -570,7 +526,6 @@ static class GitHub
 //#endif
 static class Retry
 {
-    /// <summary>Retries while <paramref name="transient"/> holds, up to about two minutes (Entra and ARM replication).</summary>
     public static async Task OnAsync<T>(Func<Task<T>> action, Func<Exception, bool> transient, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -606,7 +561,6 @@ static class Retry
 
 static class Shell
 {
-    /// <summary>Runs a command and returns its standard output; throws with its error output when it fails.</summary>
     public static string Run(string fileName, IEnumerable<string> arguments, string? input = null)
     {
         var start = new ProcessStartInfo(fileName) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input is not null };
@@ -633,7 +587,6 @@ static class Shell
 
 static class Repository
 {
-    /// <summary>The folder holding the solution (.slnx), found from this script's folder or the current one.</summary>
     public static string Root()
     {
         var start = AppContext.GetData("EntryPointFileDirectoryPath") as string ?? Environment.CurrentDirectory;

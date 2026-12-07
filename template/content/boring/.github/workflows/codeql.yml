@@ -1,6 +1,3 @@
-# CodeQL for C# (design-testing.md): on pull requests, on pushes to main and weekly. Results go to code scanning next to
-# PSRule's. Not one of the merge-blocking checks until the team has seen how noisy it is. Code scanning needs a public
-# repository or GitHub Code Security.
 name: CodeQL
 
 on:
@@ -11,7 +8,7 @@ on:
     - cron: '27 4 * * 1'
 
 permissions:
-  actions: read   # the action reads its workflow run (required in private repositories)
+  actions: read
   contents: read
   security-events: write
 

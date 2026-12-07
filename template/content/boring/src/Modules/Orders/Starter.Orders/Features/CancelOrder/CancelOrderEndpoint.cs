@@ -11,7 +11,7 @@ internal static class CancelOrderEndpoint
 {
     public static void Map(IEndpointRouteBuilder orders) =>
         orders.MapPost("/{id:guid}/cancel", async Task<IResult> (Guid id, CancelOrderRequest request, IfMatch? ifMatch, CancelOrderHandler handler, CancellationToken ct) =>
-                await handler.HandleAsync(new CancelOrder(id, request.Reason, ifMatch!), ct) switch   // RequireIfMatch guarantees the header
+                await handler.HandleAsync(new CancelOrder(id, request.Reason, ifMatch!), ct) switch
                 {
                     VersionedOrder cancelled => TypedResults.Ok(cancelled.Order).WithETag(cancelled.ETag),
                     NotFoundError e => e.ToProblem(),

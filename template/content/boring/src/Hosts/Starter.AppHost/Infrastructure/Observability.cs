@@ -9,12 +9,10 @@ using Azure.Provisioning.ServiceBus;
 
 namespace Starter.AppHost.Infrastructure;
 
-/// <summary>Log Analytics + Application Insights; both null locally (OTLP to the Aspire dashboard).</summary>
 internal sealed record Telemetry(
     IResourceBuilder<AzureLogAnalyticsWorkspaceResource>? Logs,
     IResourceBuilder<AzureApplicationInsightsResource>? Insights);
 
-/// <summary>The resources the monitoring template watches.</summary>
 internal sealed record MonitoredResources(
     IResourceBuilder<AzureKeyVaultResource> KeyVault,
     IResourceBuilder<AzureAppConfigurationResource> AppConfiguration,
@@ -26,12 +24,6 @@ internal sealed record MonitoredResources(
 
 internal static class Observability
 {
-    /// <summary>
-    /// One Log Analytics workspace per environment, shared by Application Insights and the Container Apps environment.
-    /// Retention 30 days (dev) / 90 days (prod); a daily cap in dev only (design-observability.md, "Cost controls").
-    /// Application Insights accepts Entra-authenticated telemetry only: local auth is off, and each app identity gets
-    /// Monitoring Metrics Publisher (<see cref="WithTelemetryPublisher{T}"/>, S12).
-    /// </summary>
     public static Telemetry AddObservability(this IDistributedApplicationBuilder builder, EnvironmentProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -57,17 +49,12 @@ internal static class Observability
             {
                 var component = infra.GetProvisionableResources().OfType<ApplicationInsightsComponent>().Single();
                 component.RetentionInDays = profile.LogRetentionDays;
-                component.IsDisableLocalAuth = true;   // Entra-only ingestion (PSRule Azure.AppInsights.LocalAuth)
+                component.IsDisableLocalAuth = true;
             });
 
         return new Telemetry(logs, insights);
     }
 
-    /// <summary>
-    /// Sends the app's telemetry to Application Insights as its own identity: the connection string, and Monitoring
-    /// Metrics Publisher for the identity. Gap filled: Aspire has no <c>WithRoleAssignments</c> for Application Insights,
-    /// so the role assignment is added to the Application Insights module (S12).
-    /// </summary>
     public static IResourceBuilder<T> WithTelemetryPublisher<T>(
         this IResourceBuilder<T> app, Telemetry telemetry, IResourceBuilder<AzureUserAssignedIdentityResource> identity)
         where T : IResourceWithEnvironment
@@ -91,12 +78,6 @@ internal static class Observability
         return app;
     }
 
-    /// <summary>
-    /// Monitoring as code (design-observability.md): audit diagnostic settings, SQL auditing, the action group, alerts
-    /// #1-#10 (<c>Bicep/monitoring.bicep</c>) and the "Starter overview" Grafana dashboard (<c>Bicep/dashboard.bicep</c>
-    /// with <c>Dashboards/overview.json</c>). Azure.Provisioning.Monitor is still beta and Aspire doesn't model these, so
-    /// they are Bicep templates; their parameters are the watched resources' outputs, so they deploy after them (S12, S15).
-    /// </summary>
     public static void AddMonitoring(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Telemetry telemetry, MonitoredResources resources)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -108,7 +89,6 @@ internal static class Observability
             return;
         }
 
-        // Audit logs in each resource's own module (AuditLogs). SQL auditing is in the monitoring template.
         resources.KeyVault.WithAuditLogs<AzureKeyVaultResource, KeyVaultService>(telemetry, "audit", isGroup: true);
         resources.AppConfiguration.WithAuditLogs<AzureAppConfigurationResource, AppConfigurationStore>(telemetry, "Audit");   // AACAudit: flag and runtime-setting changes
         resources.ServiceBus.WithAuditLogs<AzureServiceBusResource, ServiceBusNamespace>(telemetry, "audit", isGroup: true);

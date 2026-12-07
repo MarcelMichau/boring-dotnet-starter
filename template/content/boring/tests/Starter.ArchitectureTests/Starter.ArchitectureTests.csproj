@@ -1,10 +1,8 @@
 <Project Sdk="MSTest.Sdk">
-  <!-- Structure and convention rules from design-solution-layout.md and design-testing.md (layer 4). No Docker. -->
   <ItemGroup>
     <PackageReference Include="TngTech.ArchUnitNET" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Every host: module and building-block assemblies come in through them. -->
     <ProjectReference Include="..\..\src\Hosts\Starter.Api\Starter.Api.csproj" />
     <ProjectReference Include="..\..\src\Hosts\Starter.Worker\Starter.Worker.csproj" />
     <ProjectReference Include="..\..\src\Hosts\Starter.MigrationService\Starter.MigrationService.csproj" />

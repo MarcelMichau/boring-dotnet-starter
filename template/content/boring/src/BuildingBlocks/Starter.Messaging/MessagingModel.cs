@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Starter.Messaging;
 
-/// <summary>EF Core mapping of the outbox and inbox, in the module DbContext's default schema.</summary>
 public static class MessagingModel
 {
     public static ModelBuilder AddOutbox(this ModelBuilder modelBuilder)

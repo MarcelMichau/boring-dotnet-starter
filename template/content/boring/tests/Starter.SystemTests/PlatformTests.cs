@@ -5,7 +5,6 @@ using Aspire.Hosting.Testing;
 
 namespace Starter.SystemTests;
 
-/// <summary>The application comes up as a whole: migrations complete, the API is ready and the Worker runs.</summary>
 [TestClass]
 public sealed class PlatformTests
 {
@@ -23,7 +22,6 @@ public sealed class PlatformTests
         Assert.AreEqual(HttpStatusCode.OK, ready.StatusCode);
     }
 
-    /// <summary>The Worker image's <c>job smoke-test</c> mode passes against the running API (design-environments.md).</summary>
     [TestMethod]
     public async Task SmokeTest_Started_ExitsWithSuccess()
     {
@@ -35,7 +33,6 @@ public sealed class PlatformTests
         Assert.AreEqual(0, smokeTest.Snapshot.ExitCode);
     }
 
-    /// <summary>A scheduled job's logic runs when its resource is started (design-testing.md, layer 3).</summary>
     [TestMethod]
     [DataRow("housekeeping")]
     [DataRow("audit-retention")]

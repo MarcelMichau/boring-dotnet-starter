@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# S17 spike driver: pack, install, instantiate the outer template, then the generated module template.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="${1:?usage: run.sh <workdir outside any project>}"

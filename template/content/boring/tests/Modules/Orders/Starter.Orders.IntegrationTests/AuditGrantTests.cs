@@ -4,10 +4,6 @@ using Starter.Platform.Persistence;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The audit trail is insert-only for app identities (design-audit.md, design-testing.md layer 6): a database user in
-/// the app_runtime role can read and insert audit entries and cannot change them or their permissions.
-/// </summary>
 [TestClass]
 public sealed class AuditGrantTests
 {
@@ -42,7 +38,7 @@ public sealed class AuditGrantTests
     [TestMethod]
     public async Task EnsureMembers_RunTwice_IsIdempotent()
     {
-        await using var connection = await AppIdentityAsync();   // joined once already
+        await using var connection = await AppIdentityAsync();
 
         await RuntimeRoleMembers.EnsureMembersAsync(connection, [new AppPrincipal { Name = _user }], Ct);
 
@@ -79,7 +75,6 @@ public sealed class AuditGrantTests
 
     private string _user = "";
 
-    /// <summary>A database user standing in for a managed identity, joined by the MigrationService's code.</summary>
     private async Task<SqlConnection> AppIdentityAsync()
     {
         _user = $"app-{Guid.NewGuid():N}";

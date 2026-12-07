@@ -1,7 +1,5 @@
 <Project Sdk="MSTest.Sdk">
-  <!-- Layer 2: the real API in-process against real SQL Server (one container per assembly via Aspire). Needs Docker. -->
   <PropertyGroup>
-    <!-- Class-level parallelism: every test creates its own data, so classes share one database safely. -->
     <MSTestParallelizeScope>ClassLevel</MSTestParallelizeScope>
     <MSTestParallelizeWorkers>0</MSTestParallelizeWorkers>
   </PropertyGroup>

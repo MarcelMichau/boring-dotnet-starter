@@ -1,8 +1,5 @@
 using Azure.Provisioning.AppContainers;
 
-// S16: the Worker project runs as a scheduled smoke-test job (every 5 minutes) that can also be started on demand.
-// The API mirrors dev: external, VNet-integrated environment, ingress restricted to an allow list that does NOT
-// include the environment's own addresses, so the run shows whether in-environment calls pass the IP rules.
 var builder = DistributedApplication.CreateBuilder(args);
 
 var vnet = builder.AddAzureVirtualNetwork("vnet", "10.16.0.0/16");

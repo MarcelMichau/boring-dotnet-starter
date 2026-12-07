@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Shared test helpers (a class library, not a test project): API factory, token minting, SQL fixture. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Aspire.Hosting.Testing" />
@@ -9,7 +8,6 @@
     <ProjectReference Include="..\..\src\Hosts\Starter.Api\Starter.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The shared settings (AppHostSettings): the AppHost's appsettings.json under its own name in every test output. -->
     <Content Include="..\..\src\Hosts\Starter.AppHost\appsettings.json" Link="Starter.AppHost.appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

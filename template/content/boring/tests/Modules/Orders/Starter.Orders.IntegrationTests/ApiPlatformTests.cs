@@ -9,7 +9,6 @@ using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>Cross-cutting behaviour of the API pipeline, observed through an Orders endpoint.</summary>
 [TestClass]
 public sealed class ApiPlatformTests
 {
@@ -52,7 +51,7 @@ public sealed class ApiPlatformTests
 
         await HttpAssert.ProblemAsync(HttpStatusCode.TooManyRequests, "rate-limit.exceeded", limited);
         Assert.IsNotNull(limited.Headers.RetryAfter);
-        await HttpAssert.StatusAsync(HttpStatusCode.NotFound, otherCaller);   // partitioned per caller
+        await HttpAssert.StatusAsync(HttpStatusCode.NotFound, otherCaller);
     }
 
     [TestMethod]

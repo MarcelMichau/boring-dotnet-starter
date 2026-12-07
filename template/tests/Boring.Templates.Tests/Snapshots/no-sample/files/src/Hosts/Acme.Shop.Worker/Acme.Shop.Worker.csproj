@@ -1,14 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
-  <!--
-    Composition root only: Service Bus consumers, outbox relay, workflows, job runner
-    (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase).
-  -->
   <PropertyGroup>
-    <!--
-      SDK container publishing (no Dockerfile), used by aspire deploy: chiseled Ubuntu 26.04 (.NET 11 images ship on
-      resolute; there are no noble tags), no shell or package manager;
-      -extra keeps ICU and time zone data for SqlClient and TimeProvider. Runs as the non-root app user.
-    -->
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
   </PropertyGroup>
   <ItemGroup>
@@ -22,7 +13,6 @@
     <PackageReference Include="Microsoft.DurableTask.Worker.AzureManaged" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->
     <ProjectReference Include="..\..\Modules\Acme.Shop.Modules\Acme.Shop.Modules.csproj" />
   </ItemGroup>
 </Project>

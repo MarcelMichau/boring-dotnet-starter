@@ -1,14 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
-  <!--
-    Applies every module's EF Core migrations, then exits. Locally the API and Worker wait for it
-    (WaitForCompletion); in Azure it runs as a manual Container Apps Job before the apps roll out (S05).
-  -->
   <PropertyGroup>
-    <!--
-      SDK container publishing (no Dockerfile), used by aspire deploy: chiseled Ubuntu 26.04 (.NET 11 images ship on
-      resolute; there are no noble tags), no shell or package manager;
-      -extra keeps ICU and time zone data for SqlClient and TimeProvider. Runs as the non-root app user.
-    -->
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
   </PropertyGroup>
   <ItemGroup>
@@ -17,7 +8,6 @@
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Platform\Starter.Platform.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Every module, through the module catalog only (ModuleCatalog.All); never a module directly. -->
     <ProjectReference Include="..\..\Modules\Starter.Modules\Starter.Modules.csproj" />
   </ItemGroup>
 </Project>

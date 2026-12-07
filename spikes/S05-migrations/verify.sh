@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# S05 checks after `aspire deploy`: did the migration job finish before the API revision, and did a
-# failing migration stop the rollout?
 set -uo pipefail
 fail=0; pass() { echo "PASS: $*"; }; bad() { echo "FAIL: $*"; fail=1; }
 rg=$Azure__ResourceGroup; v=$SpikeSchemaVersion

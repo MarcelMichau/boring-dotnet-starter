@@ -1,12 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!--
-    Host composition, for hosts only (design-solution-layout.md): AddApiPlatform (auth, versioning, OpenAPI and Scalar,
-    ProblemDetails, rate limits, timeouts), feature-management and App Configuration refresh setup, caching, the
-    idempotency store with the platform schema, the platform's jobs and the database role membership the
-    MigrationService applies. Modules reference Starter.Modularity, never this project (architecture test).
-  -->
   <PropertyGroup>
-    <!-- Its own layer: hosts may reference it, modules and building blocks may not. -->
     <ArchitectureLayer>Platform</ArchitectureLayer>
   </PropertyGroup>
   <ItemGroup>

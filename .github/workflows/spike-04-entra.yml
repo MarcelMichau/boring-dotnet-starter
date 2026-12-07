@@ -22,7 +22,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment: spike-03 # S04 runs as the S03 deploy identity
+    environment: spike-03
     env:
       Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       Azure__TenantId: ${{ vars.AZURE_TENANT_ID }}

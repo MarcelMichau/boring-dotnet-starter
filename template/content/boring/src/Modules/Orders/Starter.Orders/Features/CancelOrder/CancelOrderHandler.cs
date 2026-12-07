@@ -24,7 +24,7 @@ internal sealed class CancelOrderHandler(OrdersDbContext db, TimeProvider clock)
             return new PreconditionFailedError("order", id);
         }
 
-        db.UseExpectedVersion(order, command.IfMatch);   // a change between this read and the save → 412 too
+        db.UseExpectedVersion(order, command.IfMatch);
 
         if (order.Cancel(command.Reason, clock.GetUtcNow()) is ConflictError conflict)
         {

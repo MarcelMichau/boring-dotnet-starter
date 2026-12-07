@@ -4,7 +4,6 @@ param uniqueName string
 param displayName string
 param redirectUri string
 
-// Public SPA client (PKCE); no secrets.
 resource app 'Microsoft.Graph/applications@v1.0' = {
   uniqueName: uniqueName
   displayName: displayName

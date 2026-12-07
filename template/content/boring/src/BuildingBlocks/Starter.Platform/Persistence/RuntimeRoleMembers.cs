@@ -5,18 +5,10 @@ using Starter.Modularity.Persistence;
 
 namespace Starter.Platform.Persistence;
 
-/// <summary>
-/// Joins the app and job identities' database users to their runtime role (<see cref="AppRuntimeRole"/>; the
-/// MigrationService does it after the migrations, design-audit.md, "Who may write").
-/// </summary>
 public static class RuntimeRoleMembers
 {
     private static readonly HashSet<string> s_roles = new(StringComparer.Ordinal) { AppRuntimeRole.Name, AppRuntimeRole.AuditRetention, AppRuntimeRole.AuditErase };
 
-    /// <summary>
-    /// Reconciles each runtime database user's SID with its managed identity's client ID, then adds it to its role
-    /// (<see cref="AppPrincipal.Role"/>) and removes it from the other two.
-    /// </summary>
     public static async Task EnsureMembersAsync(SqlConnection connection, IEnumerable<AppPrincipal> principals, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -85,7 +77,6 @@ public static class RuntimeRoleMembers
     }
 }
 
-/// <summary>An app identity's database user: its managed identity's name and client ID (wired by the AppHost).</summary>
 public sealed class AppPrincipal
 {
     [Required]
@@ -93,16 +84,13 @@ public sealed class AppPrincipal
 
     public string? ClientId { get; set; }
 
-    /// <summary>The database role it joins: <c>app_runtime</c> (default), <c>audit_retention</c> or <c>audit_erase</c>.</summary>
     public string Role { get; set; } = AppRuntimeRole.Name;
 }
 
-/// <summary>The MigrationService's database settings, bound to <c>Database</c>.</summary>
 public sealed class DatabaseOptions
 {
     public const string SectionName = "Database";
 
-    /// <summary>The app identities that join <see cref="AppRuntimeRole"/>. Empty locally and in tests (sa is sysadmin).</summary>
     [ValidateEnumeratedItems]
     public List<AppPrincipal> AppPrincipals { get; set; } = [];
 }

@@ -1,9 +1,4 @@
 <Project>
-  <!--
-    Central Package Management, shared by the solution and the scripts/ file-based apps
-    (their #:package directives carry no versions).
-    Only pin versions that were published at least two weeks earlier.
-  -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
@@ -25,13 +20,11 @@
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <PackageVersion Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
     <PackageVersion Include="Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration" Version="17.0.0" />
-    <!-- run-migrations pipeline step: starts and polls the migrations Container Apps Job through ARM (S05). -->
     <PackageVersion Include="Azure.ResourceManager.AppContainers" Version="1.6.0" />
   </ItemGroup>
 
   <!--#if (workflows) -->
   <ItemGroup Label="Workflows">
-    <!-- Durable Task Scheduler (S13): the emulator resource lives in Aspire's Azure Functions hosting package. -->
     <PackageVersion Include="Aspire.Hosting.Azure.Functions" Version="17.0.0" />
     <PackageVersion Include="Microsoft.DurableTask.Abstractions" Version="1.28.0" />
     <PackageVersion Include="Microsoft.DurableTask.Client" Version="1.28.0" />
@@ -50,15 +43,10 @@
     <PackageVersion Include="Microsoft.FeatureManagement" Version="4.8.0" />
     <PackageVersion Include="Microsoft.FeatureManagement.AspNetCore" Version="4.8.0" />
     <PackageVersion Include="Microsoft.Identity.Web" Version="4.18.0" />
-    <!--
-      Exception to the two-week rule, approved 2026-12-02 while the template is in early development: Scalar tracks
-      its latest release (the version S09 verified). Revisit before the first template release.
-    -->
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
   </ItemGroup>
 
   <ItemGroup Label="Identity">
-    <!-- The scripts sign in with it; the hosts get it through the Aspire client integrations. -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
 
@@ -69,7 +57,6 @@
 
   <ItemGroup Label="Compliance">
     <PackageVersion Include="Microsoft.Extensions.Compliance.Abstractions" Version="11.0.0" />
-    <!-- Logs redact classified properties ([PersonalData] with [LogProperties]); design-observability.md, "Logs". -->
     <PackageVersion Include="Microsoft.Extensions.Compliance.Redaction" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Telemetry" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Telemetry.Abstractions" Version="11.0.0" />
@@ -100,7 +87,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Scripts">
-    <!-- bootstrap.cs and teardown.cs (Azure.Identity and Azure.ResourceManager.AppContainers are pinned above). -->
     <PackageVersion Include="Azure.ResourceManager.Authorization" Version="1.1.7" />
     <PackageVersion Include="Azure.ResourceManager.ManagedServiceIdentities" Version="1.4.1" />
     <PackageVersion Include="Azure.ResourceManager.Resources" Version="1.12.0" />

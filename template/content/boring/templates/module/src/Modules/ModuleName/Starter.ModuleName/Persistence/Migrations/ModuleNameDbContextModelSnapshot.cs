@@ -13,9 +13,6 @@ namespace Starter.ModuleName.Persistence.Migrations;
 [DbContext(typeof(ModuleNameDbContext))]
 partial class ModuleNameDbContextModelSnapshot : ModelSnapshot
 {
-    // If you encounter a merge conflict in the line below, it means you need to
-    // discard one of the migration branches and recreate its migrations on top of
-    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
 //-:cnd:noEmit
 #if (withExample)
     public override string LastMigrationId => "20261203163353_AddModuleNameItems";

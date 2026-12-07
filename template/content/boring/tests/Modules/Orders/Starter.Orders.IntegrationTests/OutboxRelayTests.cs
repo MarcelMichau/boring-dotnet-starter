@@ -12,11 +12,6 @@ using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The outbox relay against real SQL Server with a hand-written <see cref="ServiceBusSender"/> fake: write order,
-/// message properties, failure handling and the single-active-relay lock. Its own database on the shared container,
-/// because a relay sends every unsent row and other tests assert their rows stay unsent.
-/// </summary>
 [TestClass]
 public sealed class OutboxRelayTests
 {
@@ -89,7 +84,7 @@ public sealed class OutboxRelayTests
     [TestMethod]
     public async Task RelayBatch_SendFails_LeavesRowsUnsentWithTheError()
     {
-        var row = Row(TimeProvider.System.GetUtcNow().AddYears(-1));   // oldest, so it's in the first batch
+        var row = Row(TimeProvider.System.GetUtcNow().AddYears(-1));
         await AddAsync(row);
         var relay = Relay();
 
@@ -100,7 +95,7 @@ public sealed class OutboxRelayTests
         Assert.IsNull(stored.SentAt);
         Assert.AreEqual(1, stored.Attempts);
         Assert.AreEqual(failure.Message, stored.LastError);
-        await RelayUntilSentAsync(new RecordingSender(), row.Id);   // the next attempt sends it
+        await RelayUntilSentAsync(new RecordingSender(), row.Id);
     }
 
     [TestMethod]

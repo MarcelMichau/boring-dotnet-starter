@@ -9,41 +9,17 @@ using Microsoft.Extensions.Primitives;
 
 namespace Starter.Modularity.Configuration;
 
-/// <summary>
-/// A runtime setting's current value (design-configuration.md, "Runtime settings"): the same shape as
-/// <c>IOptionsMonitor&lt;T&gt;.CurrentValue</c>, but an invalid edit in App Configuration is rejected and the last valid
-/// value stays. Read <see cref="CurrentValue"/> once per operation, so one operation sees one value.
-/// </summary>
 public interface IRuntimeOptions<out TOptions> where TOptions : class
 {
     TOptions CurrentValue { get; }
 }
 
-/// <summary>
-/// Registers runtime settings: people-owned values under <c>Runtime:</c> that change without a deploy.
-/// Gap filled: the options library validates on access and throws <c>OptionsValidationException</c> on every read after
-/// a bad refresh; it has no keep-last-valid behaviour. Binding, the source-generated validator and App Configuration
-/// refresh stay the libraries'.
-/// </summary>
 public static class RuntimeSettings
 {
-    /// <summary>The section every runtime setting lives under, in App Configuration and in local/test configuration.</summary>
     public const string SectionPrefix = "Runtime:";
 
-    /// <summary>The meter holding <c>starter.runtime_settings.rejected</c>.</summary>
     public const string TelemetryName = "Starter.Configuration";
 
-    /// <summary>
-    /// Binds <typeparamref name="TOptions"/> (a <c>*RuntimeOptions</c> class) to <paramref name="section"/> under
-    /// <c>Runtime:</c>, validated by <typeparamref name="TValidator"/> (<c>[OptionsValidator]</c>). An invalid value at
-    /// startup fails the revision, like other options; an invalid value after a refresh is rejected and the last valid
-    /// value stays. Code reads it through <see cref="IRuntimeOptions{TOptions}"/> only.
-    /// </summary>
-    /// <param name="bind">
-    /// Always <c>static (section, options) => section.Bind(options)</c>. It is written at the call site, where the
-    /// options type is concrete, so the configuration binding generator replaces it with generated code; it can't bind
-    /// a generic type here (SYSLIB1104).
-    /// </param>
     public static IHostApplicationBuilder AddRuntimeOptions<TOptions, TValidator>(
         this IHostApplicationBuilder builder, string section, Action<IConfiguration, TOptions> bind)
         where TOptions : class
@@ -57,9 +33,6 @@ public static class RuntimeSettings
             throw new ArgumentException($"Runtime settings live under '{SectionPrefix}'; '{section}' doesn't.", nameof(section));
         }
 
-        // Bound without BindConfiguration on purpose: its change-token source would make IOptionsMonitor<TOptions>
-        // re-validate inside the configuration reload callback and throw there. With no change-token source, the
-        // monitor keeps the value ValidateOnStart validated, which becomes the first "last valid value".
         builder.Services.AddOptions<TOptions>()
             .Configure<IConfiguration>((options, configuration) => bind(configuration.GetSection(section), options))
             .ValidateOnStart();
@@ -73,19 +46,11 @@ public static class RuntimeSettings
             services.GetRequiredService<RuntimeSettingsMetrics>(),
             services.GetRequiredService<ILogger<RuntimeOptions<TOptions>>>()));
 
-        // Created at startup, so it watches for reloads from the start rather than from its first read.
         builder.Services.AddHostedService(services => new RuntimeOptionsActivator<TOptions>(services.GetRequiredService<IRuntimeOptions<TOptions>>()));
         return builder;
     }
 }
 
-/// <summary>
-/// Holds the last valid value and rebinds on every configuration reload (App Configuration refresh, or any other
-/// source's reload). A valid value replaces the current one. An invalid one is rejected: a warning names the section
-/// and the validation errors (never the values), and <c>starter.runtime_settings.rejected</c> counts it, which fires
-/// alert #10. One configuration reload raises several change notifications (one per provider), and other sources reload
-/// too, so the section is processed only when its own key-values changed: each edit is applied or rejected once.
-/// </summary>
 internal sealed partial class RuntimeOptions<TOptions> : IRuntimeOptions<TOptions>, IDisposable where TOptions : class
 {
     private readonly string _section;
@@ -112,7 +77,6 @@ internal sealed partial class RuntimeOptions<TOptions> : IRuntimeOptions<TOption
         _metrics = metrics;
         _logger = logger;
 
-        // The value validated at startup (the monitor caches it and nothing invalidates it), then whatever is newer.
         _current = startupValue.CurrentValue;
         Reload();
         _subscription = ChangeToken.OnChange(configuration.GetReloadToken, Reload);
@@ -151,7 +115,6 @@ internal sealed partial class RuntimeOptions<TOptions> : IRuntimeOptions<TOption
         }
         catch (InvalidOperationException exception)
         {
-            // The binder couldn't convert a value (e.g. text where a number belongs).
             Reject([exception.Message]);
         }
     }
@@ -167,8 +130,7 @@ internal sealed partial class RuntimeOptions<TOptions> : IRuntimeOptions<TOption
     private static partial void LogRejected(ILogger logger, string section, string optionsType, string errors);
 }
 
-/// <summary>Resolves <see cref="IRuntimeOptions{TOptions}"/> when the host starts; does nothing else.</summary>
-#pragma warning disable CS9113 // the parameter exists to be resolved
+#pragma warning disable CS9113
 internal sealed class RuntimeOptionsActivator<TOptions>(IRuntimeOptions<TOptions> activated) : IHostedService where TOptions : class
 #pragma warning restore CS9113
 {
@@ -177,7 +139,6 @@ internal sealed class RuntimeOptionsActivator<TOptions>(IRuntimeOptions<TOptions
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-/// <summary><c>starter.runtime_settings.rejected</c>, tagged with the options type (design-observability.md, alert #10).</summary>
 internal sealed class RuntimeSettingsMetrics
 {
     private readonly Counter<long> _rejected;

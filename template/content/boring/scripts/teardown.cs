@@ -5,16 +5,6 @@
 #:package Azure.ResourceManager.Resources
 #:package Microsoft.Graph
 
-// Removes an environment (design-template.md, "teardown.cs"), after `aspire destroy` or instead of it:
-//   1. the Entra app registrations, by uniqueName, deleted and purged from the recycle bin so the names can be reused
-//      (resource group deletion leaves them behind, S04);
-//   2. the container apps and jobs, then the Container Apps environment directly, waiting until it is gone (deleting
-//      the resource group alone leaves the environment in ScheduledForDelete holding the VNet, S01/S02/S05);
-//   3. the resource group, with the deploy identity and its role assignments;
-//   4. the GitHub Environment variables bootstrap set.
-// Idempotent: anything already gone is skipped. --what-if prints the plan and changes nothing.
-//
-//   dotnet scripts/teardown.cs -- --environment dev --subscription <id> [--what-if]
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
@@ -45,9 +35,9 @@ root.SetAction(async (parse, cancellationToken) =>
 {
     var env = parse.GetValue(environment)!;
     var subscriptionId = parse.GetValue(subscription);
-    var appName = "Starter".ToLowerInvariant().Replace('.', '-');   // Identity.ApplicationName in the AppHost
+    var appName = "Starter".ToLowerInvariant().Replace('.', '-');
     var resourceGroup = $"rg-{appName}-{env}";
-    string[] registrations = [$"{appName}-api-{env}", $"{appName}-docs-{env}"];   // entra.bicep uniqueNames
+    string[] registrations = [$"{appName}-api-{env}", $"{appName}-docs-{env}"];
     var tenantId = parse.GetValue(tenant) ?? await TenantOfAsync(subscriptionId, cancellationToken);
 //#if (ci == "github")
     var repo = parse.GetValue(repository);
@@ -121,7 +111,6 @@ root.SetAction(async (parse, cancellationToken) =>
         }
         catch (InvalidOperationException exception) when (exception.Message.Contains("404", StringComparison.Ordinal) || exception.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
         {
-            // Already gone.
         }
     }
 
@@ -132,7 +121,6 @@ root.SetAction(async (parse, cancellationToken) =>
 
 return await root.Parse(args).InvokeAsync();
 
-/// <summary>Deletes the registration (if present) and purges it from the recycle bin (if there).</summary>
 static async Task DeleteRegistrationAsync(GraphServiceClient graph, string uniqueName, CancellationToken cancellationToken)
 {
     var deletedNow = false;
@@ -151,7 +139,6 @@ static async Task DeleteRegistrationAsync(GraphServiceClient graph, string uniqu
         Out.Detail($"{uniqueName}: no active registration");
     }
 
-    // A just-deleted object can take a moment to show in the recycle bin (Entra replication, S03/S04).
     for (var attempt = 1; attempt <= (deletedNow ? 12 : 1); attempt++)
     {
         var deleted = await graph.Directory.DeletedItems.GraphApplication.GetAsync(cancellationToken: cancellationToken);
@@ -171,10 +158,6 @@ static async Task DeleteRegistrationAsync(GraphServiceClient graph, string uniqu
     Out.Detail(deletedNow ? $"{uniqueName}: not yet in the recycle bin; rerun the teardown to purge it" : $"{uniqueName}: nothing to purge");
 }
 
-/// <summary>
-/// A direct delete, repeated until the environment is gone: during deletion it can sit in ScheduledForDelete, and only
-/// another direct delete moves it on (S02, S05). A VNet-integrated environment took 29 minutes to go in S16.
-/// </summary>
 static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string name, CancellationToken cancellationToken)
 {
     var stopwatch = Stopwatch.StartNew();
@@ -193,7 +176,6 @@ static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string nam
         }
         catch (RequestFailedException exception) when (exception.Status is (int)HttpStatusCode.Conflict or (int)HttpStatusCode.NotFound)
         {
-            // Still deleting apps it hosted, or already gone; check again.
         }
 
         await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
@@ -202,7 +184,6 @@ static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string nam
     throw new TimeoutException($"Container Apps environment {name} still exists after 60 minutes; rerun the teardown.");
 }
 
-/// <summary>The subscription's tenant, from ARM's unauthenticated challenge (see bootstrap.cs).</summary>
 static async Task<Guid> TenantOfAsync(Guid subscription, CancellationToken cancellationToken)
 {
     using var http = new HttpClient();

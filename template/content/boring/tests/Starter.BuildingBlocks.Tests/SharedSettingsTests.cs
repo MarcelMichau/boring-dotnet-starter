@@ -4,11 +4,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace Starter.BuildingBlocks.Tests;
 
-/// <summary>
-/// Shared settings live in the AppHost's <c>SharedSettings</c> section (design-configuration.md, "Shared settings"):
-/// the base values, with the app environment's overlay on top. The AppHost forwards them to every app and job as
-/// environment variables, and the tests load them the same way, so both must see exactly these key-values.
-/// </summary>
 [TestClass]
 public sealed class SharedSettingsTests
 {
@@ -73,8 +68,6 @@ public sealed class SharedSettingsTests
     [TestMethod]
     public void EnvironmentVariables_ReadBackByAHost_SameKeyValues()
     {
-        // The round trip the apps rely on: what the AppHost sets as environment variables is what a host's
-        // configuration reads back.
         var settings = SharedSettings.For(
             Configuration("""{ "SharedSettings": { "Orders": { "Recipients": [ "a@x" ], "Limit": 5 } } }"""), "Dev");
         var prefix = $"STARTER_SHARED_{Guid.NewGuid():N}_";

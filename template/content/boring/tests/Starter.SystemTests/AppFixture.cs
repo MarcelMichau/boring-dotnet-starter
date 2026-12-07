@@ -4,14 +4,10 @@ using Aspire.Hosting.Testing;
 using Starter.AppHost;
 using Starter.Testing;
 
-[assembly: DoNotParallelize]   // system tests run serially against one running application
+[assembly: DoNotParallelize]
 
 namespace Starter.SystemTests;
 
-/// <summary>
-/// The assembly fixture: the real AppHost with the Local profile (SQL Server, Service Bus emulator, migrations,
-/// API, Worker), started once. Containers are throwaway (no data volumes), and the API trusts <see cref="TestTokens"/>.
-/// </summary>
 [TestClass]
 public static class AppFixture
 {
@@ -75,7 +71,6 @@ public static class AppFixture
         }
     }
 
-    /// <summary>Starts a job resource (explicit start locally) and returns its exit code.</summary>
     public static async Task<int?> RunJobAsync(string job, CancellationToken cancellationToken)
     {
         var started = await App.ResourceCommands.ExecuteCommandAsync(job, KnownResourceCommands.StartCommand, cancellationToken);
@@ -85,7 +80,6 @@ public static class AppFixture
         return finished.Snapshot.ExitCode;
     }
 
-    /// <summary>An API client calling as a user with the given scopes.</summary>
     public static HttpClient UserClient(string objectId, params string[] scopes)
     {
         var client = App.CreateHttpClient("api");

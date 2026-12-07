@@ -13,11 +13,9 @@ using Starter.Platform.Jobs;
 
 namespace Starter.ArchitectureTests;
 
-/// <summary>Messaging, configuration and audit conventions (design-testing.md, layer 4, rules 13-15 and 17).</summary>
 [TestClass]
 public sealed partial class ConventionRuleTests
 {
-    // Rule 13: the real messaging declarations compose and every concrete handler is declared on a subscription.
     [TestMethod]
     public void MessagingDeclarations_AreValidAndCoverEveryHandler()
     {
@@ -47,7 +45,6 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every integration event handler is declared on a subscription (rule 13).");
     }
 
-    // Rule 14: every integration event type ends in a version suffix and lives in a .Contracts project.
     [TestMethod]
     public void IntegrationEvents_AreVersionedContracts()
     {
@@ -63,15 +60,12 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Integration events are versioned and live in .Contracts (rule 14).");
     }
 
-    // Rule 15: every *Options class (one bound to a section) has a validator registered with ValidateOnStart, in the
-    // hosts that use it: the API, the Worker (and its job mode) and the MigrationService, each built from its real Program.cs.
     [TestMethod]
     public void OptionsClasses_AreValidatedOnStart()
     {
         using var api = new ApiFactory();
         using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
         using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
-        // Each job builds its own host with only its own settings: the smoke test, the platform's and the modules' jobs.
         var jobNames = PlatformJobs.Compose(ModuleCatalog.All).Keys;
         var jobs = jobNames.Select(job => HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", job])).ToList();
         IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
@@ -97,7 +91,6 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every options class is validated on start (rule 15).");
     }
 
-    /// <summary>Connection settings that let the hosts register their clients; nothing connects.</summary>
     private static readonly Dictionary<string, string?> FakeWiring = new()
     {
         ["ConnectionStrings:app-db"] = "Server=localhost;Database=unused;Integrated Security=false;User ID=sa;Password=unused;TrustServerCertificate=true",
@@ -109,11 +102,6 @@ public sealed partial class ConventionRuleTests
 
     private static Assembly HostAssembly(string host) => SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
 
-    /// <summary>
-    /// The options types registered with <c>ValidateOnStart()</c>. Gap filled: Microsoft.Extensions.Options doesn't expose
-    /// this list; each call registers an <c>IConfigureOptions&lt;StartupValidatorOptions&gt;</c> closed over
-    /// <c>IOptionsMonitor&lt;TOptions&gt;</c>, which is what this reads.
-    /// </summary>
     private static HashSet<Type> ValidatedOnStart(IServiceProvider services)
     {
         var startupOptions = typeof(IValidateOptions<>).Assembly.GetType("Microsoft.Extensions.Options.StartupValidatorOptions", throwOnError: true)!;
@@ -168,7 +156,6 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Telemetry names are under the root namespace (rule 18).");
     }
 
-    // Rule 16: every feature-flag constant has [FeatureFlag(Owner, RemoveBy)], and the build fails once RemoveBy has passed.
     [TestMethod]
     public void FeatureFlags_HaveAnOwnerAndAnUnexpiredRemovalDate()
     {
@@ -203,7 +190,6 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Feature flags carry an owner and a removal date that hasn't passed (rule 16).");
     }
 
-    // Rule 17: every aggregate root implements IAuditable or is marked [NotAudited] with a justification.
     [TestMethod]
     public void AggregateRoots_AreAuditedOrJustified()
     {

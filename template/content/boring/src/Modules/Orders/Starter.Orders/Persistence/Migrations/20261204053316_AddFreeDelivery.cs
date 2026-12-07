@@ -4,10 +4,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Starter.Orders.Persistence.Migrations;
 
-/// <inheritdoc />
 public partial class _20261204053316_AddFreeDelivery : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<bool>(
@@ -19,7 +17,6 @@ public partial class _20261204053316_AddFreeDelivery : Migration
             defaultValue: false);
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(

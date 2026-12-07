@@ -6,10 +6,6 @@ using Starter.Platform.Idempotency;
 
 namespace Starter.ModuleName.IntegrationTests;
 
-/// <summary>
-/// The assembly fixture: one SQL Server container, migrated once, and one in-process API shared by every test class.
-/// Tests create their own data and never assume empty tables.
-/// </summary>
 [TestClass]
 public static class ModuleNameApi
 {
@@ -23,13 +19,12 @@ public static class ModuleNameApi
     public static async Task StartAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        s_metrics = new MetricTagRecorder();   // rule 18 over every test in the assembly
+        s_metrics = new MetricTagRecorder();
         try
         {
             s_sql = await SqlServerFixture.StartAsync<TestAppHost.TestAppHost>(context.CancellationToken);
             s_api = new ApiFactory(s_sql.Settings);
 
-            // The same migrations the MigrationService applies: platform first, then the module.
             await using var scope = s_api.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.MigrateAsync(context.CancellationToken);
             await scope.ServiceProvider.GetRequiredService<ModuleNameDbContext>().Database.MigrateAsync(context.CancellationToken);

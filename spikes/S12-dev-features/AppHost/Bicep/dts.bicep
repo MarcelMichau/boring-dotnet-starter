@@ -1,4 +1,3 @@
-// S13: Durable Task Scheduler + task hub + data-plane role for the worker identity.
 param location string = resourceGroup().location
 param principalId string
 param roleDefinitionId string

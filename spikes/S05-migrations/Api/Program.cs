@@ -1,6 +1,5 @@
 using Microsoft.Data.SqlClient;
 
-// S05 API: refuses to start unless the database is at the schema version this build expects.
 var builder = WebApplication.CreateBuilder(args);
 builder.AddSqlServerClient("app-db");
 var app = builder.Build();

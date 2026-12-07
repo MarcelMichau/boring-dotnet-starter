@@ -12,14 +12,8 @@ using Starter.SharedKernel;
 
 namespace Starter.Modularity.Idempotency;
 
-/// <summary>Marks an endpoint that requires <c>Idempotency-Key</c>. Read by the architecture tests and OpenAPI.</summary>
 public sealed record RequiresIdempotencyKey;
 
-/// <summary>
-/// <c>Idempotency-Key</c> on create-style POST endpoints (design-api-pipeline.md): a retried request replays the stored
-/// response instead of creating a second resource. The records live in an <see cref="IIdempotencyStore"/>, which the
-/// API host registers (Starter.Platform: the <c>platform</c> schema, kept 24 hours).
-/// </summary>
 public static class IdempotencyEndpoints
 {
     public const string HeaderName = "Idempotency-Key";
@@ -92,7 +86,6 @@ public static class IdempotencyEndpoints
             throw new InvalidOperationException($"Idempotent endpoints return an IResult; {http.GetEndpoint()?.DisplayName} returned {result?.GetType().Name ?? "null"}.");
         }
 
-        // Run the result into a buffer, so the exact response (status, headers, body) can be stored and replayed.
         var original = http.Response.Body;
         await using var buffer = new MemoryStream();
         http.Response.Body = buffer;
@@ -107,7 +100,7 @@ public static class IdempotencyEndpoints
 
         if (http.Response.StatusCode >= 500)
         {
-            await store.AbandonAsync(); // the client can retry with the same key
+            await store.AbandonAsync();
         }
         else
         {
@@ -138,13 +131,11 @@ public static class IdempotencyEndpoints
         }
     }
 
-    /// <summary>Method, path and the bound request body (re-serialised, so formatting differences don't matter).</summary>
     private static string RequestHash(EndpointFilterInvocationContext context, JsonSerializerOptions json)
     {
         var http = context.HttpContext;
         var bodyType = http.GetEndpoint()?.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType;
         var body = bodyType is null ? null : context.Arguments.FirstOrDefault(argument => argument?.GetType() == bodyType);
-        // The same metadata the endpoint bound the body with: the module's source-generated JSON context.
         var text = $"{http.Request.Method} {http.Request.Path}\n{(body is null ? "" : JsonSerializer.Serialize(body, json.GetTypeInfo(bodyType!)))}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
@@ -153,27 +144,15 @@ public static class IdempotencyEndpoints
         ProblemMappings.Problem(status, title, detail, code);
 }
 
-/// <summary>
-/// Where idempotency records live: one per caller and key. Scoped: one instance per request, which remembers the key it
-/// claimed for <see cref="CompleteAsync"/> and <see cref="AbandonAsync"/>.
-/// </summary>
 public interface IIdempotencyStore
 {
-    /// <summary>
-    /// Claims the key for this request (<see cref="IdempotencyClaim.Claimed"/>), or reports the record another request
-    /// holds: its request hash, and its response once completed.
-    /// </summary>
     Task<IdempotencyClaim> BeginAsync(string callerId, string key, string requestHash, CancellationToken cancellationToken);
 
-    /// <summary>Stores the response for the claimed key, so retries replay it.</summary>
     Task CompleteAsync(IdempotentResponse response);
 
-    /// <summary>Releases the claimed key (the request failed), so the client can retry with it.</summary>
     Task AbandonAsync();
 }
 
-/// <summary>The outcome of <see cref="IIdempotencyStore.BeginAsync"/>.</summary>
 public sealed record IdempotencyClaim(bool Claimed, string RequestHash, IdempotentResponse? Response);
 
-/// <summary>A stored response: status, the replayed headers (Location, ETag, Content-Type) and the body.</summary>
 public sealed record IdempotentResponse(int Status, IReadOnlyDictionary<string, string> Headers, byte[] Body);

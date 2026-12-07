@@ -8,7 +8,6 @@ using Azure.Security.KeyVault.Secrets;
 using Microsoft.Data.SqlClient;
 using StackExchange.Redis;
 
-// S02 probe: reach every dependency from inside the VNet and report the address it resolved to.
 var builder = WebApplication.CreateBuilder(args);
 builder.AddSqlServerClient("probe-db");
 builder.AddAzureKeyVaultClient(Find(builder.Configuration, "-kv"));
@@ -20,7 +19,6 @@ app.MapGet("/", () => new { shape = app.Configuration["ProbeShape"] });
 app.MapGet("/probe", (IServiceProvider sp) => Probe(sp, app.Configuration));
 app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
 {
-    // Logged so the internal (prod) shape can be checked from outside the VNet via console logs.
     var result = await Probe(app.Services, app.Configuration);
     Console.WriteLine("S02-PROBE " + JsonSerializer.Serialize(result));
 }));

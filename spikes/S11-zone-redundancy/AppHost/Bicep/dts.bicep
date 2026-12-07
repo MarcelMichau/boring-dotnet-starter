@@ -1,4 +1,3 @@
-// S11: Durable Task Scheduler Dedicated with 3 capacity units (zone redundancy needs more than one).
 param location string = resourceGroup().location
 param capacity int = 3
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# S18 local checks (Windows/Git Bash or Linux). Run from the spike folder. Restores files it changes.
 set -u
 cd "$(dirname "$0")"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1

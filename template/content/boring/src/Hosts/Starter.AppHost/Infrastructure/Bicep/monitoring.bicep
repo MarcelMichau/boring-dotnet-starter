@@ -1,6 +1,3 @@
-// Monitoring as code (design-observability.md): SQL auditing, the action group and alerts #1-#10.
-// Deployed by the AppHost after the resources it watches (their outputs are parameters). Every alert's description
-// links to its runbook section. Signals checked in spike S12.
 
 param location string = resourceGroup().location
 
@@ -49,9 +46,7 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01' existing = {
   }
 }
 
-// ---- SQL auditing (the other audit logs are in each resource's own module: AuditLogs.cs) --------------------------
 
-// SQL auditing to Log Analytics: the master database's diagnostic setting carries the server's audit events.
 resource sqlAuditLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   name: 'audit'
   scope: sqlServer::master
@@ -71,7 +66,6 @@ resource sqlAuditing 'Microsoft.Sql/servers/auditingSettings@2023-08-01' = {
   dependsOn: [ sqlAuditLogs ]
 }
 
-// ---- Action group ----------------------------------------------------------------------------------------------------
 
 resource actionGroup 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
   name: 'alerts-${environmentName}'
@@ -94,9 +88,6 @@ resource actionGroup 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
   }
 }
 
-// ---- Log alerts (scheduledQueryRules) --------------------------------------------------------------------------------
-// Container Apps system logs, Application Insights requests and the apps' OpenTelemetry metrics (customMetrics).
-// Query validation is skipped: a new workspace has no Container Apps tables until the first log arrives.
 
 var jobFailed = 'ContainerAppSystemLogs_CL | where Reason_s in ("BackoffLimitExceeded", "DeadlineExceeded")'
 
@@ -228,7 +219,6 @@ resource logAlertRules 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [fo
   }
 }]
 
-// ---- Metric alerts on platform metrics ---------------------------------------------------------------------------------
 
 resource deadLetters 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   name: 'dead-letters-${environmentName}'

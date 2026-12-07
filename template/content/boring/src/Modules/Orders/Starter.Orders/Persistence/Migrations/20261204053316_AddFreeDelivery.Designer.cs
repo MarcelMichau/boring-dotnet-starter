@@ -15,7 +15,6 @@ namespace Starter.Orders.Persistence.Migrations;
 [Migration("20261204053316_AddFreeDelivery")]
 partial class _20261204053316_AddFreeDelivery
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

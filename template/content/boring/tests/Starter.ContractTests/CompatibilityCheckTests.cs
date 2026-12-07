@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace Starter.ContractTests;
 
-/// <summary>What the event-schema compatibility check treats as breaking.</summary>
 [TestClass]
 public sealed class CompatibilityCheckTests
 {

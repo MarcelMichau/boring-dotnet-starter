@@ -81,7 +81,7 @@ public sealed class GetAndCancelOrderTests
         var ifMatch = kind == "garbage" ? "\"not-a-version\"" : etag;
         if (kind == "stale")
         {
-            using var changed = await client.CancelAsync(order.Id, etag, ct: Ct);   // moves the order to a new version
+            using var changed = await client.CancelAsync(order.Id, etag, ct: Ct);
             await HttpAssert.StatusAsync(HttpStatusCode.OK, changed);
         }
 

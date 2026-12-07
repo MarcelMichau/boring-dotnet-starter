@@ -8,10 +8,6 @@ using Starter.Testing;
 
 namespace Starter.ArchitectureTests;
 
-/// <summary>
-/// Where settings live and how runtime settings are read (design-configuration.md, "Runtime settings" and
-/// "Configuration sources"), plus the per-environment startup tests ("Tests").
-/// </summary>
 [TestClass]
 public sealed class ConfigurationRuleTests
 {
@@ -19,7 +15,6 @@ public sealed class ConfigurationRuleTests
 
     private static readonly string[] s_hosts = ["Api", "Worker", "MigrationService"];
 
-    /// <summary>Connection settings that let the hosts register their clients; nothing connects.</summary>
     private static readonly Dictionary<string, string?> s_fakeWiring = new()
     {
         ["ConnectionStrings:app-db"] = "Server=localhost;Database=unused;Integrated Security=false;User ID=sa;Password=unused;TrustServerCertificate=true",
@@ -33,8 +28,6 @@ public sealed class ConfigurationRuleTests
         ["AzureAd:Audience"] = "api://unused",
     };
 
-    // A key is a host setting or a shared setting, never both. The AppHost sets shared settings as environment
-    // variables, which silently override a host's appsettings, so a key in both places would hide the file's value.
     [TestMethod]
     public void SharedSettings_KeyAlsoInAHostsAppSettings_NeverHappens()
     {
@@ -49,7 +42,6 @@ public sealed class ConfigurationRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "A key is a host setting or a shared setting, never both.");
     }
 
-    // An overlay for an environment no app runs as (a typo such as "Production") would silently never apply.
     [TestMethod]
     public void SharedSettings_OverlayForAnUnknownEnvironment_NeverHappens()
     {
@@ -62,7 +54,6 @@ public sealed class ConfigurationRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Shared-settings overlays are named after an app environment.");
     }
 
-    // In Azure the App Configuration store is the only source of runtime settings; files may hold them for local runs and tests.
     [TestMethod]
     public void RuntimeSettings_OutsideDevelopmentAndTestingFiles_NeverHappen()
     {
@@ -79,8 +70,6 @@ public sealed class ConfigurationRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Runtime settings come only from App Configuration in Azure.");
     }
 
-    // Every *RuntimeOptions class goes through AddRuntimeOptions, and nothing reads one through the options interfaces,
-    // which would bypass the last-valid-value fallback.
     [TestMethod]
     public void RuntimeOptions_RegisteredWithTheHelperAndReadOnlyThroughIRuntimeOptions()
     {
@@ -141,7 +130,6 @@ public sealed class ConfigurationRuleTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    /// <summary>Constructor and method parameters (lambdas included) of type IOptions/IOptionsMonitor/IOptionsSnapshot of a runtime options class.</summary>
     private static IEnumerable<(string Member, string Parameter, Type Options)> OptionsInterfaceParameters()
     {
         Type[] interfaces = [typeof(IOptions<>), typeof(IOptionsMonitor<>), typeof(IOptionsSnapshot<>)];
@@ -166,13 +154,11 @@ public sealed class ConfigurationRuleTests
     private static Assembly HostAssembly(string host) =>
         SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
 
-    /// <summary>The AppHost's own appsettings.json, read from the source tree (it holds the shared settings).</summary>
     private static IConfiguration AppHostConfiguration() =>
         new ConfigurationBuilder().AddJsonFile(
             Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", $"{SolutionAssemblies.RootNamespace}.AppHost", "appsettings.json"),
             optional: false, reloadOnChange: false).Build();
 
-    /// <summary>Every shared-settings key, from the base values and from each environment's overlay.</summary>
     private static IEnumerable<(string Key, string Where)> SharedKeys()
     {
         var overlays = $"{SharedSettings.EnvironmentsKey}{ConfigurationPath.KeyDelimiter}";
@@ -198,12 +184,10 @@ public sealed class ConfigurationRuleTests
         }
     }
 
-    /// <summary>The appsettings files of the hosts that read shared settings (not the AppHost).</summary>
     private static IEnumerable<FileInfo> HostSettingsFiles() =>
         s_hosts.SelectMany(host => new DirectoryInfo(Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", $"{SolutionAssemblies.RootNamespace}.{host}"))
             .EnumerateFiles("appsettings*.json"));
 
-    /// <summary>A file's keys as configuration sees them, flattened by the JSON provider.</summary>
     private static IEnumerable<string> Keys(FileInfo file) =>
         new ConfigurationBuilder().AddJsonFile(file.FullName, optional: false, reloadOnChange: false).Build()
             .AsEnumerable()

@@ -47,7 +47,7 @@ public sealed class IntegrationEventSchemaTests
             var subject = file.Name[..^".schema.json".Length];
             if (!current.TryGetValue(subject, out var schema))
             {
-                continue;   // a retired version; Snapshots_EachHasAnEvent covers a stale file
+                continue;
             }
 
             failures.AddRange(BreakingChanges(JsonNode.Parse(File.ReadAllText(file.FullName)), schema).Select(change => $"{subject}: {change}"));
@@ -79,7 +79,6 @@ public sealed class IntegrationEventSchemaTests
         }
     }
 
-    /// <summary>Changes that break a consumer reading the baseline version: removed or retyped properties, new required ones.</summary>
     internal static IEnumerable<string> BreakingChanges(JsonNode? baseline, JsonNode? current, string path = "$")
     {
         if (baseline is not JsonObject before)
@@ -123,7 +122,6 @@ public sealed class IntegrationEventSchemaTests
 
     private static string SnapshotPath(string subject) => $"{Folder}/{subject}.schema.json";
 
-    /// <summary>Every integration event in the module contracts the API references, by subject.</summary>
     private static Dictionary<string, JsonNode> CurrentSchemas()
     {
         var schemas = new Dictionary<string, JsonNode>(StringComparer.Ordinal);

@@ -9,35 +9,19 @@ using Starter.Modularity.Jobs;
 
 namespace Starter.Platform.Jobs;
 
-/// <summary>The smoke test's settings, bound to <c>Smoke</c> and validated on start.</summary>
 internal sealed class SmokeTestOptions
 {
     public const string SectionName = "Smoke";
 
-    /// <summary>
-    /// The API's address. Locally <c>https+http://api</c> through service discovery. In Azure the AppHost sets
-    /// <c>http://&lt;api&gt;</c>, the in-environment app name: dev's ingress IP allow list blocks calls to the API's
-    /// environment FQDN even from inside the environment, while app-name calls skip it (S16).
-    /// </summary>
     [Required]
     public Uri? ApiBaseAddress { get; set; }
 
-    /// <summary>
-    /// A protected endpoint that must answer 401 without a token. Every endpoint belongs to a module, so with no module
-    /// there is none and the check is skipped (logged). With a module, use one of its GET endpoints.
-    /// </summary>
     public string? ProtectedPath { get; set; }
 }
 
 [OptionsValidator]
 internal sealed partial class SmokeTestOptionsValidator : IValidateOptions<SmokeTestOptions>;
 
-/// <summary>
-/// The in-environment smoke test (design-environments.md): <c>/health/ready</c> answers 200 and a protected endpoint
-/// answers 401 without a token. It runs after each deploy and every 5 minutes as the <c>smoke-test</c> Container Apps
-/// Job; a failed execution raises an alert (phase 6). It calls no protected endpoint with a token: assigning app roles
-/// to its identity would need a broader Graph permission (design-api-pipeline.md).
-/// </summary>
 internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptions> options, ILogger<SmokeTest> logger) : IJob
 {
     public async Task<int> RunAsync(CancellationToken cancellationToken)
@@ -87,10 +71,6 @@ internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptio
 
 internal static class SmokeTestRegistration
 {
-    /// <summary>
-    /// The smoke test with its typed HTTP client. Dev's API scales to zero, so the first request after idle waits for
-    /// a replica to start: the client gets longer timeouts and more retries than the standard resilience defaults.
-    /// </summary>
     public static void Configure(IHostApplicationBuilder builder)
     {
         builder.Services.AddOptions<SmokeTestOptions>().BindConfiguration(SmokeTestOptions.SectionName).ValidateOnStart();

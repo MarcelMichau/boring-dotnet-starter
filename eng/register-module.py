@@ -21,7 +21,6 @@ repo, root, module = pathlib.Path(args.repo), args.root, args.module
 catalog = repo / "src" / "Modules" / f"{root}.Modules" / "ModuleCatalog.cs"
 text = catalog.read_text(encoding="utf-8")
 
-# The end of ModuleCatalog.All's collection expression: the new module goes last, like a person adding a line.
 anchor = r"IReadOnlyList<IModule> All \{ get; \} =\n    \[\n(?:.*\n)*?(?=    \];\n)"
 match = re.search(anchor, text, re.MULTILINE)
 if not match:

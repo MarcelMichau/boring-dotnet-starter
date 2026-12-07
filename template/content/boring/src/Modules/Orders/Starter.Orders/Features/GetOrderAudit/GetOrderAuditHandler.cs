@@ -8,7 +8,6 @@ namespace Starter.Orders.Features.GetOrderAudit;
 
 internal union GetOrderAuditResult(AuditPage, NotFoundError);
 
-/// <summary>The order's audit trail, newest first, cursor-paginated (design-audit.md).</summary>
 internal sealed class GetOrderAuditHandler(OrdersDbContext db)
 {
     public async Task<GetOrderAuditResult> HandleAsync(Guid orderId, AuditPaging paging, CancellationToken cancellationToken)

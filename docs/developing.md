@@ -33,6 +33,12 @@ Before committing, run:
 - `dotnet test --project template/tests/Boring.Templates.Tests`. It compares the generated file tree, and the files the switches shape, with `Snapshots/`. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.
 - `eng/negative-checks.sh template/content/boring Starter`. It breaks each guard rail in turn (architecture rules, analyzers, settings rules), checks that the build or tests fail, and then restores the tree. Run it against a generated solution by passing that solution's directory and name.
 
+## Source comments
+
+Keep source free of prose comments. Record durable rationale in [ADRs](adr/) and track implementation fixes in issues. The repository's [delete-comment skill](../.agents/skills/delete-comment/SKILL.md) describes the review.
+
+Install the lint dependencies with `python -m pip install -r eng/comment-lint/requirements.txt` and run `python eng/comment-lint/check.py` at the repository root. The check scans source, scripts, configuration, workflows, and checked-in snapshots. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `python eng/comment-lint/check.py --prune` to remove their entries.
+
 ## Design changes
 
 Decisions in `docs/design/` are settled. When a spike or new information contradicts one, record the evidence and propose the change; edit the design docs only once it's approved. Date each approved change at the top of `decisions.md`.

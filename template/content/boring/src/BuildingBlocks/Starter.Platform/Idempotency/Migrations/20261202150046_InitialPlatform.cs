@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Starter.Platform.Idempotency.Migrations;
 
-/// <inheritdoc />
 public partial class _20261202150046_InitialPlatform : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.EnsureSchema(
@@ -42,7 +40,6 @@ public partial class _20261202150046_InitialPlatform : Migration
             column: "ExpiresAt");
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(

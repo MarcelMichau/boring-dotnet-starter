@@ -3,8 +3,6 @@ using Azure.Provisioning.RedisEnterprise;
 using Azure.Provisioning.ServiceBus;
 using Azure.Provisioning.Sql;
 
-// S11: zone redundancy from the AppHost for the prod shape: the Container Apps environment (workload profiles, VNet),
-// Azure SQL General Purpose provisioned, Service Bus Premium, Azure Managed Redis with HA, and a Dedicated DTS.
 var builder = DistributedApplication.CreateBuilder(args);
 
 var vnet = builder.AddAzureVirtualNetwork("vnet", "10.11.0.0/16");

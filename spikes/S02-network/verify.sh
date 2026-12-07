@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# S02 checks, run as the deploy identity after `aspire deploy`. SPIKE_PROFILE = dev | prod.
 set -uo pipefail
 fail=0; pass() { echo "PASS: $*"; }; bad() { echo "FAIL: $*"; fail=1; }
 rg=$Azure__ResourceGroup; p=$SPIKE_PROFILE; o=$([ "$p" = prod ] && echo 20 || echo 10)

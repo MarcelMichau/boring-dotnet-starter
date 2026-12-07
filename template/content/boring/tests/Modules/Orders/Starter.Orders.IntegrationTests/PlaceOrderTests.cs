@@ -113,7 +113,7 @@ public sealed class PlaceOrderTests
     {
         using var client = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
 
-        using var response = await client.PlaceAsync(OrderRequests.NewOrder(lines: 51), ct: TestContext.CancellationToken);   // Orders:MaxLinesPerOrder = 50
+        using var response = await client.PlaceAsync(OrderRequests.NewOrder(lines: 51), ct: TestContext.CancellationToken);
 
         await HttpAssert.ProblemAsync(HttpStatusCode.UnprocessableEntity, "orders.too-many-lines", response);
     }

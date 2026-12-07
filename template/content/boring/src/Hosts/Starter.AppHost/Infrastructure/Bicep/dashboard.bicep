@@ -1,5 +1,3 @@
-// The "Starter overview" Azure Monitor dashboard with Grafana (design-observability.md, S15). The Grafana JSON model is
-// Infrastructure/Dashboards/overview.json; its __PLACEHOLDERS__ are replaced with this environment's resources here.
 
 param location string = resourceGroup().location
 param environmentName string

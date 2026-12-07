@@ -15,9 +15,6 @@ internal union ExpediteOutcome(OrderExpedited, ConflictError);
 internal union ShipOutcome(OrderShipped, ConflictError);
 //#endif
 
-/// <summary>
-/// The Order aggregate root. Invariants live here; behaviour that can fail returns a union (design-solution-layout.md).
-/// </summary>
 internal sealed class Order : AggregateRoot
 {
     private readonly List<OrderLine> _lines = [];
@@ -35,7 +32,6 @@ internal sealed class Order : AggregateRoot
 
     public string CustomerReference { get; private set; }
 
-    /// <summary>Personal data: never logged, never copied into the audit trail.</summary>
     [PersonalData]
     public string DeliveryAddress { get; private set; }
 
@@ -49,13 +45,8 @@ internal sealed class Order : AggregateRoot
 
     public string? CancellationReason { get; private set; }
 
-    /// <summary>Express handling, behind the <c>Orders.ExpressCheckout</c> flag.</summary>
     public bool IsExpress { get; private set; }
 
-    /// <summary>
-    /// Whether delivery is free: the total reached the free-delivery threshold when the order was placed. Kept, not
-    /// computed, so a later change to the threshold (a runtime setting) never rewrites past orders.
-    /// </summary>
     public bool FreeDelivery { get; private set; }
 
     public IReadOnlyList<OrderLine> Lines => _lines;
@@ -148,7 +139,6 @@ internal sealed class Order : AggregateRoot
     }
 
     //#if (workflows)
-    /// <summary>Ships a confirmed order: the last step of the fulfilment workflow.</summary>
     public ShipOutcome Ship(DateTimeOffset now)
     {
         switch (Status)

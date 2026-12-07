@@ -11,7 +11,6 @@ using Starter.SharedKernel;
 
 namespace Starter.Modularity.Persistence;
 
-/// <summary>Handles a domain event in-process, before the same SaveChanges commits (e.g. maps it to an outbox row).</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "Domain-event handler, not a .NET event handler delegate.")]
 public interface IDomainEventHandler<in TEvent> : IDomainEventHandler where TEvent : IDomainEvent
 {
@@ -21,7 +20,6 @@ public interface IDomainEventHandler<in TEvent> : IDomainEventHandler where TEve
         HandleAsync((TEvent)domainEvent, cancellationToken);
 }
 
-/// <summary>Dispatches an event to a handler registered for its concrete type.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "Domain-event handler, not a .NET event handler delegate.")]
 public interface IDomainEventHandler
 {
@@ -30,18 +28,12 @@ public interface IDomainEventHandler
 
 public static class DomainEventRegistration
 {
-    /// <summary>Registers a scoped handler keyed by the concrete event type it handles.</summary>
     public static IServiceCollection AddDomainEventHandler<TEvent, THandler>(this IServiceCollection services)
         where TEvent : IDomainEvent
         where THandler : class, IDomainEventHandler<TEvent> =>
         services.AddKeyedScoped<IDomainEventHandler, THandler>(typeof(TEvent));
 }
 
-/// <summary>
-/// Runs inside every module SaveChanges: dispatches the aggregates' domain events to in-module handlers (looping until
-/// no new events), then writes one audit entry per business action. Everything commits in one transaction
-/// (design-messaging.md, design-audit.md).
-/// </summary>
 internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services, ICurrentActor actor, TimeProvider clock) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result) =>
@@ -84,7 +76,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
                 list.AddRange(events);
                 foreach (var domainEvent in events)
                 {
-                    // Resolve only matching handlers and await each one: they can share this scope's DbContext.
                     foreach (var handler in services.GetKeyedServices<IDomainEventHandler>(domainEvent.GetType()))
                     {
                         await handler.HandleAsync(domainEvent, cancellationToken);
@@ -97,7 +88,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
     private void WriteAuditEntries(DbContext db, Dictionary<object, List<IDomainEvent>> raised)
     {
         var schema = db.Model.GetDefaultSchema() ?? "dbo";
-        // Read lazily: saves without audited changes (the outbox relay marking rows sent) have no actor.
         Actor? current = null;
         var now = clock.GetUtcNow();
         var traceId = Activity.Current?.TraceId.ToHexString();
@@ -143,7 +133,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         && !entry.Metadata.IsOwned()
         && entry.Metadata.IsAudited();
 
-    /// <summary>Property changes of the aggregate and its owned entities (<c>Lines.Quantity</c>).</summary>
     private static JsonArray Changes(DbContext db, EntityEntry entry, string prefix = "")
     {
         var changes = new JsonArray();
@@ -191,7 +180,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         return changes;
     }
 
-    /// <summary>The value as stored (enums as strings, typed IDs as their Guid), so audit JSON stays stable.</summary>
     private static object? ProviderValue(PropertyEntry property, bool original = false)
     {
         var value = original ? property.OriginalValue : property.CurrentValue;
@@ -199,10 +187,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
         return value is null || converter is null ? value : converter.ConvertToProvider(value);
     }
 
-    /// <summary>
-    /// A stored value as JSON, through the source-generated <see cref="AuditValueJsonContext"/>. A provider type it
-    /// doesn't list (rare: spatial or custom types) is recorded as its invariant string.
-    /// </summary>
     private static JsonNode? ToJson(object? value) => value switch
     {
         null => null,
@@ -218,10 +202,6 @@ internal sealed class DomainEventsAndAuditInterceptor(IServiceProvider services,
     };
 }
 
-/// <summary>
-/// Source-generated JSON for the provider values an audit entry records: what EF Core stores in SQL Server after value
-/// converters (enums as strings, typed IDs as Guids). Default serializer options, so the audit JSON is unchanged.
-/// </summary>
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(byte))]

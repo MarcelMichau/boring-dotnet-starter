@@ -5,7 +5,6 @@ using Acme.Shop.Platform.Features;
 using Acme.Shop.Worker.Jobs;
 using Acme.Shop.Worker.Workflows;
 
-// `job <name>`: run one job and exit with its result (Container Apps Jobs start the Worker image this way).
 if (args is ["job", var job, ..])
 {
     return await WorkerJobs.RunAsync(job, args[2..]);
@@ -14,17 +13,15 @@ if (args is ["job", var job, ..])
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddFeatureFlags();        // Microsoft.FeatureManagement; App Configuration + refresh loop in Azure
-builder.AddApplicationCache();    // HybridCache, in memory
-builder.AddServiceBusMessaging(ModuleCatalog.Messaging); // processors and handlers from the same declarations as the AppHost
+builder.AddFeatureFlags();
+builder.AddApplicationCache();
+builder.AddServiceBusMessaging(ModuleCatalog.Messaging);
 
-// Modules: every module in ModuleCatalog.All (src/Modules/Acme.Shop.Modules), the one explicit list.
 foreach (var module in ModuleCatalog.All)
 {
     module.AddWorker(builder);
 }
 
-// Durable Task Scheduler worker and client (Workflows/), with every module's orchestrations.
 builder.AddWorkflows(workflows =>
 {
     foreach (var module in ModuleCatalog.All)

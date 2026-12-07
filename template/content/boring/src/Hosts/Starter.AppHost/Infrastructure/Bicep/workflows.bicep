@@ -1,5 +1,3 @@
-// Durable Task Scheduler in Azure (design-environments.md, S13). Aspire's Durable Task integration only runs the
-// emulator, so the scheduler, its task hub, the Worker's data-plane role and the private endpoint are declared here.
 
 param location string = resourceGroup().location
 
@@ -23,7 +21,6 @@ resource scheduler 'Microsoft.DurableTask/schedulers@2026-02-01' = {
   location: location
   properties: {
     sku: units == 0 ? { name: 'Consumption' } : { name: 'Dedicated', capacity: units }
-    // Private endpoint only. The allow list must still be set; public access off makes it unreachable from outside.
     ipAllowlist: [ '0.0.0.0/0' ]
     publicNetworkAccess: 'Disabled'
   }
@@ -38,7 +35,6 @@ resource taskHub 'Microsoft.DurableTask/schedulers/taskHubs@2026-02-01' = {
   properties: {}
 }
 
-// Durable Task Data Contributor: the narrower Durable Task Worker role can't schedule orchestrations (S13).
 resource workerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(taskHub.id, workerPrincipalId, '0ad04412-c4d5-4796-b79c-f76d14c8d402')
   scope: taskHub

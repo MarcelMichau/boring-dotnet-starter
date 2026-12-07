@@ -4,11 +4,6 @@ using Starter.Testing;
 
 namespace Starter.ContractTests;
 
-/// <summary>
-/// OpenAPI drift (design-testing.md, layer 5): the document the API serves matches the committed <c>openapi/v1.json</c>,
-/// so every API change shows up in review. The in-process API produces it: Microsoft's build-time generator would start
-/// the API without the connection strings Aspire supplies.
-/// </summary>
 [TestClass]
 public sealed class OpenApiTests
 {

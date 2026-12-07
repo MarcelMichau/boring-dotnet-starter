@@ -13,11 +13,6 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
-// S10/S12/S13/S15 spike worker.
-//   (no args)  long-running: two slow Service Bus subscription processors (KEDA backlog), a DTS worker that runs an
-//              orchestration with a deterministic ID every minute, a gauge and a counter, logs with enduser.id.
-//   send <n>   sends n messages to the topic and exits (manual job).
-//   fail       exits 1 (scheduled job, for the job-failure signal).
 if (args is ["fail", ..])
 {
     Console.Error.WriteLine("Failing on purpose.");
@@ -49,7 +44,6 @@ else if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
     builder.Services.AddOpenTelemetry().UseOtlpExporter();
 }
 
-// Azure: Aspire sets the namespace endpoint (https://<ns>.servicebus.windows.net:443/); locally a full connection string.
 var serviceBusConnection = builder.Configuration.GetConnectionString("messaging")!;
 builder.Services.AddSingleton(_ => serviceBusConnection.StartsWith("https://", StringComparison.Ordinal)
     ? new ServiceBusClient(new Uri(serviceBusConnection).Host, credential)
@@ -161,17 +155,14 @@ internal sealed class OrchestrationStarter(DurableTaskClient client, ILogger<Orc
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            // Deterministic ID: every replica tries the same ID each minute, so only one instance starts.
             var id = $"hello-{DateTime.UtcNow:yyyyMMddHHmm}";
             try
             {
                 await client.ScheduleNewOrchestrationInstanceAsync(nameof(HelloOrchestration), "spike", new StartOrchestrationOptions(id), stoppingToken);
                 var state = await client.WaitForInstanceCompletionAsync(id, getInputsAndOutputs: true, stoppingToken);
                 logger.LogInformation("Orchestration {Id} finished {Status}: {Output}.", id, state.RuntimeStatus, state.SerializedOutput);
-                // Redelivery: the same ID again, once the first has completed.
                 try
                 {
-                    // Deterministic IDs only prevent duplicates with dedupe statuses; without them a completed instance is restarted.
                     var dedupe = new StartOrchestrationOptions(id).WithDedupeStatuses(
                         OrchestrationRuntimeStatus.Pending, OrchestrationRuntimeStatus.Running,
                         OrchestrationRuntimeStatus.Completed, OrchestrationRuntimeStatus.Failed);

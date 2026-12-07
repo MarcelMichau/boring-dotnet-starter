@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Starter.Orders.Persistence.Migrations;
 
-/// <inheritdoc />
 public partial class _20261202151831_InitialOrders : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.EnsureSchema(
@@ -143,7 +141,6 @@ public partial class _20261202151831_InitialOrders : Migration
             filter: "[SentAt] IS NULL");
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(

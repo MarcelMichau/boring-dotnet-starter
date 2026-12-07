@@ -8,10 +8,8 @@ using Starter.Platform.Idempotency;
 
 namespace Starter.Platform.Persistence;
 
-/// <summary>The <c>platform</c> schema and its migrations, next to the modules' (<see cref="ModuleDatabase"/>).</summary>
 public static class PlatformDatabase
 {
-    /// <summary>The <c>platform</c> schema (idempotency records), owned by Starter.Platform. Added by AddApiPlatform.</summary>
     public static IHostApplicationBuilder AddPlatformDatabase(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -23,10 +21,6 @@ public static class PlatformDatabase
         return builder;
     }
 
-    /// <summary>
-    /// The platform schema's migrations; the MigrationService applies them before the modules'. Also the settings for
-    /// joining the app identities to <see cref="AppRuntimeRole"/> afterwards.
-    /// </summary>
     public static IHostApplicationBuilder AddPlatformMigrations(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

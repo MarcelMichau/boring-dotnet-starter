@@ -1,7 +1,3 @@
-# PSRule for Azure over the generated infrastructure (design-testing.md, layer 7). ci.yml runs .ps-rule/analyse.ps1 for
-# dev and prod with the Azure.Default baseline; any failed rule fails the pull request. Suppressions are the
-# SuppressionGroups in .ps-rule/, each with its justification and scoped to the environments it applies to. Adding one
-# is a reviewed change like any other.
 requires:
   PSRule: '>=2.9.0'
   PSRule.Rules.Azure: '>=1.47.0'
@@ -11,7 +7,6 @@ include:
     - PSRule.Rules.Azure
 
 execution:
-  # One warning per suppressed rule and resource would bury the failures; .ps-rule/ is the reviewed list.
   ruleSuppressed: Ignore
 
 output:

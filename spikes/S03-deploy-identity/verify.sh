@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# S03 checks, run as the deploy identity after azure/login (OIDC).
 set -uo pipefail
 fail=0
 pass() { echo "PASS: $*"; }
 bad()  { echo "FAIL: $*"; fail=1; }
 scope="/subscriptions/$AZURE_SUBSCRIPTION_ID/resourceGroups/$AZURE_RESOURCE_GROUP"
-role_put() { # role-guid -> prints HTTP status
+role_put() {
   local id; id=$(cat /proc/sys/kernel/random/uuid)
   az rest --method put --only-show-errors \
     --url "https://management.azure.com$scope/providers/Microsoft.Authorization/roleAssignments/$id?api-version=2022-04-01" \
@@ -33,7 +32,6 @@ echo "== Own app registration"
 code=$(g -X POST "$G/applications" -d "{\"displayName\":\"spike-03-owned-$GITHUB_RUN_ID\",\"signInAudience\":\"AzureADMyOrg\"}")
 [ "$code" = 201 ] && pass "create application ($code)" || { bad "create application ($code)"; cat /tmp/body; exit 1; }
 app_id=$(jq -r .id /tmp/body); client_id=$(jq -r .appId /tmp/body)
-# Entra is eventually consistent: reads right after a write can hit a replica without the new object.
 retry() { local want=$1 i; shift; for i in $(seq 1 30); do code=$("$@"); [ "$code" = "$want" ] && { echo "  $i attempt(s)" >&2; return 0; }; echo "  attempt $i: $code $(jq -c '.error.message' /tmp/body 2>/dev/null)" >&2; sleep 10; done; return 1; }
 if retry 200 g "$G/applications/$app_id/owners?\$select=id"; then owners=$(jq -r '[.value[].id]|join(",")' /tmp/body); else owners="(read failed: $code)"; fi
 [[ "$owners" == *"$DEPLOY_PRINCIPAL_ID"* ]] && pass "deploy identity is owner ($owners)" || bad "owners: $owners"

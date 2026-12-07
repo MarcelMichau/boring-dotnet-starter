@@ -13,7 +13,6 @@ var builder = DistributedApplication.CreateBuilder(args);
 var environment = builder.Environment.EnvironmentName;
 builder.AddAzureContainerAppEnvironment($"s05-{environment}").WithDashboard(false);
 
-// Simulated code changes: the schema version this build ships, and whether its migration is broken.
 var schemaVersion = builder.Configuration["SpikeSchemaVersion"] ?? "1";
 var failMigration = builder.Configuration["SpikeFailMigration"] ?? "false";
 
@@ -43,11 +42,8 @@ var api = builder.AddDotnetProject($"s05-{environment}-api", "../Api/S05.Api.csp
     .WithHttpEndpoint(targetPort: 8080)
     .WithExternalHttpEndpoints()
     .WithEnvironment("ExpectedVersion", schemaVersion)
-    .WaitForCompletion(migrations); // local run: the API waits for the migration service
+    .WaitForCompletion(migrations);
 
-// Option 2: run the migration job between provisioning it and rolling out the API.
-// `aspire deploy` only deploys a manual job; this step starts an execution and fails the
-// pipeline if it fails, so the API's new revision is never created.
 builder.Pipeline.AddStep("run-migrations", async context =>
 {
     var config = context.Services.GetRequiredService<IConfiguration>();

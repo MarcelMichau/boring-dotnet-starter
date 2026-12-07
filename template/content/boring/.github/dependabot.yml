@@ -1,6 +1,3 @@
-# Dependency updates (design-template.md): NuGet (Central Package Management, the scripts and the .NET tools manifest),
-# GitHub Actions and the .NET SDK in global.json. Weekly, minor and patch grouped, and only versions published at least
-# 14 days earlier (the two-week rule).
 version: 2
 updates:
   - package-ecosystem: nuget

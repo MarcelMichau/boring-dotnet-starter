@@ -2,11 +2,6 @@ using Microsoft.Data.SqlClient;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// Deletes relayed outbox rows once they can't matter any more (design-messaging.md, "Cleanup"): sent more than
-/// <see cref="Retention"/> ago, far beyond the topics' 10-minute duplicate detection window. Every module's
-/// <c>OutboxMessages</c> table, found by name. Unsent rows are never touched.
-/// </summary>
 public static class OutboxCleanup
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
@@ -41,7 +36,6 @@ public static class OutboxCleanup
         return deleted;
     }
 
-    /// <summary>Every module schema with an outbox table the caller may see.</summary>
     private static async Task<List<string>> OutboxSchemasAsync(SqlConnection connection, CancellationToken cancellationToken)
     {
         await using var command = new SqlCommand(

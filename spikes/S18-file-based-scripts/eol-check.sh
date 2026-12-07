@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# S18: does .gitattributes give scripts/*.cs LF on a Windows checkout with core.autocrlf=true?
-# Builds two throwaway repos (with and without the attribute) from the spike files and clones them.
-# Usage: eol-check.sh <work dir outside the repo>
 set -u
 SRC="$(cd "$(dirname "$0")" && pwd)"
 W="${1:?work dir}"; rm -rf "$W"; mkdir -p "$W"

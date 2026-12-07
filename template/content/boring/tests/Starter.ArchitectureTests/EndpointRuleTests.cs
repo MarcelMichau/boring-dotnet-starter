@@ -10,10 +10,6 @@ using Starter.Testing;
 
 namespace Starter.ArchitectureTests;
 
-/// <summary>
-/// Endpoint rules, read from the API's EndpointDataSource in a test host (design-testing.md, layer 4, rules 8-12).
-/// No database needed.
-/// </summary>
 [TestClass]
 public sealed class EndpointRuleTests
 {
@@ -61,7 +57,6 @@ public sealed class EndpointRuleTests
         }
     }
 
-    // Rule 8: every endpoint except health declares a permission.
     [TestMethod]
     public void Endpoints_ExceptHealth_DeclareAPermission()
     {
@@ -74,7 +69,6 @@ public sealed class EndpointRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every endpoint except health declares a permission (rule 8).");
     }
 
-    // Rule 9: every create-style POST (no {id} in the route) requires an idempotency key.
     [TestMethod]
     public void CreateEndpoints_RequireIdempotencyKey()
     {
@@ -87,7 +81,6 @@ public sealed class EndpointRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every create-style POST requires an Idempotency-Key (rule 9).");
     }
 
-    // Rule 10: every non-GET endpoint with an {id} route parameter requires If-Match.
     [TestMethod]
     public void StateChangesToExistingResources_RequireIfMatch()
     {
@@ -100,7 +93,6 @@ public sealed class EndpointRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every state change to an existing resource requires If-Match (rule 10).");
     }
 
-    // Rule 11: every endpoint belongs to a versioned group.
     [TestMethod]
     public void Endpoints_ExceptHealth_AreVersioned()
     {
@@ -113,7 +105,6 @@ public sealed class EndpointRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Every endpoint belongs to the versioned group (rule 11).");
     }
 
-    // Rule 12: every module exposes an audit read endpoint protected by an audit permission.
     [TestMethod]
     public void Modules_ExposeAnAuditEndpointWithAnAuditPermission()
     {
@@ -135,7 +126,6 @@ public sealed class EndpointRuleTests
     private static List<RouteEndpoint> Endpoints() =>
         [.. s_api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
-    /// <summary>Everything except health and the docs (Scalar/OpenAPI, off in Testing anyway).</summary>
     private static IEnumerable<RouteEndpoint> ApiEndpoints() =>
         Endpoints().Where(endpoint => !IsHealth(endpoint)
                                       && !endpoint.RoutePattern.RawText!.StartsWith("/openapi", StringComparison.Ordinal)

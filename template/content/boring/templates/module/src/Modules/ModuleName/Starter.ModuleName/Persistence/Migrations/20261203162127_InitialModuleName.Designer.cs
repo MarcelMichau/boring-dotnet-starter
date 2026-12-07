@@ -15,7 +15,6 @@ namespace Starter.ModuleName.Persistence.Migrations;
 [Migration("20261203162127_InitialModuleName")]
 partial class _20261203162127_InitialModuleName
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

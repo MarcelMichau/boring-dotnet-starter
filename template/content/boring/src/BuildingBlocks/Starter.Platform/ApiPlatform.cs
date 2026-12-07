@@ -28,15 +28,10 @@ using Starter.SharedKernel;
 
 namespace Starter.Platform;
 
-/// <summary>
-/// Cross-cutting API setup, so Starter.Api stays a thin composition root (design-api-pipeline.md).
-/// </summary>
 public static class ApiPlatform
 {
-    /// <summary>The rate-limiter policy every module endpoint runs under.</summary>
     public const string PerCallerRateLimitPolicy = "per-caller";
 
-    /// <summary>The first API version. A breaking change maps only that endpoint into a v2 group.</summary>
     public static readonly ApiVersion V1 = new(1);
 
     public static TBuilder AddApiPlatform<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
@@ -50,12 +45,11 @@ public static class ApiPlatform
         services.AddCurrentActor();
         services.AddSingleton(TimeProvider.System);
 
-        // Unexpected exceptions and bare status codes become ProblemDetails, each with the trace ID.
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
             context.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.TraceId.ToHexString() ?? context.HttpContext.TraceIdentifier));
 
         AddAuthentication(builder);
-        services.AddRequiredScopeOrAppPermissionAuthorization();   // Identity.Web: scope (users) or app role (services)
+        services.AddRequiredScopeOrAppPermissionAuthorization();
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
@@ -76,13 +70,12 @@ public static class ApiPlatform
         services.AddSingleton<IAdditionalOpenApiDocumentNameResolver, ApiVersionDocumentNames>();
         services.ConfigureAll<OpenApiOptions>(ApiDocTransformers.Configure);
 
-        builder.AddApiFeatureFlags();    // Microsoft.FeatureManagement + targeting on the caller's Entra identity
-        builder.AddApplicationCache();   // HybridCache, in memory
+        builder.AddApiFeatureFlags();
+        builder.AddApplicationCache();
 
         services.AddValidation();
-        // Enums are strings through each module's JSON context (UseStringEnumConverter), not a global reflection converter.
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver));   // every module's audit endpoint
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver));
 
         AddRateLimiting(services);
         services.AddRequestTimeouts();
@@ -94,14 +87,10 @@ public static class ApiPlatform
             });
 
         builder.AddPlatformDatabase();
-        services.AddScoped<IIdempotencyStore, SqlIdempotencyStore>();   // RequireIdempotencyKey's records, in the platform schema
+        services.AddScoped<IIdempotencyStore, SqlIdempotencyStore>();
         return builder;
     }
 
-    /// <summary>
-    /// The versioned route group every module maps its endpoints into (<c>IModule.MapApi</c>): <c>/v{version}</c>,
-    /// an authenticated caller and the per-caller rate limit.
-    /// </summary>
     public static RouteGroupBuilder MapApi(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -113,12 +102,6 @@ public static class ApiPlatform
             .RequireRateLimiting(PerCallerRateLimitPolicy);
     }
 
-    /// <summary>
-    /// Caller identity in telemetry (design-observability.md, "Caller identity on spans and logs"): <c>enduser.id</c>
-    /// (the caller's <c>oid</c>), caller type and client app on the request span, and the same values as a logging
-    /// scope around the rest of the pipeline, so every log line of the request carries them (as custom dimensions in
-    /// Application Insights, S12). Place right after <c>UseAuthentication</c>; anonymous requests pass through.
-    /// </summary>
     public static IApplicationBuilder UseCallerTelemetry(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -147,9 +130,6 @@ public static class ApiPlatform
         });
     }
 
-    /// <summary>
-    /// <c>/openapi/{version}.json</c> and Scalar at <c>/scalar/</c>, only when <c>Api:Docs:Enabled</c> (local and dev on, prod off).
-    /// </summary>
     public static IEndpointRouteBuilder MapApiDocs(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -159,7 +139,6 @@ public static class ApiPlatform
             return endpoints;
         }
 
-        // AV0030 expects Asp.Versioning.OpenApi's WithDocumentPerVersion(); ApiVersionDocumentNames does that job (S09).
 #pragma warning disable AV0030
         endpoints.MapOpenApi().AllowAnonymous();
 #pragma warning restore AV0030
@@ -177,8 +156,6 @@ public static class ApiPlatform
                 return;
             }
 
-            // One canonical callback for every versioned docs page: the exact SPA redirect URI the docs client
-            // registers (https://<api>/scalar/; TLS ends at the ingress, forwarded headers give the scheme).
             options.AddPreferredSecuritySchemes(ApiDocTransformers.OAuthScheme)
                 .AddAuthorizationCodeFlow(ApiDocTransformers.OAuthScheme, flow =>
                 {
@@ -191,11 +168,6 @@ public static class ApiPlatform
         return endpoints;
     }
 
-    /// <summary>
-    /// Entra ID through Microsoft.Identity.Web when <c>AzureAd:ClientId</c> is wired (dev, prod). Otherwise plain JWT
-    /// bearer bound to <c>Authentication:Schemes:Bearer</c>, which is what <c>dotnet user-jwts</c> writes locally and what
-    /// the tests configure. With neither configured, no token validates (fail closed).
-    /// </summary>
     private static void AddAuthentication(IHostApplicationBuilder builder)
     {
         var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);

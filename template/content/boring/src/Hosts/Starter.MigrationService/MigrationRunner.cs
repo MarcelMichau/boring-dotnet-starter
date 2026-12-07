@@ -8,12 +8,6 @@ using Starter.Platform.Persistence;
 
 namespace Starter.MigrationService;
 
-/// <summary>
-/// Applies every registered schema's migrations in registration order (platform first, then each module), joins the
-/// app and job identities to their database roles (app_runtime, audit_retention, audit_erase; design-audit.md), and
-/// stops the host so the process exits: exit code 0 on success; an exception fails the run and, in Azure, the job
-/// execution.
-/// </summary>
 internal sealed partial class MigrationRunner(
     IEnumerable<IDatabaseMigration> migrations,
     IServiceProvider services,

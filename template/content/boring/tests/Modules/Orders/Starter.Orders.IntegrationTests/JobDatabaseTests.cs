@@ -17,11 +17,6 @@ using Starter.Platform.Persistence;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The jobs' database work as their own roles (design-audit.md, design-testing.md layer 6): retention deletes only
-/// expired audit entries, erasure only pseudonymises actor columns, housekeeping deletes only what has expired, and
-/// each role can do nothing else. Runs against every module schema found by name, here <c>orders</c>.
-/// </summary>
 [TestClass]
 public sealed class JobDatabaseTests
 {
@@ -145,7 +140,6 @@ public sealed class JobDatabaseTests
         return (await response.Content.ReadFromJsonAsync<OrderDto>(Ct))!.Id;
     }
 
-    /// <summary>The module's job through its own registration, as the Worker's job host runs it.</summary>
     private async Task<int> RunJobAsync(string name)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
@@ -159,7 +153,6 @@ public sealed class JobDatabaseTests
 
     private string _user = "";
 
-    /// <summary>A new database user in <paramref name="role"/>, impersonated on the returned connection.</summary>
     private async Task<SqlConnection> ConnectAsAsync(string role)
     {
         _user = $"job-{Guid.NewGuid():N}";

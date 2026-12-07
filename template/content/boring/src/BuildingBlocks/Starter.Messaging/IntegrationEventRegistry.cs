@@ -6,9 +6,6 @@ using Starter.SharedKernel;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// Validates the module declarations before any host uses them and resolves events and handlers for dispatch.
-/// </summary>
 public sealed class IntegrationEventRegistry
 {
     private readonly Dictionary<Type, JsonTypeInfo> _jsonByType = [];
@@ -97,18 +94,12 @@ public sealed class IntegrationEventRegistry
     internal HandlerRegistration? HandlerFor(string module, string subject) => _handlers.GetValueOrDefault((module, subject));
 }
 
-/// <summary>One consuming module's handler for one subject.</summary>
-/// <param name="EventType">The contract type.</param>
-/// <param name="HandlerName">The inbox's <c>Handler</c> value: <c>{module}.{subject}</c>, stable across handler renames.</param>
-/// <param name="DbContextType">The consuming module's DbContext: handler work and inbox row commit together.</param>
-/// <param name="Invoke">Resolves the handler from the message scope and calls it.</param>
 internal sealed record HandlerRegistration(
     Type EventType,
     string HandlerName,
     Type DbContextType,
     Func<IServiceProvider, object, CancellationToken, Task<HandleResult>> Invoke);
 
-/// <summary>Adds outbox rows to a module's DbContext; they commit with the business change.</summary>
 public sealed class Outbox(IntegrationEventRegistry registry, ICurrentActor actor, TimeProvider clock)
 {
     public void Add<TEvent>(DbContext db, TEvent integrationEvent) where TEvent : IIntegrationEvent

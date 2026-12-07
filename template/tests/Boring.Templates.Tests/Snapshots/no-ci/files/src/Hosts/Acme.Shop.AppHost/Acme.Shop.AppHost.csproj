@@ -1,9 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aspire: resources, wiring, Service Bus topology, Entra Bicep, Azure publish settings (design-environments.md). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId><guid></UserSecretsId>
-    <!-- Aspire's Azure APIs we use that are still marked experimental: Container Apps job/app customisation, pipeline steps, probes. -->
     <NoWarn>$(NoWarn);ASPIREAZURE001;ASPIREAZURE003;ASPIREPIPELINES001;ASPIREPROBES001;AZPROVISION001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -23,12 +21,6 @@
     <PackageReference Include="Aspire.Hosting.Azure.Functions" />
   </ItemGroup>
   <ItemGroup>
-    <!--
-      Read, not run: the module catalog's messaging descriptions, jobs and permissions become the Service Bus topology,
-      the Container Apps Jobs and the Entra app registration. IsAspireProjectResource=false keeps these projects out of
-      the resource model.
-    -->
-    <!-- SharedSettings: the same helper the tests use, so the hosts get exactly what the tests load. -->
     <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Messaging\Acme.Shop.Messaging.csproj" IsAspireProjectResource="false" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" IsAspireProjectResource="false" />

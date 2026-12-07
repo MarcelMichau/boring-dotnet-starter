@@ -11,11 +11,6 @@ using Starter.SharedKernel;
 
 namespace Starter.Messaging;
 
-/// <summary>
-/// Subject → contract type → the consuming module's handler, inside one scope: sets the actor (this host on behalf of
-/// <c>initiated-by</c>), checks the inbox, runs the handler and commits its change with the inbox row.
-/// <see cref="SubscriptionProcessors"/> map the outcome to complete / abandon / dead-letter.
-/// </summary>
 public sealed class IntegrationEventDispatcher(
     IntegrationEventRegistry registry,
     IServiceScopeFactory scopes,
@@ -44,7 +39,6 @@ public sealed class IntegrationEventDispatcher(
 
         var started = clock.GetTimestamp();
         DispatchOutcome outcome;
-        // The initiator on every log line of the handling, as on the span (design-observability.md).
         using (logger.BeginScope<KeyValuePair<string, object?>[]>([new("enduser.id", message.InitiatedBy)]))
         {
             outcome = await DispatchCoreAsync(module, message, cancellationToken);
@@ -64,7 +58,6 @@ public sealed class IntegrationEventDispatcher(
         return outcome;
     }
 
-    /// <summary>This host's managed identity (object ID) in Azure; its application name locally and in tests.</summary>
     private string ActorId => string.IsNullOrWhiteSpace(options.Value.ActorId) ? environment.ApplicationName : options.Value.ActorId;
 
     private async Task<DispatchOutcome> DispatchCoreAsync(string module, IncomingMessage message, CancellationToken cancellationToken)
@@ -111,7 +104,6 @@ public sealed class IntegrationEventDispatcher(
         };
     }
 
-    /// <summary>The handler's change and the inbox row commit together, or neither does.</summary>
     private async Task<DispatchOutcome> CommitAsync(DbContext db, string key, string handlerName, Handled handled, CancellationToken cancellationToken)
     {
         db.Set<InboxMessage>().Add(new InboxMessage { MessageId = key, Handler = handlerName, ProcessedAt = clock.GetUtcNow() });
@@ -122,7 +114,7 @@ public sealed class IntegrationEventDispatcher(
         }
         catch (DbUpdateException exception) when (IsInboxKeyViolation(exception))
         {
-            return new Duplicate(); // a concurrent delivery won the race: its change committed, ours rolled back
+            return new Duplicate();
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -130,7 +122,6 @@ public sealed class IntegrationEventDispatcher(
         }
     }
 
-    /// <summary>Only the inbox primary key means "already handled"; any other unique violation is the handler's own failure.</summary>
     private static bool IsInboxKeyViolation(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: 2627 or 2601 } sql
         && sql.Message.Contains($"PK_{InboxTable}", StringComparison.Ordinal);

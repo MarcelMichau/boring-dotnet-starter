@@ -4,10 +4,6 @@ using Starter.SharedKernel;
 
 namespace Starter.Modularity;
 
-/// <summary>
-/// One <c>ToProblem()</c> per shared error type, so status codes are the same in every module.
-/// Endpoints switch exhaustively over a handler's result union and call these for the error cases.
-/// </summary>
 public static class ProblemMappings
 {
     public static ProblemHttpResult ToProblem(this NotFoundError error)
@@ -42,7 +38,6 @@ public static class ProblemMappings
             $"{error.Resource}.precondition-failed");
     }
 
-    /// <summary>A ProblemDetails result with a stable <c>code</c> (traceId is added by the ProblemDetails service).</summary>
     internal static ProblemHttpResult Problem(int status, string title, string detail, string code) =>
         TypedResults.Problem(statusCode: status, title: title, detail: detail,
             extensions: new Dictionary<string, object?> { ["code"] = code });

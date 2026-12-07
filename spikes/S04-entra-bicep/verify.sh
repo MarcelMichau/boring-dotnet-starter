@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# S04 checks, run as the S03 deploy identity after `aspire deploy --environment dev`.
 set -uo pipefail
 fail=0; pass() { echo "PASS: $*"; }; bad() { echo "FAIL: $*"; fail=1; }
 

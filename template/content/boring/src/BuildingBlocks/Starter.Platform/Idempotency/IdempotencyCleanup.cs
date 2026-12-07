@@ -2,7 +2,6 @@ using Microsoft.Data.SqlClient;
 
 namespace Starter.Platform.Idempotency;
 
-/// <summary>Deletes idempotency records past their 24-hour expiry (design-api-pipeline.md, "Housekeeping").</summary>
 public static class IdempotencyCleanup
 {
     public static async Task<long> DeleteExpiredAsync(SqlConnection connection, DateTimeOffset now, int batchSize, CancellationToken cancellationToken)

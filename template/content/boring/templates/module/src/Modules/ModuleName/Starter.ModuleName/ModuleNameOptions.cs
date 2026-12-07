@@ -2,10 +2,6 @@ using Microsoft.Extensions.Options;
 
 namespace Starter.ModuleName;
 
-/// <summary>
-/// Static ModuleName settings, bound to <c>ModuleName</c> and validated on start (design-configuration.md). Add
-/// properties with data annotations (<c>[Range]</c>, <c>[Required]</c>).
-/// </summary>
 internal sealed class ModuleNameOptions
 {
     public const string SectionName = "ModuleName";

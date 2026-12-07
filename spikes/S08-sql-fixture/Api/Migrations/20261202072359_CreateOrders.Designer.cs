@@ -14,7 +14,6 @@ namespace Api.Migrations;
 [Migration("20261202072359_CreateOrders")]
 partial class _20261202072359_CreateOrders
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

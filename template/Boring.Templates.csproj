@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The Boring.Templates NuGet template package: `dotnet new install Boring.Templates`. -->
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Boring.Templates</PackageId>
@@ -13,16 +12,12 @@
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>
-    <!-- Keep dot-files (.editorconfig, .gitattributes, .gitignore, .template.config) in the package. -->
     <NoDefaultExcludes>true</NoDefaultExcludes>
     <EnableDefaultItems>false</EnableDefaultItems>
-    <!-- NU5128: no lib/ folder is expected for a template package. NU5110/NU5111: .ps-rule/analyse.ps1 is template
-         content (the generated repo's PSRule script), not a NuGet install script. -->
     <NoWarn>$(NoWarn);NU5128;NU5110;NU5111</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Build output and per-machine files from working on the template content directly never ship. -->
     <Content Include="content\**\*"
              Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**" />
   </ItemGroup>

@@ -11,10 +11,6 @@ using Starter.Orders.Contracts.IntegrationEvents;
 
 namespace Starter.SystemTests;
 
-/// <summary>
-/// An order's integration event across processes: API → outbox → relay (Worker) → Service Bus emulator → processor
-/// (Worker) → consumer → inbox (design-testing.md, layer 3).
-/// </summary>
 [TestClass]
 public sealed partial class OrderMessagingTests
 {
@@ -52,14 +48,11 @@ public sealed partial class OrderMessagingTests
         var messageId = await OutboxMessageIdAsync(orderId);
         await AppFixture.EventuallyAsync(async () => await InboxCountAsync(messageId, subscription) == 1, "the first delivery to be handled", Ct);
 
-        // A second copy with a new MessageId (so topic duplicate detection lets it through) that carries the original
-        // ID, as a dead-letter replay does: only the consumer's inbox can stop it.
         var payload = await ScalarAsync<string>("SELECT Payload FROM orders.OutboxMessages WHERE Id = @id", ("id", Guid.Parse(messageId)));
         await using var client = new ServiceBusClient(await AppFixture.App.GetConnectionStringAsync("messaging", Ct));
         await using var sender = client.CreateSender("orders");
         var copy = Replay(payload!, orderId, messageId, subscription);
 
-        // Pause delivery so the test can prove the emulator routed this exact copy before the Worker sees it.
         await using var receiver = client.CreateReceiver("orders", subscription);
         await StopWorkerAsync();
         try
@@ -94,7 +87,6 @@ public sealed partial class OrderMessagingTests
             orderId = await PlaceOrderAsync();
             messageId = await OutboxMessageIdAsync(orderId);
 
-            // What the relay would send, dead-lettered by hand as a consumer giving up on it would.
             await using var sender = client.CreateSender("orders");
             await sender.SendMessageAsync(await OutboxCopyAsync(messageId), Ct);
             await using var receiver = client.CreateReceiver("orders", "orders");
@@ -108,7 +100,6 @@ public sealed partial class OrderMessagingTests
             await RunWorkerCommandAsync(KnownResourceCommands.StartCommand);
         }
 
-        // The replay carries the original ID, so the consumer's inbox records it once, under the original.
         await AppFixture.EventuallyAsync(async () => await InboxCountAsync(messageId) == 1, "the Worker to handle the replay", Ct);
         await using var deadLetters = client.CreateReceiver("orders", "orders", new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter });
         Assert.IsFalse(await ContainsAsync(deadLetters, messageId), "The replay job completed the dead letter.");

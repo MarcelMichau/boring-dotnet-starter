@@ -5,10 +5,6 @@ using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
 
-/// <summary>
-/// The OpenAPI document's security (design-api-pipeline.md, "OpenAPI &amp; Scalar"): a pasted bearer token locally; in dev,
-/// where the AppHost wires the docs client, Entra's authorization code flow with the API's scopes.
-/// </summary>
 [TestClass]
 public sealed class ApiDocsTests
 {

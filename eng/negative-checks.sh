@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Proves the template's guard rails fail when violated. Run against a generated solution (or template/content/boring).
-# Each check makes a temporary change, shows the failure, and restores the files. Usage: negative-checks.sh <solution dir> <root namespace>
 set -u
 S="${1:?solution dir}"; NS="${2:?root namespace, e.g. Acme.Shop}"
 cd "$S"
@@ -136,7 +134,7 @@ if [ -d "src/Modules/Orders" ]; then
   echo "### 16. A breaking change to a published integration event (a property removed)"
   e="src/Modules/Orders/$NS.Orders.Contracts/IntegrationEvents/OrderPlacedV1.cs"
   cp "$e" /tmp/orderplaced.cs.bak
-  sed -i 's/decimal Total,/[property: System.Text.Json.Serialization.JsonIgnore] decimal Total,/' "$e"   # off the wire, still compiles
+  sed -i 's/decimal Total,/[property: System.Text.Json.Serialization.JsonIgnore] decimal Total,/' "$e"
   contract_test | grep -E "failed Schemas_|total was removed|failed:" | head -4
   echo "--- the snapshot update refuses it too"
   UPDATE_SNAPSHOTS=1 contract_test | grep -E "Not updating" | head -1 | cut -c1-160

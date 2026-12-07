@@ -2,7 +2,6 @@
 #:package System.CommandLine
 #:package Azure.Identity
 
-// S18 spike: a file-based app script with versionless #:package directives (versions from Directory.Packages.props).
 using System.CommandLine;
 using System.Reflection;
 

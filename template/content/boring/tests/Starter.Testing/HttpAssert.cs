@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace Starter.Testing;
 
-/// <summary>Status assertions that show the response body when they fail.</summary>
 public static class HttpAssert
 {
     public static async Task StatusAsync(HttpStatusCode expected, HttpResponseMessage response)
@@ -16,7 +15,6 @@ public static class HttpAssert
         }
     }
 
-    /// <summary>Asserts a ProblemDetails response with the given status and stable <c>code</c>; returns the document.</summary>
     public static async Task<JsonElement> ProblemAsync(HttpStatusCode expected, string? code, HttpResponseMessage response)
     {
         await StatusAsync(expected, response);
