@@ -20,18 +20,7 @@ internal static class WorkerJobs
             return UnknownJob;
         }
 
-        var builder = Host.CreateApplicationBuilder(args);
-        builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
-        builder.AddServiceDefaults();
-        if (registration.ModuleName is not null)
-        {
-            builder.Services.AddCurrentActor();
-            builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
-        }
-
-        registration.Description.Register(builder);
-
-        using var host = builder.Build();
+        using var host = CreateBuilder(registration, args).Build();
         await host.StartAsync();
         try
         {
@@ -44,5 +33,24 @@ internal static class WorkerJobs
         {
             await host.StopAsync();
         }
+    }
+
+    public static HostApplicationBuilder CreateBuilder(string name, string[] args) =>
+        CreateBuilder(PlatformJobs.Compose(ModuleCatalog.All)[name], args);
+
+    private static HostApplicationBuilder CreateBuilder(WorkerJob registration, string[] args)
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
+        builder.AddServiceDefaults();
+        if (registration.ModuleName is not null)
+        {
+            builder.Services.AddCurrentActor();
+            builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
+        }
+
+        registration.Description.Register(builder);
+
+        return builder;
     }
 }

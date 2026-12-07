@@ -42,7 +42,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: dotnet tool restore || dotnet tool restore
+        run: bash .config/restore-tools.sh
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Baseline event schemas (the base branch's contracts/)
         if: github.event_name == 'pull_request'
@@ -71,7 +71,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: dotnet tool restore || dotnet tool restore
+        run: bash .config/restore-tools.sh
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
         run: |
@@ -93,7 +93,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: dotnet tool restore || dotnet tool restore
+        run: bash .config/restore-tools.sh
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
         run: bash .github/scripts/test.sh tests/Starter.SystemTests
@@ -115,7 +115,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: dotnet tool restore || dotnet tool restore
+        run: bash .config/restore-tools.sh
       - name: aspire publish (dev, prod)
         run: |
           for environment in dev prod; do

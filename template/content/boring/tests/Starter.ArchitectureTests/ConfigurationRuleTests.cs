@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Starter.Modularity.Configuration;
-using Starter.Testing;
 
 namespace Starter.ArchitectureTests;
 
@@ -12,21 +11,6 @@ namespace Starter.ArchitectureTests;
 public sealed class ConfigurationRuleTests
 {
     private const string RuntimeOptionsSuffix = "RuntimeOptions";
-
-    private static readonly string[] s_hosts = ["Api", "Worker", "MigrationService"];
-
-    private static readonly Dictionary<string, string?> s_fakeWiring = new()
-    {
-        ["ConnectionStrings:app-db"] = "Server=localhost;Database=unused;Integrated Security=false;User ID=sa;Password=unused;TrustServerCertificate=true",
-        ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true",
-        //#if (workflows)
-        ["ConnectionStrings:workflows"] = "Endpoint=http://localhost:8080;Authentication=None;TaskHub=workflows",
-        //#endif
-        ["AzureAd:Instance"] = "https://login.microsoftonline.com/",
-        ["AzureAd:TenantId"] = "00000000-0000-0000-0000-000000000001",
-        ["AzureAd:ClientId"] = "00000000-0000-0000-0000-000000000002",
-        ["AzureAd:Audience"] = "api://unused",
-    };
 
     [TestMethod]
     public void SharedSettings_KeyAlsoInAHostsAppSettings_NeverHappens()
@@ -78,7 +62,7 @@ public sealed class ConfigurationRuleTests
             .Where(type => type.IsClass && !type.IsGenericTypeDefinition && type.Name.EndsWith(RuntimeOptionsSuffix, StringComparison.Ordinal))
             .ToList();
 
-        var hosts = s_hosts.Select(host => HostCapture.Build(HostAssembly(host), s_fakeWiring)).ToList();
+        var hosts = TestHosts.Names.Select(host => TestHosts.Build(host)).ToList();
         try
         {
             var violations = runtimeOptions
@@ -99,18 +83,16 @@ public sealed class ConfigurationRuleTests
     // Each host starts in each Azure environment: its appsettings.{Env}.json and the AppHost's shared settings bind and pass
     // validation (ValidateOnStart), with fake wiring in place of what provisioning produces.
     [TestMethod]
-    [DataRow("Api", "Dev")]
-    [DataRow("Api", "Prod")]
-    [DataRow("Worker", "Dev")]
-    [DataRow("Worker", "Prod")]
-    [DataRow("MigrationService", "Dev")]
-    [DataRow("MigrationService", "Prod")]
+    [DynamicData(nameof(AzureHostEnvironments))]
     public async Task Host_AzureEnvironmentSettings_PassStartupValidation(string host, string environment)
     {
-        using var built = HostCapture.Build(HostAssembly(host), s_fakeWiring, environment);
+        using var built = TestHosts.Build(host, environment);
 
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
     }
+
+    public static IEnumerable<object[]> AzureHostEnvironments() =>
+        TestHosts.Names.SelectMany(host => new object[][] { [host, "Dev"], [host, "Prod"] });
 
     // The Worker's job mode starts in each Azure environment too (one Container Apps Job per job). dlq-replay and
     // audit-erase also need their command-line arguments, given at start.
@@ -123,7 +105,7 @@ public sealed class ConfigurationRuleTests
     [DataRow("audit-retention", "Prod")]
     public async Task Job_AzureEnvironmentSettings_PassStartupValidation(string job, string environment)
     {
-        using var built = HostCapture.Build(HostAssembly("Worker"), s_fakeWiring, environment, ["job", job]);
+        using var built = TestHosts.Build("Worker", environment, job);
 
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
     }
@@ -150,9 +132,6 @@ public sealed class ConfigurationRuleTests
                 return ($"{use.Member.DeclaringType!.FullName}.{use.Member.Name}", $"{name}<{options.Name}>", options);
             });
     }
-
-    private static Assembly HostAssembly(string host) =>
-        SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
 
     private static IConfiguration AppHostConfiguration() =>
         new ConfigurationBuilder().AddJsonFile(
@@ -185,7 +164,7 @@ public sealed class ConfigurationRuleTests
     }
 
     private static IEnumerable<FileInfo> HostSettingsFiles() =>
-        s_hosts.SelectMany(host => new DirectoryInfo(Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", $"{SolutionAssemblies.RootNamespace}.{host}"))
+        TestHosts.Names.SelectMany(host => new DirectoryInfo(Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", $"{SolutionAssemblies.RootNamespace}.{host}"))
             .EnumerateFiles("appsettings*.json"));
 
     private static IEnumerable<string> Keys(FileInfo file) =>

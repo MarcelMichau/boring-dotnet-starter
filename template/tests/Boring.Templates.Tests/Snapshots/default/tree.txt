@@ -1,4 +1,5 @@
 .config/dotnet-tools.json
+.config/restore-tools.sh
 .editorconfig
 .gitattributes
 .github/dependabot.yml
@@ -87,6 +88,7 @@ src/BuildingBlocks/Acme.Shop.SharedKernel/Errors.cs
 src/BuildingBlocks/Acme.Shop.SharedKernel/IntegrationEvents.cs
 src/BuildingBlocks/Acme.Shop.SharedKernel/PersonalData.cs
 src/Hosts/Acme.Shop.Api/Acme.Shop.Api.csproj
+src/Hosts/Acme.Shop.Api/ApiHost.cs
 src/Hosts/Acme.Shop.Api/Program.cs
 src/Hosts/Acme.Shop.Api/Properties/launchSettings.json
 src/Hosts/Acme.Shop.Api/appsettings.Dev.json
@@ -119,6 +121,7 @@ src/Hosts/Acme.Shop.AppHost/Properties/launchSettings.json
 src/Hosts/Acme.Shop.AppHost/appsettings.json
 src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj
 src/Hosts/Acme.Shop.MigrationService/MigrationRunner.cs
+src/Hosts/Acme.Shop.MigrationService/MigrationServiceHost.cs
 src/Hosts/Acme.Shop.MigrationService/Program.cs
 src/Hosts/Acme.Shop.MigrationService/Properties/launchSettings.json
 src/Hosts/Acme.Shop.MigrationService/appsettings.Dev.json
@@ -133,6 +136,7 @@ src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj
 src/Hosts/Acme.Shop.Worker/Jobs/WorkerJobs.cs
 src/Hosts/Acme.Shop.Worker/Program.cs
 src/Hosts/Acme.Shop.Worker/Properties/launchSettings.json
+src/Hosts/Acme.Shop.Worker/WorkerHost.cs
 src/Hosts/Acme.Shop.Worker/Workflows/WorkflowsRegistration.cs
 src/Hosts/Acme.Shop.Worker/appsettings.Dev.json
 src/Hosts/Acme.Shop.Worker/appsettings.Development.json
@@ -223,6 +227,7 @@ tests/Acme.Shop.ArchitectureTests/DependencyRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/EndpointRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/RegistrationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/SolutionAssemblies.cs
+tests/Acme.Shop.ArchitectureTests/TestHosts.cs
 tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/IntegrationEventCompositionTests.cs
@@ -246,7 +251,6 @@ tests/Acme.Shop.Testing/Acme.Shop.Testing.csproj
 tests/Acme.Shop.Testing/ApiFactory.cs
 tests/Acme.Shop.Testing/AppHostSettings.cs
 tests/Acme.Shop.Testing/AuthorizationMatrix.cs
-tests/Acme.Shop.Testing/HostCapture.cs
 tests/Acme.Shop.Testing/HttpAssert.cs
 tests/Acme.Shop.Testing/MetricTagRecorder.cs
 tests/Acme.Shop.Testing/SqlServerFixture.cs

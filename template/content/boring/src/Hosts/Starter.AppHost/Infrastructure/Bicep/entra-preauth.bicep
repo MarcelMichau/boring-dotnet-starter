@@ -9,7 +9,7 @@ param scopes string
 param docsClientId string
 
 var apiUniqueName = '${appName}-api-${environmentName}'
-var scopeList = filter(json(scopes), s => !empty(s))
+var scopeList = json(scopes)
 
 resource api 'Microsoft.Graph/applications@v1.0' = {
   uniqueName: apiUniqueName
@@ -20,7 +20,7 @@ resource api 'Microsoft.Graph/applications@v1.0' = {
     preAuthorizedApplications: [
       {
         appId: docsClientId
-        delegatedPermissionIds: map(scopeList, s => s.id)
+        delegatedPermissionIds: [for s in scopeList: s.id]
       }
     ]
   }

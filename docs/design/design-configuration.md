@@ -60,7 +60,7 @@ Overlays are named after the app environment (`Development`, `Testing`, `Dev`, `
 **Flow**
 1. `SharedSettings.For(configuration, environment)` in `Starter.ServiceDefaults` takes the base values, applies the environment's overlay, and flattens the result like configuration keys (`Section:Key`, arrays as `Section:0`).
 2. The AppHost calls it with `profile.AppEnvironment` and sets each key as an environment variable (`Orders__ExpireUnpaidAfter`) on the API, the Worker, the MigrationService and every job (`Compute.WithSharedSettings`), locally and in Azure.
-3. `Starter.Testing` links the AppHost's `appsettings.json` into the test output and calls the same function: `ApiFactory` with `Testing`, `HostCapture` with the environment under test. The Dev and Prod startup tests therefore validate exactly what Azure gets. System tests run the real AppHost, which forwards them itself.
+3. `Starter.Testing` links the AppHost's `appsettings.json` into the test output. `ApiFactory` loads the shared settings for `Testing`, and the architecture tests' `TestHosts` helper loads the shared settings for the environment under test. The Dev and Prod startup tests therefore validate exactly what Azure gets. System tests run the real AppHost, which forwards them itself.
 
 **What this gives up:** a host started without the AppHost (`dotnet run` on the API alone, or its image by hand) has no shared settings, and `ValidateOnStart` names the missing ones. The values are visible on each container app in the portal, which is fine: secrets never go here.
 

@@ -8,7 +8,6 @@ using Starter.Messaging;
 using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
-using Starter.Testing;
 using Starter.Platform.Jobs;
 
 namespace Starter.ArchitectureTests;
@@ -61,57 +60,85 @@ public sealed partial class ConventionRuleTests
     }
 
     [TestMethod]
-    public void OptionsClasses_AreValidatedOnStart()
+    public async Task OptionsClasses_AreValidatedOnStart()
     {
-        using var api = new ApiFactory();
-        using var worker = HostCapture.Build(HostAssembly("Worker"), FakeWiring);
-        using var migrations = HostCapture.Build(HostAssembly("MigrationService"), FakeWiring);
-        var jobNames = PlatformJobs.Compose(ModuleCatalog.All).Keys;
-        var jobs = jobNames.Select(job => HostCapture.Build(HostAssembly("Worker"), FakeWiring, arguments: ["job", job])).ToList();
-        IServiceProvider[] hosts = [api.Services, worker.Services, migrations.Services, .. jobs.Select(job => job.Services)];
-
-        var validatedOnStart = hosts.SelectMany(ValidatedOnStart).ToHashSet();
-        Assert.Contains(typeof(Starter.Platform.ApiOptions), validatedOnStart, "The ValidateOnStart probe no longer works; this rule would pass vacuously.");
-
-        var violations = SolutionAssemblies.Layers.Keys
+        var options = SolutionAssemblies.Layers.Keys
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsClass && type.Name.EndsWith("Options", StringComparison.Ordinal)
                            && type.GetField("SectionName", BindingFlags.Public | BindingFlags.Static) is not null)
-            .SelectMany(type => (string[])[
-                .. hosts.Any(host => host.GetService(typeof(IValidateOptions<>).MakeGenericType(type)) is not null) ? [] : new[] { $"{type.FullName} has no registered IValidateOptions<> ([OptionsValidator])" },
-                .. validatedOnStart.Contains(type) ? [] : new[] { $"{type.FullName} is not validated on start (.ValidateOnStart())" },
-            ])
             .ToList();
 
-        foreach (var job in jobs)
+        Assert.Contains(typeof(Starter.Platform.ApiOptions), options);
+        var configured = new HashSet<Type>();
+        var violations = new List<string>();
+        (string Host, string? Job)[] hosts =
+        [
+            .. TestHosts.Names.Select(host => (host, (string?)null)),
+            .. PlatformJobs.Compose(ModuleCatalog.All).Keys.Select(job => ("Worker", (string?)job)),
+        ];
+
+        foreach (var (hostName, job) in hosts)
         {
-            job.Dispose();
+            var composition = job is null ? hostName : $"{hostName} job {job}";
+            var validators = new List<StartupValidationProbe>();
+            using var host = TestHosts.Build(hostName, job: job, configure: services =>
+            {
+                var serviceTypes = services.Select(service => service.ServiceType).ToHashSet();
+                foreach (var type in options)
+                {
+                    if (!serviceTypes.Contains(typeof(IConfigureOptions<>).MakeGenericType(type)))
+                    {
+                        continue;
+                    }
+
+                    configured.Add(type);
+                    var contract = typeof(IValidateOptions<>).MakeGenericType(type);
+                    if (!serviceTypes.Contains(contract))
+                    {
+                        violations.Add($"{type.FullName} has no registered IValidateOptions<> in {composition} ([OptionsValidator])");
+                        continue;
+                    }
+
+                    var probe = (StartupValidationProbe)Activator.CreateInstance(typeof(StartupValidationProbe<>).MakeGenericType(type))!;
+                    services.AddSingleton(contract, probe);
+                    validators.Add(probe);
+                }
+            });
+
+            if (host.Services.GetService<IAsyncStartupValidator>() is { } startup)
+            {
+                await startup.ValidateAsync(TestContext.CancellationToken);
+            }
+
+            violations.AddRange(validators.Where(probe => !probe.DefaultValidated)
+                .Select(probe => $"{probe.OptionsType.FullName} is not validated on start for the default instance in {composition} (.ValidateOnStart())"));
         }
 
+        violations.AddRange(options.Except(configured)
+            .Select(type => $"{type.FullName} has no registered options configuration in any host or job"));
         DependencyRuleTests.AssertNoViolations(violations, "Every options class is validated on start (rule 15).");
     }
 
-    private static readonly Dictionary<string, string?> FakeWiring = new()
+    public TestContext TestContext { get; set; } = null!;
+
+    private abstract class StartupValidationProbe
     {
-        ["ConnectionStrings:app-db"] = "Server=localhost;Database=unused;Integrated Security=false;User ID=sa;Password=unused;TrustServerCertificate=true",
-        ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=unused;SharedAccessKey=unused;UseDevelopmentEmulator=true",
-        //#if (workflows)
-        ["ConnectionStrings:workflows"] = "Endpoint=http://localhost:8080;Authentication=None;TaskHub=workflows",
-        //#endif
-    };
+        protected HashSet<string?> ValidatedNames { get; } = new(StringComparer.Ordinal);
 
-    private static Assembly HostAssembly(string host) => SolutionAssemblies.InLayer(Layer.Host).Single(a => SolutionAssemblies.NameOf(a) == $"{SolutionAssemblies.RootNamespace}.{host}");
+        public abstract Type OptionsType { get; }
 
-    private static HashSet<Type> ValidatedOnStart(IServiceProvider services)
+        public bool DefaultValidated => ValidatedNames.Contains(Options.DefaultName);
+    }
+
+    private sealed class StartupValidationProbe<TOptions> : StartupValidationProbe, IValidateOptions<TOptions> where TOptions : class
     {
-        var startupOptions = typeof(IValidateOptions<>).Assembly.GetType("Microsoft.Extensions.Options.StartupValidatorOptions", throwOnError: true)!;
-        var types = services.GetServices(typeof(IConfigureOptions<>).MakeGenericType(startupOptions))
-            .SelectMany(configure => configure!.GetType().GetGenericArguments())
-            .Where(argument => argument.IsGenericType && argument.GetGenericTypeDefinition() == typeof(IOptionsMonitor<>))
-            .Select(argument => argument.GetGenericArguments()[0])
-            .ToHashSet();
+        public override Type OptionsType => typeof(TOptions);
 
-        return types;
+        public ValidateOptionsResult Validate(string? name, TOptions options)
+        {
+            ValidatedNames.Add(name);
+            return ValidateOptionsResult.Skip;
+        }
     }
 
     // Rule 18 (names): our ActivitySources and Meters are named Starter.* (or the host's application name, which is

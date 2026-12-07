@@ -1,20 +1,9 @@
-using Starter.Messaging;
+using Starter.Api;
 using Starter.Modules;
 using Starter.Platform;
 using Starter.Platform.Features;
 
-var builder = WebApplication.CreateBuilder(args);
-
-builder.AddServiceDefaults();
-builder.AddApiPlatform();
-builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
-
-foreach (var module in ModuleCatalog.All)
-{
-    module.AddApi(builder);
-}
-
-var app = builder.Build();
+var app = ApiHost.CreateBuilder(args).Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

@@ -46,7 +46,7 @@ public static class RuntimeSettings
             services.GetRequiredService<RuntimeSettingsMetrics>(),
             services.GetRequiredService<ILogger<RuntimeOptions<TOptions>>>()));
 
-        builder.Services.AddHostedService(services => new RuntimeOptionsActivator<TOptions>(services.GetRequiredService<IRuntimeOptions<TOptions>>()));
+        builder.Services.AddHostedService<RuntimeOptionsActivator<TOptions>>();
         return builder;
     }
 }
@@ -130,13 +130,23 @@ internal sealed partial class RuntimeOptions<TOptions> : IRuntimeOptions<TOption
     private static partial void LogRejected(ILogger logger, string section, string optionsType, string errors);
 }
 
-#pragma warning disable CS9113
-internal sealed class RuntimeOptionsActivator<TOptions>(IRuntimeOptions<TOptions> activated) : IHostedService where TOptions : class
-#pragma warning restore CS9113
+internal sealed class RuntimeOptionsActivator<TOptions>(IServiceProvider services) : IHostedLifecycleService where TOptions : class
 {
+    public Task StartingAsync(CancellationToken cancellationToken)
+    {
+        _ = services.GetRequiredService<IRuntimeOptions<TOptions>>();
+        return Task.CompletedTask;
+    }
+
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 internal sealed class RuntimeSettingsMetrics

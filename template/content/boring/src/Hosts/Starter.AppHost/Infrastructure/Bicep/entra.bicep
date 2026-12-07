@@ -15,9 +15,9 @@ param containerAppsDomain string = ''
 var apiUniqueName = '${appName}-api-${environmentName}'
 var docsUniqueName = '${appName}-docs-${environmentName}'
 var deployDocsClient = !empty(apiAppName)
-var permissionList = filter(json(empty(permissions) ? '[]' : permissions), p => !empty(p))
+var permissionList = json(permissions)
 
-var scopes = map(permissionList, p => {
+var scopes = [for p in permissionList: {
   id: guid(apiUniqueName, 'scope', p.scope)
   value: p.scope
   type: 'User'
@@ -26,15 +26,15 @@ var scopes = map(permissionList, p => {
   adminConsentDescription: 'Allows ${p.scope} on behalf of the signed-in user.'
   userConsentDisplayName: p.scope
   userConsentDescription: 'Allows ${p.scope} on your behalf.'
-})
-var appRoles = map(permissionList, p => {
+}]
+var appRoles = [for p in permissionList: {
   id: guid(apiUniqueName, 'role', p.appRole)
   value: p.appRole
   displayName: p.appRole
   description: 'Allows ${p.scope} for a service.'
   allowedMemberTypes: ['Application']
   isEnabled: true
-})
+}]
 
 resource api 'Microsoft.Graph/applications@v1.0' = {
   uniqueName: apiUniqueName

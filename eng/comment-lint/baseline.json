@@ -149,11 +149,6 @@
     "4e63d6e32266922fbb8bdb672f5d81bbcb5e45ba4745061ba4897a4170371151": 1,
     "a4855af57156f323577b7281d6bfc0dbe28c66245ac3f21482e8cfe871aea1ac": 1
   },
-  "template/content/boring/tests/Starter.Testing/HostCapture.cs": {
-    "213235418f1a40a476dc46c056be363dbd300945c4c0e56971fe396d1f38e332": 1,
-    "6b6fc14207e4d9949ba8a41d778a2f013898ed66b586f6d3aa79d628e17aec17": 1,
-    "748e8fa8f8ab4fc779e5b3b03814c4604690077fa066555a19f2b089137903ad": 1
-  },
   "template/content/boring/tests/Starter.Testing/SqlServerFixture.cs": {
     "3d971cb78e8828ee0fda18642d53408994c29560013f072b4e21bc2e85740818": 1,
     "cb150bb9161b2df930dcdd1568c52c0449b3d520c1345fcb6b2aecc762b5b582": 1

@@ -32,6 +32,30 @@ function Get-PlaceholderValue([string] $name, [string] $type) {
     }
 }
 
+function Set-EmptyEntraPermissionLists($arm) {
+    $entra = $arm.resources | Where-Object { $_.type -eq 'Microsoft.Resources/deployments' -and $_.name -eq 'entra' }
+    if ($entra.properties.parameters.permissions.value -notin @('[]', '[[]')) {
+        return $false
+    }
+
+    $entra.properties.template.variables.permissionList = @()
+    $preauth = $arm.resources | Where-Object { $_.type -eq 'Microsoft.Resources/deployments' -and $_.name -eq 'entra-preauth' }
+    if ($preauth) {
+        $preauth.properties.template.variables.scopeList = @()
+    }
+    return $true
+}
+
+function Add-InlineNetworkSecurityRules($nsg) {
+    $children = @($nsg.resources | Where-Object type -eq 'Microsoft.Network/networkSecurityGroups/securityRules' |
+        ForEach-Object { [pscustomobject]@{ name = $_.name.Split('/')[-1]; properties = $_.properties } })
+    if ($children.Count -eq 0) { return }
+
+    if ($null -eq $nsg.properties) { $nsg | Add-Member -NotePropertyName properties -NotePropertyValue ([pscustomobject]@{}) -Force }
+    $inline = @($nsg.properties.securityRules | Where-Object { $_ })
+    $nsg.properties | Add-Member -NotePropertyName securityRules -NotePropertyValue @($inline + $children) -Force
+}
+
 $main = Join-Path $PublishPath 'main.bicep'
 $referenced = Select-String -Path $main -Pattern "^module \w+ '([^']+)'" | ForEach-Object { (Resolve-Path (Join-Path $PublishPath $_.Matches[0].Groups[1].Value)).Path }
 $templates = @((Resolve-Path $main).Path) + @(Get-ChildItem $PublishPath -Recurse -Filter *.bicep | Where-Object { $_.Directory.FullName -ne (Resolve-Path $PublishPath).Path -and $_.FullName -notin $referenced } | ForEach-Object FullName)
@@ -42,8 +66,13 @@ $objects = foreach ($template in $templates) {
     az bicep build --file $template --outfile $json --only-show-errors
     if ($LASTEXITCODE -ne 0) { throw "bicep build failed for $template" }
 
+    $arm = Get-Content $json -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+    if (Set-EmptyEntraPermissionLists $arm) {
+        $arm | ConvertTo-Json -Depth 100 | Set-Content $json
+    }
+
     $parameters = @{}
-    $declared = (Get-Content $json -Raw | ConvertFrom-Json -AsHashtable).parameters
+    $declared = $arm.parameters
     foreach ($key in $declared.Keys | Where-Object { -not $declared[$_].ContainsKey('defaultValue') }) {
         $parameters[$key] = @{ value = Get-PlaceholderValue $key $declared[$key].type }
     }
@@ -56,11 +85,7 @@ $objects = foreach ($template in $templates) {
 }
 
 foreach ($nsg in $objects | Where-Object type -eq 'Microsoft.Network/networkSecurityGroups') {
-    $children = @($nsg.resources | Where-Object type -eq 'Microsoft.Network/networkSecurityGroups/securityRules' |
-        ForEach-Object { [pscustomobject]@{ name = $_.name.Split('/')[-1]; properties = $_.properties } })
-    if ($null -eq $nsg.properties) { $nsg | Add-Member -NotePropertyName properties -NotePropertyValue ([pscustomobject]@{}) -Force }
-    $inline = @($nsg.properties.securityRules | Where-Object { $_ })
-    $nsg.properties | Add-Member -NotePropertyName securityRules -NotePropertyValue @($inline + $children) -Force
+    Add-InlineNetworkSecurityRules $nsg
 }
 
 Write-Host "Analysing $($objects.Count) resources from $($templates.Count) templates for $Environment"

@@ -22,11 +22,14 @@ internal static class Data
             sql.WithAdminDeploymentScriptSubnet(network.DeploymentScripts);
             network.PrivateEndpoints.AddPrivateEndpoint(sql);
 
-            var scriptStorage = builder.Resources.OfType<AzureStorageResource>().SingleOrDefault(resource => resource.Name == $"{sql.Resource.Name}-store")
-                ?? throw new InvalidOperationException("Aspire didn't create the SQL deployment script storage account where expected.");
-            builder.CreateResourceBuilder(scriptStorage)
+            var scriptStorage = builder.AddAzureStorage("sqlstore")
                 .ConfigureInfrastructure(infra =>
-                    infra.GetProvisionableResources().OfType<StorageAccount>().Single().AllowBlobPublicAccess = false);
+                {
+                    var account = infra.GetProvisionableResources().OfType<StorageAccount>().Single();
+                    account.AllowBlobPublicAccess = false;
+                    account.PublicNetworkAccess = StoragePublicNetworkAccess.Disabled;
+                });
+            sql.WithAdminDeploymentScriptStorage(scriptStorage);
         }
 
         sql.ConfigureInfrastructure(infra =>

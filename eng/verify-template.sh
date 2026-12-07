@@ -25,7 +25,6 @@ add_modules() {
   local name_of_case="$1"; shift
   local modules=("$@")
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
-  if [ "$name_of_case" = orders-modules ]; then add_billing_consumer || return 1; fi
   dotnet new install ./templates/module > module-install.log 2>&1 || { cat module-install.log; return 1; }
   for spec in "${modules[@]}"; do
     local name="${spec%%:*}" extra=()
@@ -37,6 +36,7 @@ add_modules() {
     python3 "$REPO/eng/register-module.py" . Acme.Shop "$name" || return 1
   done
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1
+  if [ "$name_of_case" = orders-modules ]; then add_billing_consumer || return 1; fi
   # The hosts' lock files gain the new projects, as on a developer's machine (CI=true restores in locked mode).
   dotnet restore Acme.Shop.slnx -p:RestoreLockedMode=false -v q > module-restore.log 2>&1 || { tail -20 module-restore.log; return 1; }
   dotnet build Acme.Shop.slnx -v q > module-build.log 2>&1 || { grep -E " error " module-build.log | sort -u | head -20; return 1; }
@@ -72,15 +72,32 @@ PY
 
 check_missing_registration() {
   local name="$1"
-  local file="src/Modules/Acme.Shop.Modules/ModuleCatalog.cs" probe="new Acme.Shop.$name.${name}Module(),"
-  cp "$file" "$file.bak"
-  grep -vF "$probe" "$file.bak" > "$file"
-  if dotnet test --project tests/Acme.Shop.ArchitectureTests > missing.log 2>&1; then
-    echo "--- removing '$probe' from $file did not fail the architecture tests"; mv "$file.bak" "$file"; return 1
-  fi
-  grep -F "isn't in ModuleCatalog.All" missing.log | head -1 | sed 's/^ *- */--- missing line caught: /' | cut -c1-170
-  mv "$file.bak" "$file"; touch "$file"
-  dotnet build Acme.Shop.slnx -v q > /dev/null 2>&1
+  local file="src/Modules/Acme.Shop.Modules/ModuleCatalog.cs"
+  local module="Acme.Shop.$name.${name}Module"
+  local probe="new $module(),"
+  (
+    local backup
+    backup=$(mktemp "${file}.XXXXXX") || exit 1
+    cp -p "$file" "$backup" || exit 1
+    trap 'mv -f "$backup" "$file" && touch "$file" || exit 1' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if [ "$(grep -cF "$probe" "$backup")" != 1 ]; then
+      echo "--- expected exactly one '$probe' in $file"
+      exit 1
+    fi
+    grep -vF "$probe" "$backup" > "$file" || exit 1
+    if dotnet test --project tests/Acme.Shop.ArchitectureTests -- --filter 'FullyQualifiedName~ModuleCatalog_ListsEveryModule_ExactlyOnce' > missing.log 2>&1; then
+      echo "--- removing '$probe' did not fail the module catalog test"
+      exit 1
+    fi
+    if ! grep -F -- "- $module isn't in ModuleCatalog.All." missing.log; then
+      echo "--- expected the missing registration diagnostic for $module"
+      cat missing.log
+      exit 1
+    fi
+  ) || return 1
+  dotnet build Acme.Shop.slnx -v q > missing-rebuild.log 2>&1 || { tail -20 missing-rebuild.log; return 1; }
 }
 
 check_infra() {
@@ -136,7 +153,7 @@ run_case() {
     if dotnet build "$s" -v q > script.log 2>&1; then printf '%s ok (%s); ' "$s" "$(file -b "$s" | sed 's/, ASCII text//')"; else cat script.log; return 1; fi
   done; echo
   local fake="--subscription 00000000-0000-0000-0000-000000000001 --tenant 00000000-0000-0000-0000-000000000002"
-  dotnet tool restore > tools.log 2>&1 || dotnet tool restore > tools.log 2>&1 || { cat tools.log; return 1; }
+  bash .config/restore-tools.sh > tools.log 2>&1 || { cat tools.log; return 1; }
   dotnet scripts/bootstrap.cs -- --environment dev $fake --location westeurope --oidc-subject repo:acme/shop:environment:dev --what-if > bootstrap.log 2>&1 \
     && grep -E "roles the AppHost grants|What-if" bootstrap.log | cut -c1-90 || { cat bootstrap.log; return 1; }
   dotnet scripts/teardown.cs -- --environment prod $fake --what-if > teardown.log 2>&1 && grep -E "What-if" teardown.log || { cat teardown.log; return 1; }

@@ -17,4 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Starter.Modules\Starter.Modules.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Starter.ArchitectureTests" />
+  </ItemGroup>
 </Project>

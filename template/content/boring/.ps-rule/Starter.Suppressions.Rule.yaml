@@ -69,7 +69,7 @@ spec:
     - Azure.Storage.ContainerSoftDelete
   if:
     field: tags.aspire-resource-name
-    equals: sql-store
+    equals: sqlstore
 
 ---
 # Synopsis: Documented dev differences (design-environments.md #1 and #6): an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.

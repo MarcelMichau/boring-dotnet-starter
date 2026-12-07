@@ -10,4 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Acme.Shop.Modules\Acme.Shop.Modules.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Acme.Shop.ArchitectureTests" />
+  </ItemGroup>
 </Project>

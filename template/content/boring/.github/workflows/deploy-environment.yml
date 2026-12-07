@@ -34,7 +34,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: dotnet tool restore || dotnet tool restore
+        run: bash .config/restore-tools.sh
       - uses: azure/login@v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}

@@ -1,20 +1,9 @@
-using Acme.Shop.Messaging;
+using Acme.Shop.Api;
 using Acme.Shop.Modules;
 using Acme.Shop.Platform;
 using Acme.Shop.Platform.Features;
 
-var builder = WebApplication.CreateBuilder(args);
-
-builder.AddServiceDefaults();
-builder.AddApiPlatform();
-builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
-
-foreach (var module in ModuleCatalog.All)
-{
-    module.AddApi(builder);
-}
-
-var app = builder.Build();
+var app = ApiHost.CreateBuilder(args).Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
