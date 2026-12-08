@@ -105,6 +105,13 @@ check_infra() {
   for env in dev prod; do
     dotnet aspire publish --environment "$env" --output-path "artifacts/publish/$env" --non-interactive > "publish-$env.log" 2>&1 || { tail -20 "publish-$env.log"; return 1; }
   done
+  local host
+  for host in Api Worker MigrationService; do
+    CI=true dotnet publish "src/Hosts/Acme.Shop.$host" --os linux --arch x64 -c Release -t:PublishContainer \
+      -p:ContainerArchiveOutputPath="$PWD/artifacts/images/$host.tar.gz" > "image-$host.log" 2>&1 \
+      || { grep -E "error" "image-$host.log" | sort -u | head -20; return 1; }
+  done
+  echo "--- linux-x64 images built in locked mode (Api, Worker, MigrationService)"
   if [ -f .ps-rule/analyse.ps1 ]; then
     for env in dev prod; do
       pwsh -NoProfile -File .ps-rule/analyse.ps1 -Environment "$env" -PublishPath "artifacts/publish/$env" -SarifPath "artifacts/ps-rule/$env.sarif" > "psrule-$env.log" 2>&1 \

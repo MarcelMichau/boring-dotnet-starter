@@ -100,13 +100,7 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Step($"2. Deploy identity {plan.IdentityName} and its federated credential");
     var identity = (await group.GetUserAssignedIdentities().CreateOrUpdateAsync(WaitUntil.Completed, plan.IdentityName,
         new UserAssignedIdentityData(new AzureLocation(plan.Location)), cancellationToken)).Value;
-    var credentialData = new FederatedIdentityCredentialData
-    {
-        IssuerUri = new Uri("https://token.actions.githubusercontent.com"),
-        Subject = subject,
-        Audiences = { "api://AzureADTokenExchange" },
-    };
-    await identity.GetFederatedIdentityCredentials().CreateOrUpdateAsync(WaitUntil.Completed, "github", credentialData, cancellationToken);
+    await Arm.PutFederatedCredentialAsync(credential, identity.Id, subject, cancellationToken);
     var principalId = identity.Data.PrincipalId!.Value;
     var clientId = identity.Data.ClientId!.Value;
     Out.Detail($"client ID {clientId}, principal ID {principalId}");
@@ -323,6 +317,27 @@ static class Arm
         }
     }
 
+    public const string GitHubIssuer = "https://token.actions.githubusercontent.com";
+
+    public static async Task PutFederatedCredentialAsync(TokenCredential credential, ResourceIdentifier identity, string subject, CancellationToken cancellationToken)
+    {
+        var token = await credential.GetTokenAsync(new TokenRequestContext(["https://management.azure.com/.default"]), cancellationToken);
+        using var http = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Put,
+            $"https://management.azure.com{identity}/federatedIdentityCredentials/github?api-version=2023-01-31");
+        request.Headers.Authorization = new("Bearer", token.Token);
+        request.Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            properties = new { issuer = GitHubIssuer, subject, audiences = new[] { "api://AzureADTokenExchange" } },
+        }), Encoding.UTF8, "application/json");
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Creating the federated credential failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        }
+    }
+
     public static async Task<Guid> TenantOfAsync(Guid subscription, CancellationToken cancellationToken)
     {
         using var http = new HttpClient();
@@ -384,7 +399,7 @@ static class Arm
     {
         await foreach (var assignment in group.GetRoleAssignments().GetAllAsync($"principalId eq '{principalId}'", cancellationToken: cancellationToken))
         {
-            if (assignment.Data.Scope == group.Id.ToString() && assignment.Data.RoleDefinitionId.Name.Equals(role, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(assignment.Data.Scope, group.Id.ToString(), StringComparison.OrdinalIgnoreCase) && assignment.Data.RoleDefinitionId.Name.Equals(role, StringComparison.OrdinalIgnoreCase))
             {
                 return assignment;
             }
