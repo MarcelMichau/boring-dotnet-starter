@@ -41,12 +41,12 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | Audit | Business audit trail written in the same transaction, insert-only for the apps, sensitive values never stored | Yes |
 | Observability | OpenTelemetry to the Aspire dashboard locally and to Application Insights in Azure; caller identity on telemetry; log redaction | Yes |
 | | Ten alerts as code, each with a runbook entry | Yes |
-| | Azure Monitor dashboards with Grafana, as code | Partly: deployed in a spike; rendering checked in phase 8 |
+| | Azure Monitor dashboards with Grafana, as code | Partly: deployed in phase 8 and every panel query returns data; visual rendering not yet checked |
 | Azure | Container Apps (workload profiles) in a VNet with private endpoints, the same topology in dev and prod | Yes |
 | | Zone redundancy in prod | Yes |
 | | Chiseled, non-root container images from SDK container publishing | Yes |
 | | `bootstrap.cs` and `teardown.cs`: deploy identity with an OIDC federated credential, constrained RBAC, idempotent, `--what-if` | Yes |
-| CI/CD | GitHub Actions (`--ci github`): build and test on PRs, deploy dev from `main`, prod after approval | Partly: CI runs on GitHub; the first real deploy is in phase 8 |
+| CI/CD | GitHub Actions (`--ci github`): build and test on PRs, deploy dev from `main`, prod after approval | Yes: dev and reviewer-gated prod deployed to Azure in phase 8 |
 | | PSRule for Azure on the generated infrastructure, blocking | Yes |
 | | Smoke tests in the environment after each deploy and every 5 minutes | Yes |
 | | Dependabot, CodeQL and code coverage | Yes |
