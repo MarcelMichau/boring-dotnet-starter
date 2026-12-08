@@ -54,7 +54,7 @@ internal static class Messaging
                 var rule = new Provisioning.ServiceBusRule($"{identifier}_filter")
                 {
                     Parent = parent,
-                    Name = "$Default",
+                    Name = SubscriptionFilterRule,
                     FilterType = Provisioning.ServiceBusFilterType.SqlFilter,
                 };
                 rule.SqlFilter.SqlExpression = subscription.SqlFilter;
@@ -85,7 +85,7 @@ internal static class Messaging
                         },
                         ["Rules"] = new JsonArray(new JsonObject
                         {
-                            ["Name"] = "$Default",
+                            ["Name"] = SubscriptionFilterRule,
                             ["Properties"] = new JsonObject
                             {
                                 ["FilterType"] = "Sql",
@@ -102,7 +102,7 @@ internal static class Messaging
                         s.Topic == topic["Name"]!.GetValue<string>() && s.Name == node!["Name"]!.GetValue<string>());
                     node!["Rules"] = new JsonArray(new JsonObject
                     {
-                        ["Name"] = "$Default",
+                        ["Name"] = SubscriptionFilterRule,
                         ["Properties"] = new JsonObject
                         {
                             ["FilterType"] = "Sql",
@@ -122,6 +122,7 @@ internal static class Messaging
     }
 
     private const string NoSubscribers = "no-subscribers";
+    private const string SubscriptionFilterRule = "subscription-filter";
 
     private static string TopicResourceName(string topic) => $"{topic}-topic";
 

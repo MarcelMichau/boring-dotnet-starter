@@ -129,13 +129,11 @@ A person asks to be forgotten. Their Entra object ID (`oid`) appears in the audi
 and in telemetry as `enduser.id` (data-handling.md).
 
 1. Find their object ID: `az ad user show --id <upn> --query id -o tsv`.
-2. Erase it from every module's audit trail, as the `audit-erase` job (its role may change only the actor columns).
-   The job's arguments are given at start, as `Key=Value` so the Azure CLI doesn't read them as its own options:
+2. Erase it from every module's audit trail, as the `audit-erase` job (its role may change only the actor columns),
+   [started with arguments](#start-a-job-with-arguments):
 
    ```
-   image=$(az containerapp job show -g <rg> -n audit-erase --query "properties.template.containers[0].image" -o tsv)
-   az containerapp job start -g <rg> -n audit-erase --image "$image" --container-name audit-erase \
-     --args job audit-erase "AuditErase:ActorId=<oid>"
+   start_job <rg> audit-erase job audit-erase "AuditErase:ActorId=<oid>"
    ```
 
    The execution's log lists how many values changed per module, never the ID itself. The history of what changed
@@ -148,13 +146,10 @@ and in telemetry as `enduser.id` (data-handling.md).
 Replays one subscription's dead letters to that subscription alone, each as a copy that keeps its original message
 ID, so the consumer's inbox handles it at most once.
 
-1. Dry run, which lists what would be replayed. The job's arguments are given at start, as `Key=Value` so the Azure
-   CLI doesn't read them as its own options (`--subscription` is one):
+1. Dry run, which lists what would be replayed, [started with arguments](#start-a-job-with-arguments):
 
    ```
-   image=$(az containerapp job show -g <rg> -n dlq-replay --query "properties.template.containers[0].image" -o tsv)
-   az containerapp job start -g <rg> -n dlq-replay --image "$image" --container-name dlq-replay \
-     --args job dlq-replay "DeadLetterReplay:Subscription=<topic>/<subscription>" "DeadLetterReplay:DryRun=true"
+   start_job <rg> dlq-replay job dlq-replay "DeadLetterReplay:Subscription=<topic>/<subscription>" "DeadLetterReplay:DryRun=true"
    ```
 
 2. Replay: the same without `DryRun`, optionally narrowed with `DeadLetterReplay:Subject=<subject>`,
@@ -165,6 +160,28 @@ ID, so the consumer's inbox handles it at most once.
 
 Locally, start `dlq-replay` from the Aspire dashboard after setting `DeadLetterReplay__Subscription` on it.
 
+## Start a job with arguments
+
+`audit-erase` and `dlq-replay` take their arguments per execution. Don't pass `--image`/`--args` to
+`az containerapp job start`: that override replaces the job's whole container, so the execution starts without the
+job's environment (identity, connection settings) and exits at once. Start the execution with the job's own container
+and only the arguments changed. The arguments are `Key=Value`, so nothing reads them as an option. In bash with `jq`
+(Azure Cloud Shell has both):
+
+```
+start_job() {
+  local rg=$1 job=$2; shift 2
+  local id container
+  id=$(az containerapp job show -g "$rg" -n "$job" --query id -o tsv)
+  container=$(az containerapp job show -g "$rg" -n "$job" --query "properties.template.containers[0]" -o json)
+  az rest --method post --url "https://management.azure.com$id/start?api-version=2024-03-01" --query name -o tsv \
+    --body "$(jq -n --argjson c "$container" '{containers: [$c | .args = $ARGS.positional]}' --args "$@")"
+}
+```
+
+It prints the execution name. Follow it with
+`az containerapp job execution show -g <rg> -n <job> --job-execution-name <name> --query properties.status`.
+
 ## Runtime settings
 
 Runtime settings are values people change in App Configuration without a deploy. They are unlabelled key-values under
@@ -172,6 +189,18 @@ Runtime settings are values people change in App Configuration without a deploy.
 ops group, from a network connected to the prod VNet). Deployments never write them, and a revision rollback doesn't
 roll them back. A missing key means the code default. The App Configuration audit log (`AACAudit` table) records who
 changed what.
+
+Deployments grant nobody Data Owner. Someone who can assign roles in the environment's resource group grants it once,
+to a group rather than to people:
+
+```
+store=$(az appconfig list -g <rg> --query "[0].id" -o tsv)
+az role assignment create --assignee-object-id <group-object-id> --assignee-principal-type Group \
+  --role "App Configuration Data Owner" --scope "$store"
+```
+
+Data-plane access can take up to about 20 minutes to apply. Until then `az appconfig kv` answers `Forbidden`. Use
+`--auth-mode login` with every `az appconfig kv` and `az appconfig feature` command.
 
 Every runtime setting is listed here. Add a row with each new `*RuntimeOptions` class.
 

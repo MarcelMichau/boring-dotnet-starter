@@ -8,8 +8,10 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Azure;
+using Azure.Core;
 using Azure.Identity;
 using Azure.ResourceManager;
 using Azure.ResourceManager.AppContainers;
@@ -46,7 +48,7 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Step($"Plan for {env} (tenant {tenantId}, subscription {subscriptionId})");
     Out.Detail($"1. delete and purge the Entra app registrations {string.Join(", ", registrations)}");
     Out.Detail($"2. delete the container apps and jobs in {resourceGroup}, then its Container Apps environments");
-    Out.Detail($"3. delete the resource group {resourceGroup} (with the deploy identity)");
+    Out.Detail($"3. delete the resource group {resourceGroup} (with the deploy identity), then purge its soft-deleted Key Vaults unless purge protection keeps them");
 //#if (ci == "github")
     Out.Detail($"4. delete the deploy variables of GitHub Environment '{env}' in {repo ?? "the current repository"}");
 //#endif
@@ -94,9 +96,20 @@ root.SetAction(async (parse, cancellationToken) =>
             await DeleteEnvironmentAsync(group, managedEnvironment.Data.Name, cancellationToken);
         }
 
+        var vaults = new List<(string Name, string Location)>();
+        await foreach (var vault in group.GetGenericResourcesAsync("resourceType eq 'Microsoft.KeyVault/vaults'", cancellationToken: cancellationToken))
+        {
+            vaults.Add((vault.Data.Name, vault.Data.Location.Name));
+        }
+
         Out.Step($"3. Resource group {resourceGroup}");
         await group.DeleteAsync(WaitUntil.Completed, cancellationToken: cancellationToken);
         Out.Detail("deleted");
+
+        foreach (var (name, location) in vaults)
+        {
+            await PurgeVaultAsync(credential, subscriptionId, name, location, cancellationToken);
+        }
     }
 
 //#if (ci == "github")
@@ -182,6 +195,33 @@ static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string nam
     }
 
     throw new TimeoutException($"Container Apps environment {name} still exists after 60 minutes; rerun the teardown.");
+}
+
+static async Task PurgeVaultAsync(TokenCredential credential, Guid subscription, string name, string location, CancellationToken cancellationToken)
+{
+    var token = await credential.GetTokenAsync(new TokenRequestContext(["https://management.azure.com/.default"]), cancellationToken);
+    using var http = new HttpClient();
+    http.DefaultRequestHeaders.Authorization = new("Bearer", token.Token);
+    var deleted = $"https://management.azure.com/subscriptions/{subscription}/providers/Microsoft.KeyVault/locations/{location}/deletedVaults/{name}";
+    using var read = await http.GetAsync($"{deleted}?api-version=2023-07-01", cancellationToken);
+    if (read.StatusCode == HttpStatusCode.NotFound)
+    {
+        Out.Detail($"Key Vault {name}: not soft-deleted");
+        return;
+    }
+
+    read.EnsureSuccessStatusCode();
+    using var body = JsonDocument.Parse(await read.Content.ReadAsStringAsync(cancellationToken));
+    var properties = body.RootElement.GetProperty("properties");
+    if (properties.TryGetProperty("purgeProtectionEnabled", out var protection) && protection.ValueKind == JsonValueKind.True)
+    {
+        Out.Detail($"Key Vault {name}: soft-deleted with purge protection; its name stays reserved until {properties.GetProperty("scheduledPurgeDate").GetString()}");
+        return;
+    }
+
+    using var purge = await http.PostAsync($"{deleted}/purge?api-version=2023-07-01", null, cancellationToken);
+    purge.EnsureSuccessStatusCode();
+    Out.Detail($"Key Vault {name}: purge requested, so a later deploy can reuse the name");
 }
 
 static async Task<Guid> TenantOfAsync(Guid subscription, CancellationToken cancellationToken)
