@@ -19,6 +19,6 @@
 
   <ItemGroup>
     <Content Include="content\**\*"
-             Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**" />
+             Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\artifacts\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**" />
   </ItemGroup>
 </Project>

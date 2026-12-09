@@ -45,7 +45,7 @@ public sealed class ConfigurationRuleTests
         var violations = HostSettingsFiles()
             .Where(file => !allowed.Contains(file.Name, StringComparer.Ordinal))
             .SelectMany(file => Keys(file).Select(key => (Key: key, Where: Relative(file))))
-            .Concat(SharedKeys().Select(shared => (shared.Key, Where: $"the AppHost's {shared.Where}")))
+            .Concat(SharedKeys().Select(shared => shared with { Where = $"the AppHost's {shared.Where}" }))
             .Where(setting => setting.Key.StartsWith(RuntimeSettings.SectionPrefix, StringComparison.OrdinalIgnoreCase))
             .Select(setting => $"{setting.Where} sets {setting.Key}: runtime settings live in App Configuration (people own them); " +
                                "files may only set them in appsettings.Development.json or appsettings.Testing.json")
@@ -59,7 +59,7 @@ public sealed class ConfigurationRuleTests
     {
         var runtimeOptions = SolutionAssemblies.Layers.Keys
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type.IsClass && !type.IsGenericTypeDefinition && type.Name.EndsWith(RuntimeOptionsSuffix, StringComparison.Ordinal))
+            .Where(type => type is { IsClass: true, IsGenericTypeDefinition: false } && type.Name.EndsWith(RuntimeOptionsSuffix, StringComparison.Ordinal))
             .ToList();
 
         var hosts = TestHosts.Names.Select(host => TestHosts.Build(host)).ToList();

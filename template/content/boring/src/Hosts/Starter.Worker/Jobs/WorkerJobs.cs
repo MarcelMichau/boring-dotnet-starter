@@ -9,7 +9,7 @@ namespace Starter.Worker.Jobs;
 
 internal static class WorkerJobs
 {
-    public const int UnknownJob = 2;
+    private const int UnknownJob = 2;
 
     public static async Task<int> RunAsync(string name, string[] args)
     {

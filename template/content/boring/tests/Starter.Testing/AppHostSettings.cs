@@ -5,7 +5,7 @@ namespace Starter.Testing;
 
 public static class AppHostSettings
 {
-    public const string FileName = "Starter.AppHost.appsettings.json";
+    private const string FileName = "Starter.AppHost.appsettings.json";
 
     public static IReadOnlyList<KeyValuePair<string, string>> SharedFor(string environment) =>
         SharedSettings.For(

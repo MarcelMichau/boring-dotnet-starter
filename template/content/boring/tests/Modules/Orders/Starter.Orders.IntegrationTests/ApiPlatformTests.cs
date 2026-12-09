@@ -59,17 +59,15 @@ public sealed class ApiPlatformTests
     {
         var caller = ApiFactory.NewObjectId();
         var tagged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var listener = new ActivityListener
+        using var listener = new ActivityListener();
+        listener.ShouldListenTo = source => source.Name == "Microsoft.AspNetCore";
+        listener.Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded;
+        listener.ActivityStopped = activity =>
         {
-            ShouldListenTo = source => source.Name == "Microsoft.AspNetCore",
-            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity =>
+            if (activity.GetTagItem("enduser.id") as string == caller)
             {
-                if (activity.GetTagItem("enduser.id") as string == caller)
-                {
-                    tagged.TrySetResult();
-                }
-            },
+                tagged.TrySetResult();
+            }
         };
         ActivitySource.AddActivityListener(listener);
         using var client = OrdersApi.Api.CreateUserClientAs(caller, OrdersPermissions.Read);
@@ -84,7 +82,7 @@ public sealed class ApiPlatformTests
     public async Task AnyEndpoint_AuthenticatedCaller_LogsCarryEnduserId()
     {
         var caller = ApiFactory.NewObjectId();
-        using var api = OrdersApi.Api.WithWebHostBuilder(host => host.ConfigureLogging(logging =>
+        await using var api = OrdersApi.Api.WithWebHostBuilder(host => host.ConfigureLogging(logging =>
             logging.AddFakeLogging().AddFilter<FakeLoggerProvider>(null, LogLevel.Information)));   // Testing's default is Warning
         using var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.ForUser(caller, OrdersPermissions.Read));

@@ -52,18 +52,14 @@ public sealed class SharedSettingsTests
     }
 
     [TestMethod]
-    public void For_NoSection_NoSettings()
-    {
+    public void For_NoSection_NoSettings() =>
         Assert.IsEmpty(SharedSettings.For(Configuration("""{ "Logging": {} }"""), "Dev"));
-    }
 
     [TestMethod]
     [DataRow("AzureMonitor:SamplingRatio", "AzureMonitor__SamplingRatio")]
     [DataRow("Orders:Recipients:0", "Orders__Recipients__0")]
-    public void EnvironmentVariableName_ConfigurationKey_DoubleUnderscores(string key, string expected)
-    {
+    public void EnvironmentVariableName_ConfigurationKey_DoubleUnderscores(string key, string expected) =>
         Assert.AreEqual(expected, SharedSettings.EnvironmentVariableName(key));
-    }
 
     [TestMethod]
     public void EnvironmentVariables_ReadBackByAHost_SameKeyValues()

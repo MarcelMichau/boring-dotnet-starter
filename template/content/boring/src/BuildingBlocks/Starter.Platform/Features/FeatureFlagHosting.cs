@@ -27,11 +27,8 @@ public static class FeatureFlagHosting
         return builder;
     }
 
-    internal static IHostApplicationBuilder AddApiFeatureFlags(this IHostApplicationBuilder builder)
-    {
+    internal static void AddApiFeatureFlags(this IHostApplicationBuilder builder) =>
         builder.Services.AddFeatureManagement().WithTargeting<EntraTargetingContextAccessor>();
-        return builder;
-    }
 
     public static IApplicationBuilder UseAppConfigurationRefresh(this IApplicationBuilder app)
     {

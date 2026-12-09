@@ -15,7 +15,7 @@ Agents working in this repository follow [AGENTS.md](../AGENTS.md); the rules th
 | `docs/spikes/` | The spike plan and one result file per spike. |
 | `spikes/` | Throwaway code for each spike. |
 | `eng/` | Verification scripts. |
-| `.github/workflows/template-ci.yml` | Template CI: the snapshot tests, and `eng/verify-template.sh` for each case with PSRule and actionlint. |
+| `.github/workflows/template-ci.yml` | Template CI runs snapshot tests, ReSharper InspectCode, and `eng/verify-template.sh` for each case with PSRule and actionlint. |
 
 ## Working on the template
 
@@ -32,6 +32,10 @@ Before committing, run:
   - Template CI runs one case per job.
 - `dotnet test --project template/tests/Boring.Templates.Tests`. It compares the generated file tree, and the files the switches shape, with `Snapshots/`. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.
 - `eng/negative-checks.sh template/content/boring Starter`. It breaks each guard rail in turn (architecture rules, analyzers, settings rules), checks that the build or tests fail, and then restores the tree. Run it against a generated solution by passing that solution's directory and name.
+
+## Code quality
+
+Run the [InspectCode command in the template README](../template/content/boring/README.md#code-quality) from `template/content/boring/` to inspect `Starter.slnx`. Template CI attaches the HTML report as the `resharper-inspectcode` artifact. Findings are advisory so they can be reviewed and fixed incrementally.
 
 ## Source comments
 

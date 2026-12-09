@@ -1,19 +1,12 @@
 namespace Starter.Orders.Domain;
 
-internal sealed class OrderLine
+internal sealed class OrderLine(string sku, int quantity, decimal unitPrice)
 {
-    public OrderLine(string sku, int quantity, decimal unitPrice)
-    {
-        Sku = sku;
-        Quantity = quantity;
-        UnitPrice = unitPrice;
-    }
+    public string Sku { get; private set; } = sku;
 
-    public string Sku { get; private set; }
+    public int Quantity { get; private set; } = quantity;
 
-    public int Quantity { get; private set; }
-
-    public decimal UnitPrice { get; private set; }
+    public decimal UnitPrice { get; private set; } = unitPrice;
 
     public decimal LineTotal => Quantity * UnitPrice;
 }

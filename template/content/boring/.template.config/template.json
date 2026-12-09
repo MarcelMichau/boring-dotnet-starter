@@ -52,6 +52,7 @@
         "**/[Oo]bj/**",
         ".template.config/**/*",
         "**/TestResults/**",
+        "**/artifacts/**",
         "**/*.filelist",
         "**/*.user",
         "**/*.lock.json",

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Starter.Modularity.Idempotency;
 using Starter.Orders.Contracts;
 using Starter.Testing;

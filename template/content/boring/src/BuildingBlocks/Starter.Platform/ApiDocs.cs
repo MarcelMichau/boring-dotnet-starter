@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
-using Starter.Platform.Idempotency;
 using Starter.Modularity.Idempotency;
 using Starter.Modularity;
 

@@ -3,7 +3,6 @@ using Aspire.Hosting.Dotnet;
 using Azure.Provisioning.AppConfiguration;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.ServiceBus;
-using Microsoft.Extensions.Hosting;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
 using Starter.Platform.Jobs;

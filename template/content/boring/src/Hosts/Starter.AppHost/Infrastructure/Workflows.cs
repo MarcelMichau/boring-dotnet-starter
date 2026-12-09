@@ -8,7 +8,7 @@ internal sealed record WorkflowsBackend(
 
 internal static class Workflows
 {
-    public const string ConnectionName = "workflows";
+    private const string ConnectionName = "workflows";
 
     public static WorkflowsBackend AddWorkflows(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network)
     {
@@ -32,23 +32,24 @@ internal static class Workflows
         return new WorkflowsBackend(null, scheduler);
     }
 
-    public static IResourceBuilder<T> WithWorkflows<T>(
+    public static void WithWorkflows<T>(
         this IResourceBuilder<T> worker, WorkflowsBackend backend, IResourceBuilder<AzureUserAssignedIdentityResource>? identity)
         where T : IResourceWithEnvironment, IResourceWithWaitSupport
     {
         ArgumentNullException.ThrowIfNull(backend);
         if (backend.Emulator is { } emulator)
         {
-            return worker.WithReference(emulator).WaitFor(emulator);
+            worker.WithReference(emulator).WaitFor(emulator);
+            return;
         }
 
         if (backend.Azure is not { } scheduler || identity is null)
         {
-            return worker;
+            return;
         }
 
         scheduler.WithParameter("workerPrincipalId", identity.Resource.PrincipalId);
-        return worker.WithEnvironment($"ConnectionStrings__{ConnectionName}", ReferenceExpression.Create(
+        worker.WithEnvironment($"ConnectionStrings__{ConnectionName}", ReferenceExpression.Create(
             $"Endpoint={scheduler.GetOutput("endpoint")};Authentication=ManagedIdentity;ClientID={identity.Resource.ClientId};TaskHub={scheduler.GetOutput("taskHubName")}"));
     }
 }

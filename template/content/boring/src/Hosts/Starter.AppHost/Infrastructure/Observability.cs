@@ -1,5 +1,4 @@
 using Aspire.Hosting.Azure;
-using Azure.Provisioning;
 using Azure.Provisioning.AppConfiguration;
 using Azure.Provisioning.ApplicationInsights;
 using Azure.Provisioning.Authorization;

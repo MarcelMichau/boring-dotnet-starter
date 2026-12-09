@@ -1,5 +1,4 @@
 using System.Net;
-using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 
@@ -36,8 +35,6 @@ public sealed class PlatformTests
     [TestMethod]
     [DataRow("housekeeping")]
     [DataRow("audit-retention")]
-    public async Task ScheduledJob_Started_ExitsWithSuccess(string job)
-    {
+    public async Task ScheduledJob_Started_ExitsWithSuccess(string job) =>
         Assert.AreEqual(0, await AppFixture.RunJobAsync(job, TestContext.CancellationToken));
-    }
 }

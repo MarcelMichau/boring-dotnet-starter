@@ -14,7 +14,7 @@ public static class PlatformJobs
         "smoke-test", "*/5 * * * *", JobAccess.None, SmokeTestRegistration.Configure,
         provider => provider.GetRequiredService<SmokeTest>());
 
-    private static readonly JobDescription[] BuiltInJobs =
+    private static readonly JobDescription[] s_builtInJobs =
     [
         Smoke,
         JobDescription.For<HousekeepingJob>("housekeeping", "0 2 * * *", JobAccess.Database, PlatformJobsRegistration.AddJobDatabase),
@@ -29,7 +29,7 @@ public static class PlatformJobs
     public static IReadOnlyDictionary<string, WorkerJob> Compose(IEnumerable<IModule> modules)
     {
         var jobs = new Dictionary<string, WorkerJob>(StringComparer.Ordinal);
-        foreach (var description in BuiltInJobs)
+        foreach (var description in s_builtInJobs)
         {
             Add(description, moduleName: null);
         }

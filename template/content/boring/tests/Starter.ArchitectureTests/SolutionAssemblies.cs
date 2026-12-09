@@ -33,8 +33,8 @@ internal static class SolutionAssemblies
 
     public static string CatalogProjectName { get; } = $"{RootNamespace}.Modules";
 
-    public static Starter.Modularity.IModule? ModuleIn(Assembly moduleAssembly) =>
-        Starter.Modules.ModuleCatalog.All.FirstOrDefault(module => module.GetType().Assembly == moduleAssembly);
+    public static Modularity.IModule? ModuleIn(Assembly moduleAssembly) =>
+        Modules.ModuleCatalog.All.FirstOrDefault(module => module.GetType().Assembly == moduleAssembly);
 
     public static IReadOnlyList<string> ModuleProjectsInSolution() =>
         [.. XDocument.Load(RepositoryRoot.EnumerateFiles("*.slnx").Single().FullName).Descendants("Project")

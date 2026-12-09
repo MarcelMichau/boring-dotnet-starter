@@ -57,7 +57,7 @@ public sealed class DomainEventDispatchTests
     private sealed class TestAggregate : AggregateRoot
     {
         public TestAggregate() => Raise(new Started(this));
-        public Guid Id { get; private set; } = Guid.NewGuid();
+        public Guid Id { get; private init; } = Guid.NewGuid();
         public int Step { get; set; }
         public void Finish() => Raise(new Finished(this));
     }

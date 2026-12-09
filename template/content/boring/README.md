@@ -11,8 +11,7 @@ A modular-monolith API and Worker on .NET 11, run locally with Aspire and deploy
 - For GitHub setup: the GitHub CLI (`gh auth login`)
 <!--#endif -->
 
-The repository pins its .NET tools, the Aspire CLI and `dotnet-ef`, in `.config/dotnet-tools.json`. Restore them once
-per clone:
+The repository pins its .NET tools in `.config/dotnet-tools.json`. Restore them once per clone:
 
 ```
 dotnet tool restore
@@ -68,6 +67,16 @@ UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests
 
 A breaking change to a published event (a removed or retyped property, a newly required one) fails even then: publish
 a new version of the event instead (`OrderPlacedV2`).
+
+## Code quality
+
+With the .NET 10 runtime installed alongside the .NET 11 SDK, run ReSharper InspectCode from the solution directory. Open `artifacts/inspectcode.html` to review the findings by file and inspection.
+
+```sh
+dotnet tool restore
+dotnet restore Starter.slnx
+dotnet jb inspectcode Starter.slnx --no-build --format=Html --output=artifacts/inspectcode.html
+```
 
 ## Add a module
 

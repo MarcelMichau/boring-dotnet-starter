@@ -27,8 +27,8 @@ public static class OutboxMessageMapping
             ContentType = "application/json",
             SessionId = row.OrderingKey,
             CorrelationId = ActivityContext.TryParse(row.TraceParent, null, out var context) ? context.TraceId.ToString() : null,
+            ApplicationProperties = { [MessageProperties.InitiatedBy] = row.InitiatedBy },
         };
-        message.ApplicationProperties[MessageProperties.InitiatedBy] = row.InitiatedBy;
         if (row.TraceParent is not null)
         {
             message.ApplicationProperties[MessageProperties.TraceParent] = row.TraceParent;

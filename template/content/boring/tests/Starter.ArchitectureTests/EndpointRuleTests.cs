@@ -114,7 +114,7 @@ public sealed class EndpointRuleTests
             var audit = ApiEndpoints().Where(endpoint => DeclaringAssembly(endpoint) == module
                                                          && Methods(endpoint).Contains("GET")
                                                          && endpoint.RoutePattern.RawText!.EndsWith("/audit", StringComparison.Ordinal));
-            if (!audit.Any(endpoint => endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>()?.Permission.EndsWith(".Audit.Read", StringComparison.Ordinal) == true))
+            if (audit.All(endpoint => endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>()?.Permission.EndsWith(".Audit.Read", StringComparison.Ordinal) != true))
             {
                 violations.Add($"{SolutionAssemblies.NameOf(module)} has no GET .../audit endpoint requiring a <Module>.Audit.Read permission.");
             }

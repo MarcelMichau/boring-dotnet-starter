@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
@@ -51,7 +50,7 @@ public sealed partial class OrderMessagingTests
         var payload = await ScalarAsync<string>("SELECT Payload FROM orders.OutboxMessages WHERE Id = @id", ("id", Guid.Parse(messageId)));
         await using var client = new ServiceBusClient(await AppFixture.App.GetConnectionStringAsync("messaging", Ct));
         await using var sender = client.CreateSender("orders");
-        var copy = Replay(payload!, orderId, messageId, subscription);
+        var copy = Replay(payload, orderId, messageId, subscription);
 
         await using var receiver = client.CreateReceiver("orders", subscription);
         await StopWorkerAsync();
@@ -161,28 +160,26 @@ public sealed partial class OrderMessagingTests
     private async Task<bool> ContainsAsync(ServiceBusReceiver receiver, string messageId) =>
         (await receiver.PeekMessagesAsync(100, fromSequenceNumber: 0, Ct)).Any(message => message.MessageId == messageId);
 
-    private static ServiceBusMessage Replay(string payload, Guid orderId, string originalMessageId, string subscription)
-    {
-        var message = new ServiceBusMessage(BinaryData.FromString(payload))
+    private static ServiceBusMessage Replay(string payload, Guid orderId, string originalMessageId, string subscription) =>
+        new(BinaryData.FromString(payload))
         {
             MessageId = Guid.NewGuid().ToString(),
             Subject = OrderPlacedV1.Subject,
             SessionId = orderId.ToString(),
             ContentType = "application/json",
+            ApplicationProperties =
+            {
+                [MessageProperties.OriginalMessageId] = originalMessageId,
+                [MessageProperties.ReplayTo] = subscription,
+                [MessageProperties.InitiatedBy] = Guid.NewGuid().ToString(),
+            },
         };
-        message.ApplicationProperties[MessageProperties.OriginalMessageId] = originalMessageId;
-        message.ApplicationProperties[MessageProperties.ReplayTo] = subscription;
-        message.ApplicationProperties[MessageProperties.InitiatedBy] = Guid.NewGuid().ToString();
-        return message;
-    }
 
     private async Task<Guid> PlaceOrderAsync()
     {
         using var client = AppFixture.UserClient(Guid.NewGuid().ToString(), OrdersPermissions.Write);
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders")
-        {
-            Content = JsonContent.Create(new { customerReference = "system-test", deliveryAddress = "1 Test Street", lines = new[] { new { sku = "SKU-1", quantity = 1, unitPrice = 9.5m } } }),
-        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders");
+        request.Content = JsonContent.Create(new { customerReference = "system-test", deliveryAddress = "1 Test Street", lines = new[] { new { sku = "SKU-1", quantity = 1, unitPrice = 9.5m } } });
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         using var response = await client.SendAsync(request, Ct);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, await response.Content.ReadAsStringAsync(Ct));

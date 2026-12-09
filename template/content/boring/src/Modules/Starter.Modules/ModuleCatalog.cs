@@ -8,7 +8,7 @@ public static class ModuleCatalog
     public static IReadOnlyList<IModule> All { get; } =
     [
         //#if (sampleModule)
-        new Starter.Orders.OrdersModule(),
+        new Orders.OrdersModule(),
         //#endif
     ];
 

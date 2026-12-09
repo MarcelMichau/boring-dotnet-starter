@@ -7,7 +7,7 @@ namespace Starter.AppHost.Infrastructure;
 
 internal static class Messaging
 {
-    public const string ServiceBusName = "messaging";
+    private const string ServiceBusName = "messaging";
 
     public static IResourceBuilder<AzureServiceBusResource> AddMessaging(
         this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network, IntegrationEventRegistry registry)
@@ -56,8 +56,8 @@ internal static class Messaging
                     Parent = parent,
                     Name = SubscriptionFilterRule,
                     FilterType = Provisioning.ServiceBusFilterType.SqlFilter,
+                    SqlFilter = { SqlExpression = subscription.SqlFilter },
                 };
-                rule.SqlFilter.SqlExpression = subscription.SqlFilter;
                 infra.Add(rule);
             }
         });
@@ -96,7 +96,7 @@ internal static class Messaging
                     continue;
                 }
 
-                foreach (var node in topic!["Subscriptions"]?.AsArray() ?? [])
+                foreach (var node in topic["Subscriptions"]?.AsArray() ?? [])
                 {
                     var subscription = subscriptions.Single(s =>
                         s.Topic == topic["Name"]!.GetValue<string>() && s.Name == node!["Name"]!.GetValue<string>());

@@ -11,63 +11,63 @@ internal sealed record EnvironmentProfile
 
     public required string AppEnvironment { get; init; }
 
-    public int AddressOctet { get; init; }
+    private int AddressOctet { get; init; }
 
-    public bool InternalEnvironment { get; init; }
+    public bool InternalEnvironment { get; private init; }
 
-    public bool ZoneRedundant { get; init; }
+    public bool ZoneRedundant { get; private init; }
 
-    public bool ServiceBusPrivate { get; init; }
+    public bool ServiceBusPrivate { get; private init; }
 
-    public bool AppConfigurationPublicAccess { get; init; }
+    public bool AppConfigurationPublicAccess { get; private init; }
 
-    public string AppConfigurationSku { get; init; } = "standard";
+    public string AppConfigurationSku { get; private init; } = "standard";
 
-    public bool DocsClient { get; init; }
+    public bool DocsClient { get; private init; }
 
-    public bool SqlServerless { get; init; }
+    public bool SqlServerless { get; private init; }
 
-    public int SqlVCores { get; init; } = 2;
+    public int SqlVCores { get; private init; } = 2;
 
-    public bool KeyVaultPurgeProtection { get; init; }
+    public bool KeyVaultPurgeProtection { get; private init; }
 
-    public bool AppConfigurationPurgeProtection { get; init; }
+    public bool AppConfigurationPurgeProtection { get; private init; }
 
-    public int ApiMinReplicas { get; init; }
+    public int ApiMinReplicas { get; private init; }
 
-    public int ApiMaxReplicas { get; init; } = 2;
+    public int ApiMaxReplicas { get; private init; } = 2;
 
-    public int WorkerMinReplicas { get; init; } = 1;
+    public int WorkerMinReplicas { get; private init; } = 1;
 
-    public int WorkerMaxReplicas { get; init; } = 2;
+    public int WorkerMaxReplicas { get; private init; } = 2;
 
-    public int LogRetentionDays { get; init; } = 30;
+    public int LogRetentionDays { get; private init; } = 30;
 
-    public double? LogDailyCapGb { get; init; }
+    public double? LogDailyCapGb { get; private init; }
 
-    public int IngestionAlertMb { get; init; } = 5000;
+    public int IngestionAlertMb { get; private init; } = 5000;
 
-    public string AlertEmails { get; init; } = "";
+    public string AlertEmails { get; private init; } = "";
 
-    public string AlertWebhook { get; init; } = "";
+    public string AlertWebhook { get; private init; } = "";
 
     /// <summary>
     /// Durable Task Scheduler capacity units (<c>Parameters__dts_capacity_units</c>): 0 = Consumption (the default in both
     /// environments, S11), 1-3 = Dedicated. Zone redundancy needs 3 and depends on the region.
     /// </summary>
-    public int DtsCapacityUnits { get; init; }
+    public int DtsCapacityUnits { get; private init; }
 
-    public int MessagesPerReplica { get; init; } = 10;
+    public int MessagesPerReplica { get; private init; } = 10;
 
-    public bool NatGateway { get; init; }
+    public bool NatGateway { get; private init; }
 
     public string VnetAddressSpace => $"10.{AddressOctet}.0.0/16";
 
     public string Subnet(string thirdOctetAndPrefix) => $"10.{AddressOctet}.{thirdOctetAndPrefix}";
 
-    public static readonly EnvironmentProfile Local = new() { Name = "Local", IsAzure = false, AppEnvironment = "Development" };
+    private static readonly EnvironmentProfile s_local = new() { Name = "Local", IsAzure = false, AppEnvironment = "Development" };
 
-    public static readonly EnvironmentProfile Dev = new()
+    private static readonly EnvironmentProfile s_dev = new()
     {
         Name = "Dev",
         IsAzure = true,
@@ -86,7 +86,7 @@ internal sealed record EnvironmentProfile
         IngestionAlertMb = 800,
     };
 
-    public static readonly EnvironmentProfile Prod = new()
+    private static readonly EnvironmentProfile s_prod = new()
     {
         Name = "Prod",
         IsAzure = true,
@@ -112,9 +112,9 @@ internal sealed record EnvironmentProfile
 
         var profile = environment.EnvironmentName.ToUpperInvariant() switch
         {
-            "DEVELOPMENT" => Local,
-            "DEV" => Dev,
-            "PROD" => Prod,
+            "DEVELOPMENT" => s_local,
+            "DEV" => s_dev,
+            "PROD" => s_prod,
             var other => throw new InvalidOperationException(
                 $"Unknown AppHost environment '{other}'. Use `aspire run` (Development) or `aspire deploy --environment dev|prod`."),
         };

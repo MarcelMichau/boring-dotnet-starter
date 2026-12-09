@@ -150,12 +150,12 @@ internal static class Compute
             });
 
 
-        var principals = new List<DatabasePrincipal>
-        {
+        List<DatabasePrincipal> principals =
+        [
             new(apiIdentity, AppRuntimeRole.Name),
             new(workerIdentity, AppRuntimeRole.Name),
-        };
-        principals.AddRange(builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings));
+            .. builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings),
+        ];
         for (var i = 0; i < principals.Count; i++)
         {
             migrations.WithEnvironment($"Database__AppPrincipals__{i}__Name", principals[i].Identity.Resource.PrincipalName)
@@ -229,7 +229,7 @@ internal static class Compute
             containerApp.Template.Scale.MaxReplicas = maxReplicas;
         });
 
-    private static IResourceBuilder<DotnetProjectResource> WithServiceBusScaleRules(
+    private static void WithServiceBusScaleRules(
         this IResourceBuilder<DotnetProjectResource> worker,
         IResourceBuilder<AzureServiceBusResource> serviceBus,
         IResourceBuilder<AzureUserAssignedIdentityResource> identity,

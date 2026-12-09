@@ -12,7 +12,7 @@ internal sealed record ConfigurationStores(
 
 internal static class Configuration
 {
-    public const string AppConfigurationName = AppConfiguration.ConnectionName;
+    private const string AppConfigurationName = AppConfiguration.ConnectionName;
 
     public static ConfigurationStores AddConfiguration(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network)
     {

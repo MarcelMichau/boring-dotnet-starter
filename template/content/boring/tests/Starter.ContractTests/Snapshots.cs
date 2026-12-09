@@ -15,11 +15,11 @@ internal static class Snapshots
 
     public static bool Updating { get; } = Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1";
 
-    public static DirectoryInfo RepositoryRoot { get; } = FindRepositoryRoot();
+    private static DirectoryInfo RepositoryRoot { get; } = FindRepositoryRoot();
 
     public static string PathOf(string relativePath) => Path.Combine(RepositoryRoot.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
-    public static string Format(JsonNode node) => node.ToJsonString(s_write).ReplaceLineEndings("\n") + "\n";
+    private static string Format(JsonNode node) => node.ToJsonString(s_write).ReplaceLineEndings("\n") + "\n";
 
     public static JsonNode? Read(string path) => File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) : null;
 
@@ -42,7 +42,7 @@ internal static class Snapshots
         }
     }
 
-    public static string UpdateHint(string what) =>
+    private static string UpdateHint(string what) =>
         $"If the change to the {what} is intended, run `UPDATE_SNAPSHOTS=1 dotnet test --project tests/{typeof(Snapshots).Assembly.GetName().Name}` and commit the result.";
 
     private static string FirstDifference(string expected, string actual)

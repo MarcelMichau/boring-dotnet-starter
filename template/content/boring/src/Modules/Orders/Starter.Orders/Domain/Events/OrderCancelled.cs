@@ -6,5 +6,5 @@ internal sealed record OrderCancelled(OrderId OrderId, string Reason, DateTimeOf
 {
     public string AuditAction => "orders.order.cancelled";
 
-    string? IDomainEvent.AuditReason => Reason;
+    string IDomainEvent.AuditReason => Reason;
 }

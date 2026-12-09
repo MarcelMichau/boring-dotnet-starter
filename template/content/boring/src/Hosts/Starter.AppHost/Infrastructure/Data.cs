@@ -6,7 +6,7 @@ namespace Starter.AppHost.Infrastructure;
 
 internal static class Data
 {
-    public const string DatabaseName = "app-db";
+    private const string DatabaseName = "app-db";
 
     public static IResourceBuilder<AzureSqlDatabaseResource> AddData(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network)
     {

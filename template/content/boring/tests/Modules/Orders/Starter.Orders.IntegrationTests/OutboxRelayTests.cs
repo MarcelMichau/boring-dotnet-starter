@@ -15,10 +15,12 @@ namespace Starter.Orders.IntegrationTests;
 [TestClass]
 public sealed class OutboxRelayTests
 {
-    private static IHost s_worker = null!;
+    private static IHost? s_worker;
     private static string s_connectionString = null!;
 
     public TestContext TestContext { get; set; } = null!;
+
+    private static IHost Worker => s_worker ?? throw new InvalidOperationException("The test worker has not been initialized.");
 
     private CancellationToken Ct => TestContext.CancellationToken;
 
@@ -31,9 +33,10 @@ public sealed class OutboxRelayTests
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{SqlServerFixture.DatabaseName}"] = s_connectionString });
         new OrdersModule().AddWorker(builder);
-        s_worker = builder.Build();
+        var worker = builder.Build();
+        s_worker = worker;
 
-        await using var scope = s_worker.Services.CreateAsyncScope();
+        await using var scope = worker.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<OrdersDbContext>().Database.MigrateAsync(context.CancellationToken);
     }
 
@@ -56,17 +59,17 @@ public sealed class OutboxRelayTests
             new[] { sameTimeA.Id.ToString(), sameTimeB.Id.ToString(), later.Id.ToString() },
             sent.Where(m => m.MessageId == later.Id.ToString() || m.MessageId == sameTimeA.Id.ToString() || m.MessageId == sameTimeB.Id.ToString()).Select(m => m.MessageId).ToArray(),
             "OccurredAt order, then Id as the tiebreak");
-        await using var scope = s_worker.Services.CreateAsyncScope();
+        await using var scope = Worker.Services.CreateAsyncScope();
         var rows = await scope.ServiceProvider.GetRequiredService<OrdersDbContext>().OutboxMessages.AsNoTracking()
             .Where(r => r.Id == later.Id || r.Id == sameTimeA.Id || r.Id == sameTimeB.Id).ToListAsync(Ct);
-        Assert.IsTrue(rows.All(r => r.SentAt is not null && r.Attempts == 1 && r.LastError is null));
+        Assert.IsTrue(rows.All(row => row is { SentAt: not null, Attempts: 1, LastError: null }));
     }
 
     [TestMethod]
     public async Task RelayBatch_Row_CarriesThePlainServiceBusProperties()
     {
-        const string traceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-        var row = Row(TimeProvider.System.GetUtcNow(), traceParent: traceParent);
+        const string TraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        var row = Row(TimeProvider.System.GetUtcNow(), traceParent: TraceParent);
         await AddAsync(row);
         var sender = new RecordingSender();
 
@@ -77,7 +80,7 @@ public sealed class OutboxRelayTests
         Assert.AreEqual("application/json", message.ContentType);
         Assert.AreEqual("4bf92f3577b34da6a3ce929d0e0e4736", message.CorrelationId);
         Assert.AreEqual(row.InitiatedBy, message.ApplicationProperties[MessageProperties.InitiatedBy]);
-        Assert.AreEqual(traceParent, message.ApplicationProperties[MessageProperties.TraceParent]);
+        Assert.AreEqual(TraceParent, message.ApplicationProperties[MessageProperties.TraceParent]);
         Assert.AreEqual(row.Payload, message.Body.ToString());
     }
 
@@ -90,7 +93,7 @@ public sealed class OutboxRelayTests
 
         var failure = await Assert.ThrowsAsync<ServiceBusException>(() => relay.RelayBatchAsync(new RecordingSender(fail: true), Ct));
 
-        await using var scope = s_worker.Services.CreateAsyncScope();
+        await using var scope = Worker.Services.CreateAsyncScope();
         var stored = await scope.ServiceProvider.GetRequiredService<OrdersDbContext>().OutboxMessages.AsNoTracking().SingleAsync(r => r.Id == row.Id, Ct);
         Assert.IsNull(stored.SentAt);
         Assert.AreEqual(1, stored.Attempts);
@@ -118,7 +121,7 @@ public sealed class OutboxRelayTests
         new OrdersModule().Name,
         new OrdersModule().Name,
         new UnusedClient(),
-        s_worker.Services.GetRequiredService<IServiceScopeFactory>(),
+        Worker.Services.GetRequiredService<IServiceScopeFactory>(),
         Options.Create(new MessagingOptions { RelayBatchSize = 50 }),
         TimeProvider.System,
         NullLogger<OutboxRelay<OrdersDbContext>>.Instance);
@@ -139,7 +142,7 @@ public sealed class OutboxRelayTests
 
     private async Task AddAsync(params OutboxMessage[] rows)
     {
-        await using var scope = s_worker.Services.CreateAsyncScope();
+        await using var scope = Worker.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OrdersDbContext>();
         db.OutboxMessages.AddRange(rows);
         await db.SaveChangesAsync(Ct);

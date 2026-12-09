@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FeatureManagement;
@@ -84,13 +83,13 @@ public sealed class FeatureFlagTests
     [TestMethod]
     public async Task ExpediteOrder_FlagTargetsAnAppRole_ServicesWithTheRoleGetIt()
     {
-        const string role = "Orders.Write.All";
+        const string Role = "Orders.Write.All";
         await using var api = WithTargeting(new()
         {
-            [$"{Flag}:conditions:client_filters:0:parameters:Audience:Groups:0:Name"] = role,
+            [$"{Flag}:conditions:client_filters:0:parameters:Audience:Groups:0:Name"] = Role,
             [$"{Flag}:conditions:client_filters:0:parameters:Audience:Groups:0:RolloutPercentage"] = "100",
         });
-        using var service = api.CreateServiceClient(role);
+        using var service = api.CreateServiceClient(Role);
         using var user = api.CreateUserClient(OrdersPermissions.Write);
         var (serviceOrder, serviceETag) = await PlaceAsync(service);
         var (userOrder, userETag) = await PlaceAsync(user);

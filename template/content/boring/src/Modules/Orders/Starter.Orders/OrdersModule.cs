@@ -117,7 +117,7 @@ public sealed class OrdersModule : IModule
     private sealed class OrdersQueries(OrdersDbContext db) : IOrdersModule
     {
         public async Task<OrderSummary?> FindOrderAsync(Guid orderId, CancellationToken cancellationToken) =>
-            await db.Orders.AsNoTracking().Where(order => order.Id == new OrderId(orderId)).SingleOrDefaultAsync(cancellationToken) is { } order
+            await db.Orders.AsNoTracking().Where(candidate => candidate.Id == new OrderId(orderId)).SingleOrDefaultAsync(cancellationToken) is { } order
                 ? new OrderSummary(order.Id.Value, order.Status.ToString(), order.Total)
                 : null;
     }

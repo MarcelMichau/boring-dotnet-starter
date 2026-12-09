@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using Starter.Modularity.Idempotency;
 
 namespace Starter.Orders.IntegrationTests;
@@ -15,7 +14,8 @@ internal static class OrderRequests
     public static async Task<HttpResponseMessage> PlaceAsync(this HttpClient client, object? body = null, string? idempotencyKey = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(client);
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders") { Content = JsonContent.Create(body ?? NewOrder()) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders");
+        request.Content = JsonContent.Create(body ?? NewOrder());
         request.Headers.Add(IdempotencyEndpoints.HeaderName, idempotencyKey ?? Guid.NewGuid().ToString());
         return await client.SendAsync(request, ct);
     }
@@ -23,7 +23,8 @@ internal static class OrderRequests
     public static async Task<HttpResponseMessage> CancelAsync(this HttpClient client, Guid id, string? ifMatch, string reason = "changed my mind", CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(client);
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/orders/{id}/cancel") { Content = JsonContent.Create(new { reason }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/orders/{id}/cancel");
+        request.Content = JsonContent.Create(new { reason });
         if (ifMatch is not null)
         {
             request.Headers.TryAddWithoutValidation("If-Match", ifMatch);

@@ -8,7 +8,7 @@ namespace Starter.AppHost.Infrastructure;
 
 internal static class AuditLogs
 {
-    public static IResourceBuilder<T> WithAuditLogs<T, TResource>(
+    public static void WithAuditLogs<T, TResource>(
         this IResourceBuilder<T> resource, Telemetry telemetry, string category, bool isGroup = false)
         where T : AzureProvisioningResource
         where TResource : ProvisionableResource
@@ -16,18 +16,18 @@ internal static class AuditLogs
         ArgumentNullException.ThrowIfNull(telemetry);
         if (telemetry.Logs is not { } logs)
         {
-            return resource;
+            return;
         }
 
-        return resource.ConfigureInfrastructure(infra =>
+        resource.ConfigureInfrastructure(infra =>
         {
             var target = infra.GetProvisionableResources().OfType<TResource>().Single();
             var setting = new DiagnosticSetting($"{target.BicepIdentifier}_audit")
             {
                 Name = "audit",
                 WorkspaceId = logs.GetOutput("logAnalyticsWorkspaceId").AsProvisioningParameter(infra, "logAnalyticsWorkspaceId"),
+                Scope = new IdentifierExpression(target.BicepIdentifier),
             };
-            setting.Scope = new IdentifierExpression(target.BicepIdentifier);
             var log = new DiagnosticLog { Enabled = true };
             if (isGroup)
             {

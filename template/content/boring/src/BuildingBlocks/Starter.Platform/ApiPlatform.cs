@@ -2,14 +2,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
-using Asp.Versioning.Builder;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,7 +20,6 @@ using Starter.Modularity.Audit;
 using Starter.Platform.Features;
 using Starter.Platform.Idempotency;
 using Starter.Modularity.Idempotency;
-using Starter.Modularity.Persistence;
 using Starter.Platform.Persistence;
 using Starter.SharedKernel;
 
@@ -199,7 +196,7 @@ public static class ApiPlatform
                     AutoReplenishment = true,
                 });
             });
-            options.OnRejected = async (context, cancellationToken) =>
+            options.OnRejected = async (context, _) =>
             {
                 var http = context.HttpContext;
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))

@@ -7,7 +7,13 @@ namespace Starter.Platform.Persistence;
 
 public static class RuntimeRoleMembers
 {
-    private static readonly HashSet<string> s_roles = new(StringComparer.Ordinal) { AppRuntimeRole.Name, AppRuntimeRole.AuditRetention, AppRuntimeRole.AuditErase };
+    private static readonly HashSet<string> s_roles =
+    [
+        with(StringComparer.Ordinal),
+        AppRuntimeRole.Name,
+        AppRuntimeRole.AuditRetention,
+        AppRuntimeRole.AuditErase,
+    ];
 
     public static async Task EnsureMembersAsync(SqlConnection connection, IEnumerable<AppPrincipal> principals, CancellationToken cancellationToken)
     {

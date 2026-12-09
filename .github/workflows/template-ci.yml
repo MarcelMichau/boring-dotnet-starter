@@ -52,6 +52,28 @@ jobs:
           dotnet restore Boring.Templates.Tests --locked-mode
           dotnet test --project Boring.Templates.Tests --no-restore
 
+  inspect-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+          global-json-file: template/content/boring/global.json
+      - name: Run ReSharper InspectCode
+        working-directory: template/content/boring
+        run: |
+          bash .config/restore-tools.sh
+          dotnet restore Starter.slnx --locked-mode
+          dotnet jb inspectcode Starter.slnx --no-build --format=Html --output=artifacts/inspectcode.html
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v7
+        with:
+          name: resharper-inspectcode
+          path: template/content/boring/artifacts/inspectcode.html
+          if-no-files-found: error
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 60

@@ -177,7 +177,7 @@ public sealed class DependencyRuleTests
         AssertArchRule(rule);
     }
 
-    internal static void AssertArchRule(IArchRule rule)
+    private static void AssertArchRule(IArchRule rule)
     {
         var failures = rule.Evaluate(SolutionAssemblies.Architecture)
             .Where(result => !result.Passed)

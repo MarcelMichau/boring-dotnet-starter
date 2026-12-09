@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
-using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
 using Starter.Platform.Jobs;
@@ -68,7 +67,7 @@ public sealed partial class ConventionRuleTests
                            && type.GetField("SectionName", BindingFlags.Public | BindingFlags.Static) is not null)
             .ToList();
 
-        Assert.Contains(typeof(Starter.Platform.ApiOptions), options);
+        Assert.Contains(typeof(Platform.ApiOptions), options);
         var configured = new HashSet<Type>();
         var violations = new List<string>();
         (string Host, string? Job)[] hosts =
@@ -153,7 +152,7 @@ public sealed partial class ConventionRuleTests
         {
             foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
-                if (field.IsLiteral && field.Name == "TelemetryName" && field.GetRawConstantValue() is string constant && !constant.StartsWith($"{root}.", StringComparison.Ordinal))
+                if (field is { IsLiteral: true, Name: "TelemetryName" } && field.GetRawConstantValue() is string constant && !constant.StartsWith($"{root}.", StringComparison.Ordinal))
                 {
                     violations.Add($"{type.FullName}.{field.Name} = '{constant}' is not {root}.*");
                 }
@@ -197,7 +196,7 @@ public sealed partial class ConventionRuleTests
         {
             var name = $"{field.DeclaringType!.Name}.{field.Name}";
             var value = (string)field.GetRawConstantValue()!;
-            var attribute = field.GetCustomAttribute<Starter.Modularity.Features.FeatureFlagAttribute>();
+            var attribute = field.GetCustomAttribute<Modularity.Features.FeatureFlagAttribute>();
             if (attribute is null || string.IsNullOrWhiteSpace(attribute.Owner))
             {
                 return [$"{name} needs [FeatureFlag(Owner = \"<team>\", RemoveBy = \"yyyy-MM-dd\")]"];

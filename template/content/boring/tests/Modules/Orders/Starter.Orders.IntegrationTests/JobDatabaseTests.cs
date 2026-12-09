@@ -1,11 +1,9 @@
-using System.Net.Http.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Starter.Messaging;
-using Starter.Modularity.Idempotency;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
 using Starter.Orders.Contracts;

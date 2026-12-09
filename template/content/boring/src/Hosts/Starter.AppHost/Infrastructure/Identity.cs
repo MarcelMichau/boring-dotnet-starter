@@ -9,7 +9,7 @@ internal sealed record EntraRegistrations(IResourceBuilder<AzureBicepResource> E
 
 internal static class Identity
 {
-    public static readonly string ApplicationName = "Starter".ToLowerInvariant().Replace('.', '-');
+    private static readonly string s_applicationName = "Starter".ToLowerInvariant().Replace('.', '-');
 
     public const string ApiName = "api";
 
@@ -24,10 +24,10 @@ internal static class Identity
 
         var environmentName = profile.Name.ToLowerInvariant();
         var permissions = JsonSerializer.Serialize(ModuleCatalog.Permissions.Select(permission =>
-            new { scope = permission, appRole = Starter.Modularity.Permissions.AppRoleFor(permission) }));
+                    new { scope = permission, appRole = Modularity.Permissions.AppRoleFor(permission) }));
 
         var entra = builder.AddBicepTemplate("entra", "Infrastructure/Bicep/entra.bicep")
-            .WithParameter("appName", ApplicationName)
+            .WithParameter("appName", s_applicationName)
             .WithParameter("environmentName", environmentName)
             .WithParameter("permissions", permissions);
 
@@ -40,7 +40,7 @@ internal static class Identity
             .WithParameter("containerAppsDomain", containerApps.GetOutput("AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN"));
 
         var preAuthorization = builder.AddBicepTemplate("entra-preauth", "Infrastructure/Bicep/entra-preauth.bicep")
-            .WithParameter("appName", ApplicationName)
+            .WithParameter("appName", s_applicationName)
             .WithParameter("environmentName", environmentName)
             .WithParameter("scopes", entra.GetOutput("scopes"))
             .WithParameter("docsClientId", entra.GetOutput("docsClientId"));

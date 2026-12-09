@@ -25,7 +25,9 @@ public sealed class OutboxLock : IAsyncDisposable
         try
         {
             await connection.OpenAsync(cancellationToken);
-            await using var command = new SqlCommand("sp_getapplock", connection) { CommandType = CommandType.StoredProcedure, CommandTimeout = (int)wait.TotalSeconds + 30 };
+            await using var command = new SqlCommand("sp_getapplock", connection);
+            command.CommandType = CommandType.StoredProcedure;
+            command.CommandTimeout = (int)wait.TotalSeconds + 30;
             command.Parameters.AddWithValue("@Resource", ResourceFor(module));
             command.Parameters.AddWithValue("@LockMode", "Exclusive");
             command.Parameters.AddWithValue("@LockOwner", "Session");

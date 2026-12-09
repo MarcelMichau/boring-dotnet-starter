@@ -149,15 +149,10 @@ internal sealed class RuntimeOptionsActivator<TOptions>(IServiceProvider service
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-internal sealed class RuntimeSettingsMetrics
+internal sealed class RuntimeSettingsMetrics(IMeterFactory meters)
 {
-    private readonly Counter<long> _rejected;
-
-    public RuntimeSettingsMetrics(IMeterFactory meters)
-    {
-        _rejected = meters.Create(RuntimeSettings.TelemetryName)
-            .CreateCounter<long>("starter.runtime_settings.rejected", description: "Runtime-setting values rejected by validation; the last valid value stays.");
-    }
+    private readonly Counter<long> _rejected = meters.Create(RuntimeSettings.TelemetryName)
+        .CreateCounter<long>("starter.runtime_settings.rejected", description: "Runtime-setting values rejected by validation; the last valid value stays.");
 
     public void Rejected(string optionsType) => _rejected.Add(1, new KeyValuePair<string, object?>("options.type", optionsType));
 }

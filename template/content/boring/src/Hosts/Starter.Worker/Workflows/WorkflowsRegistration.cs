@@ -8,9 +8,9 @@ namespace Starter.Worker.Workflows;
 
 internal static class WorkflowsRegistration
 {
-    public const string ConnectionName = "workflows";
+    private const string ConnectionName = "workflows";
 
-    public static IHostApplicationBuilder AddWorkflows(this IHostApplicationBuilder builder, Action<DurableTaskRegistry> modules)
+    public static void AddWorkflows(this IHostApplicationBuilder builder, Action<DurableTaskRegistry> modules)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(modules);
@@ -23,6 +23,5 @@ internal static class WorkflowsRegistration
             .AddTasks(modules)
             .UseDurableTaskScheduler(connectionString));
         builder.Services.AddDurableTaskClient(client => client.UseDurableTaskScheduler(connectionString));
-        return builder;
     }
 }

@@ -9,7 +9,7 @@ public interface IDomainEvent
 
 public interface IAuditable;
 
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Property, Inherited = true)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Property)]
 public sealed class NotAuditedAttribute(string justification = "") : Attribute
 {
     public string Justification { get; } = justification;

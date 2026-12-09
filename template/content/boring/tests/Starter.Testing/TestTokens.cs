@@ -7,12 +7,12 @@ namespace Starter.Testing;
 
 public static class TestTokens
 {
-    public const string Issuer = "starter-tests";
-    public const string Audience = "starter-api-tests";
+    private const string Issuer = "starter-tests";
+    private const string Audience = "starter-api-tests";
     public const string ClientAppId = "00000000-0000-0000-0000-00000000c11e";
 
     /// <summary>A fresh signing key per test run; the API factory trusts it through configuration.</summary>
-    public static byte[] SigningKey { get; } = RandomNumberGenerator.GetBytes(32);
+    private static byte[] SigningKey { get; } = RandomNumberGenerator.GetBytes(32);
 
     public static IReadOnlyDictionary<string, string?> ApiSettings { get; } = new Dictionary<string, string?>
     {
@@ -30,8 +30,7 @@ public static class TestTokens
 
     private static string Create(string objectId, IEnumerable<Claim> permissions)
     {
-        var claims = new List<Claim> { new("oid", objectId), new("sub", objectId), new("azp", ClientAppId) };
-        claims.AddRange(permissions);
+        List<Claim> claims = [new("oid", objectId), new("sub", objectId), new("azp", ClientAppId), .. permissions];
 
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

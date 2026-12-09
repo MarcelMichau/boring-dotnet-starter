@@ -5,13 +5,14 @@ namespace Starter.Testing;
 
 public sealed class MetricTagRecorder : IDisposable
 {
-    public static readonly IReadOnlySet<string> AllowedTags = new HashSet<string>(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> s_allowedTags =
+    [
+        with(StringComparer.Ordinal),
         "module",
         "subject",
         "outcome",
         "options.type",
-    };
+    ];
 
     private readonly MeterListener _listener = new();
     private readonly ConcurrentDictionary<string, byte> _violations = new(StringComparer.Ordinal);
@@ -49,7 +50,7 @@ public sealed class MetricTagRecorder : IDisposable
     {
         foreach (var tag in tags)
         {
-            if (!AllowedTags.Contains(tag.Key))
+            if (!s_allowedTags.Contains(tag.Key))
             {
                 _violations.TryAdd($"{instrument.Name}: tag '{tag.Key}' is not in the allow-list", 0);
             }

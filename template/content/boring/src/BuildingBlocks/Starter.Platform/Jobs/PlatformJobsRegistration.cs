@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
 using Starter.Modularity;
-using Starter.Modularity.Idempotency;
 using Starter.Modularity.Jobs;
 using Starter.Modularity.Persistence;
 using Starter.Platform.Idempotency;

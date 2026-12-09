@@ -13,11 +13,11 @@ namespace Starter.AppHost.Infrastructure;
 
 internal static partial class Migrations
 {
-    public const string StepName = "run-migrations";
+    private const string StepName = "run-migrations";
 
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
-    public static IResourceBuilder<DotnetProjectResource> PublishAsMigrationJob(this IResourceBuilder<DotnetProjectResource> migrations) =>
+    public static void PublishAsMigrationJob(this IResourceBuilder<DotnetProjectResource> migrations) =>
         migrations.PublishAsAzureContainerAppJob((_, job) =>
         {
             job.Configuration.TriggerType = ContainerAppJobTriggerType.Manual;

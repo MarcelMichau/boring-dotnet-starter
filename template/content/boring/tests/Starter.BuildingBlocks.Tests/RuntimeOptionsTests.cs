@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Starter.Modularity.Configuration;
 
@@ -57,10 +56,8 @@ public sealed class RuntimeOptionsTests
     }
 
     [TestMethod]
-    public async Task Start_InvalidValue_FailsTheHost()
-    {
+    public async Task Start_InvalidValue_FailsTheHost() =>
         await Assert.ThrowsExactlyAsync<OptionsValidationException>(() => StartAsync(new() { [$"{Section}:Limit"] = "0" }));
-    }
 
     [TestMethod]
     public void AddRuntimeOptions_SectionOutsideRuntime_Throws()

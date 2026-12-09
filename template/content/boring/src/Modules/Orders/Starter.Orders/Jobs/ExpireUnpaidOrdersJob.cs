@@ -5,7 +5,6 @@ using Starter.Modularity.Jobs;
 using Starter.Orders.Domain;
 using Starter.Orders.Domain.Events;
 using Starter.Orders.Persistence;
-using Starter.SharedKernel;
 
 namespace Starter.Orders.Jobs;
 

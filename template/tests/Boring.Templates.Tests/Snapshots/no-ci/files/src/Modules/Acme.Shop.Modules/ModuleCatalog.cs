@@ -7,7 +7,7 @@ public static class ModuleCatalog
 {
     public static IReadOnlyList<IModule> All { get; } =
     [
-        new Acme.Shop.Orders.OrdersModule(),
+        new Orders.OrdersModule(),
     ];
 
     private static readonly Lazy<IntegrationEventRegistry> s_messaging = new(() => new([.. All.Select(module => module.Messaging)]));

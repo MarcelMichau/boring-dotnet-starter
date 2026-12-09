@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Aspire.Hosting.Testing;
 using Microsoft.Data.SqlClient;
 using Starter.Orders.Contracts;
@@ -31,10 +30,8 @@ public sealed class OrderWorkflowTests
     private async Task<Guid> PlaceOrderAsync(string customer)
     {
         using var client = AppFixture.UserClient(customer, OrdersPermissions.Write);
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders")
-        {
-            Content = JsonContent.Create(new { customerReference = "workflow-test", deliveryAddress = "1 Test Street", lines = new[] { new { sku = "SKU-1", quantity = 1, unitPrice = 9.5m } } }),
-        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders");
+        request.Content = JsonContent.Create(new { customerReference = "workflow-test", deliveryAddress = "1 Test Street", lines = new[] { new { sku = "SKU-1", quantity = 1, unitPrice = 9.5m } } });
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         using var response = await client.SendAsync(request, Ct);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, await response.Content.ReadAsStringAsync(Ct));

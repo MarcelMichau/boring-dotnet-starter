@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text;
 //#if (workflows)
 using Microsoft.DurableTask.Client;

@@ -1,4 +1,3 @@
-using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Starter.Modularity;

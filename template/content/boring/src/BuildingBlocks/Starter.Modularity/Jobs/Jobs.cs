@@ -55,7 +55,7 @@ public sealed class JobDescription
             }
             else
             {
-                builder.Services.AddScoped<IJob>(provider => factory(provider));
+                builder.Services.AddScoped<IJob>(factory);
             }
         });
     }
