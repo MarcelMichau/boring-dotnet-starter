@@ -11,7 +11,7 @@ Scope: what is tested where, with which tools, how tests get real dependencies, 
 - **Load testing**: later (Azure Load Testing when added).
 
 ## Principles
-- **Real dependencies over test doubles for infrastructure.** EF Core's own guidance: test against the production database system (SQL Server) rather than the in-memory provider or SQLite. The in-memory provider is not used anywhere.
+- **Real dependencies over test doubles for infrastructure.** EF Core's own guidance: test against the production database system rather than the in-memory provider or SQLite. Locally that is the Azure SQL Database container (`mcr.microsoft.com/mssql/azure-sql-db-server`), the closest local match to Azure SQL, and it runs natively on x64 and ARM64. One pin in `Starter.AppHost/Infrastructure/SqlContainerImage.cs` covers the app database, the Service Bus emulator's SQL sidecar and the test AppHost (linked into it as a source file). The image is in public preview and publishes only `latest`, so it is pinned to the multi-architecture index digest; to update, copy the top-level digest from `docker buildx imagetools inspect mcr.microsoft.com/mssql/azure-sql-db-server:latest`. The emulator keeps its own SQL container without a data volume rather than sharing the app's: on a restart it issues an `ALTER DATABASE` against its existing databases that the Azure SQL Database engine rejects (error 5008), so it must start empty each time. The in-memory provider is not used anywhere.
 - **No test doubles for our own code paths that matter** (auth, validation, ProblemDetails, outbox): integration tests run the real API pipeline in-process.
 - **Doubles only at the edges we don't own**: time and logging, via Microsoft packages.
 - **Aspire is the container orchestrator for tests too** (no Testcontainers): focused tests start just the containers they need with `DistributedApplicationTestingBuilder`; system tests start the whole AppHost.
@@ -27,7 +27,7 @@ tests/
   Starter.ContractTests/                 # OpenAPI + integration-event schemas  — no Docker
   Modules/Orders/
     Starter.Orders.Tests/                # unit: domain                         — no Docker
-    Starter.Orders.IntegrationTests/     # API in-process + real SQL Server     — Docker
+    Starter.Orders.IntegrationTests/     # API in-process + real SQL engine     — Docker
   Starter.SystemTests/                   # whole AppHost via Aspire              — Docker
 ps-rule.yaml                             # PSRule for Azure configuration
 .ps-rule/                                # analyse.ps1 + justified SuppressionGroups
@@ -51,7 +51,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 
 ## Layer 2 — Module integration tests (`Starter.<Module>.IntegrationTests`)
 **Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
-- A SQL-only test AppHost starts one SQL Server container per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup.
+- A SQL-only test AppHost starts one SQL container (the Azure SQL Database image) per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup.
 - **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`client.AsUser(OrdersPermissions.Write)`, `client.AsService(...)`). Authorization policies run for real; no fake auth handler.
 - HybridCache in memory (as everywhere); no Worker, so outbox rows stay in the table where tests can inspect them.
 - Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
@@ -73,7 +73,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 - **Consumers**: integration event handlers invoked through the real dispatcher with a fabricated message (no Service Bus) → state change + inbox row + audit entry with `OnBehalfOfId`; same message twice → handled once.
 
 ## Layer 3 — System tests (`Starter.SystemTests`)
-Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: SQL Server, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
+Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: the Azure SQL Database container, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
 
 Few (≈10–20), each a business flow across processes:
 - Place order → `OrderPlacedV1` relayed → consuming module's inbox row exists.

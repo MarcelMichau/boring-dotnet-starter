@@ -51,7 +51,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Smoke tests in the environment after each deploy and every 5 minutes | Yes |
 | | Dependabot, CodeQL and code coverage | Yes |
 | Engineering | Central Package Management, lock files, package source mapping, warnings as errors, pinned .NET tools | Yes |
-| | MSTest 4 with real SQL Server and the Service Bus emulator through Aspire, plus architecture tests | Yes |
+| | MSTest 4 with a real SQL engine (the Azure SQL Database container) and the Service Bus emulator through Aspire, plus architecture tests | Yes |
 | | Template verification across every switch combination: snapshots, builds and tests, added modules, PSRule and actionlint | Yes |
 
 Each feature's design is in [docs/design/decisions.md](docs/design/decisions.md).

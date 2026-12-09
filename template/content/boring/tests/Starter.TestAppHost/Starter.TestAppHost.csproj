@@ -6,4 +6,7 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Hosts\Starter.AppHost\Infrastructure\SqlContainerImage.cs" Link="SqlContainerImage.cs" />
+  </ItemGroup>
 </Project>

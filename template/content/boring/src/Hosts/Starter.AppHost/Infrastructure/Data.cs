@@ -13,7 +13,7 @@ internal static class Data
         ArgumentNullException.ThrowIfNull(profile);
 
         var sql = builder.AddAzureSqlServer("sql")
-            .RunAsContainer(container => container.WithDataVolume());
+            .RunAsContainer(container => container.WithAzureSqlDatabaseImage().WithDataVolume());
 
         var database = sql.AddDatabase(DatabaseName).WithDefaultAzureSku();
 

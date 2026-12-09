@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - The .NET 11 SDK
-- Docker, or another OCI runtime, for SQL Server and the Service Bus emulator
+- Docker, or another OCI runtime, for the Azure SQL Database container and the Service Bus emulator (x64 or ARM64)
 - For Azure: an Azure subscription and the Azure CLI (`az login`)
 - For GitHub setup: the GitHub CLI (`gh auth login`)
 

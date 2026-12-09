@@ -59,7 +59,7 @@ tests/
   Starter.ContractTests/                 # OpenAPI drift, event-schema compatibility
   Modules/Orders/
     Starter.Orders.Tests/                # unit: domain
-    Starter.Orders.IntegrationTests/     # API in-process + real SQL Server
+    Starter.Orders.IntegrationTests/     # API in-process + real SQL engine
   Starter.SystemTests/                   # whole AppHost via Aspire.Hosting.Testing
 ```
 
