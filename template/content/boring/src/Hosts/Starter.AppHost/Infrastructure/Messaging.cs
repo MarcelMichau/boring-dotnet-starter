@@ -62,7 +62,7 @@ internal static class Messaging
             }
         });
 
-        bus.RunAsEmulator(emulator => emulator.WithConfiguration(config =>
+        bus.RunAsEmulator(emulator => emulator.WithSqlServer(sql => sql.WithAzureSqlDatabaseImage()).WithConfiguration(config =>
         {
             foreach (var topic in config["UserConfig"]!["Namespaces"]![0]!["Topics"]?.AsArray() ?? [])
             {

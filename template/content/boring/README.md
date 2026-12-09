@@ -5,7 +5,7 @@ A modular-monolith API and Worker on .NET 11, run locally with Aspire and deploy
 ## Prerequisites
 
 - .NET 11 SDK (the version in `global.json`)
-- Docker, or another OCI runtime, for SQL Server and the Service Bus emulator
+- Docker, or another OCI runtime, for the Azure SQL Database container and the Service Bus emulator (x64 or ARM64)
 - For Azure: the Azure CLI (`az login`)
 <!--#if (ci == "github") -->
 - For GitHub setup: the GitHub CLI (`gh auth login`)
@@ -27,7 +27,7 @@ the first restore on a machine reports that a command "is not contained in the p
 dotnet aspire run
 ```
 
-The AppHost starts SQL Server and the Service Bus emulator, applies the migrations (`migrations`), then starts
+The AppHost starts the Azure SQL Database container and the Service Bus emulator, applies the migrations (`migrations`), then starts
 the API and the Worker. The Aspire dashboard shows logs, traces and metrics. Scalar is at `/scalar/` on the API.
 <!--#if (workflows) -->
 The Worker hosts the Durable Task workflows; locally they run on the Durable Task Scheduler emulator, whose dashboard

@@ -64,7 +64,7 @@ Status: **phases 1–7 and 7b built** (`docs/build/`). Next: phase 8, the end-to
 | Audit scope | Changes only (no read/view auditing) |
 | Test framework | MSTest 4 on Microsoft.Testing.Platform; built-in `Assert` only |
 | Test doubles | No mocking library; hand-written fakes + Microsoft `FakeTimeProvider` / `FakeLogger` |
-| Test dependencies | Real SQL Server / Service Bus emulator via Aspire.Hosting.Testing (no EF in-memory provider, no Testcontainers) |
+| Test dependencies | Real SQL engine (the Azure SQL Database container, pinned by digest; runs on x64 and ARM64) / Service Bus emulator via Aspire.Hosting.Testing (no EF in-memory provider, no Testcontainers) |
 | Architecture tests | ArchUnitNET + endpoint-metadata tests + BannedApiAnalyzers |
 | Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified, environment-scoped suppressions in `.ps-rule/` (S14); SARIF to code scanning. Re-evaluate/remove if noisy with false positives Aspire config can't fix |
 | Load testing | Later (Azure Load Testing) |
@@ -143,7 +143,7 @@ Status: **phases 1–7 and 7b built** (`docs/build/`). Next: phase 8, the end-to
 - Automating app role assignments to other identities needs a broad Graph permission — kept out of the pipeline.
 - S04: Entra rejects a scope and an app role with the same value, and rejects pre-authorising a scope in the request that adds it. v2 tokens carry the client ID as `aud`. An `EndpointReference` passed to a Bicep template that the same resource depends on deadlocks `aspire deploy`. `aspire publish` drops Bicep modules and non-string template parameters.
 - EF Core guidance recommends testing against the production database system rather than the in-memory provider.
-- S08 verified one SQL Server container per test assembly using a SQL-only test AppHost and `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()` on Aspire 17. The parameterless builder failed to find AppHost metadata in the standalone test project.
+- S08 verified one SQL container per test assembly using a SQL-only test AppHost and `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()` on Aspire 17. The parameterless builder failed to find AppHost metadata in the standalone test project.
 - The Service Bus emulator has functional differences from the cloud service — sessions/DLQ/filter behaviour to be confirmed in a spike.
 - PSRule for Azure analyses Bicep directly (Bicep file expansion) via the `microsoft/ps-rule` GitHub Action and can emit SARIF. S14: its `.bicepparam` expansion loses most of Aspire's `main.bicep`, so the template compiles to ARM JSON and expands with generated parameters in a script.
 - `dotnet new`'s "add project to solution" post action has a reported issue with `.slnx` files; `dotnet sln add` itself supports `.slnx`.

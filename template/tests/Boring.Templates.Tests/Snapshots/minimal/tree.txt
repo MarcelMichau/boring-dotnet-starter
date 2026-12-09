@@ -104,6 +104,7 @@ src/Hosts/Acme.Shop.AppHost/Infrastructure/Messaging.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Migrations.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Networking.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Observability.cs
+src/Hosts/Acme.Shop.AppHost/Infrastructure/SqlContainerImage.cs
 src/Hosts/Acme.Shop.AppHost/Properties/launchSettings.json
 src/Hosts/Acme.Shop.AppHost/appsettings.json
 src/Hosts/Acme.Shop.MigrationService/Acme.Shop.MigrationService.csproj
