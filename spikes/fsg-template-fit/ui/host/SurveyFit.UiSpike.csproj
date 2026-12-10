@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SurveyFit.Testing/SurveyFit.Testing.csproj" />
+    <ProjectReference Include="../SurveyFit.TestAppHost/SurveyFit.TestAppHost.csproj" />
+    <ProjectReference Include="../../src/Modules/Surveys/SurveyFit.Surveys/SurveyFit.Surveys.csproj" />
+  </ItemGroup>
+</Project>
