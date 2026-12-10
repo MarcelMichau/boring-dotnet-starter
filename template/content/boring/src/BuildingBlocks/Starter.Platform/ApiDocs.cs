@@ -85,6 +85,12 @@ internal static class ApiDocTransformers
 
             if (metadata.OfType<RequiredPermissionMetadata>().LastOrDefault() is { } permission)
             {
+                if (permission.UserRole is { } userRole)
+                {
+                    var roleNote = $"Delegated callers also need the {userRole} role.";
+                    operation.Description = string.IsNullOrEmpty(operation.Description) ? roleNote : $"{operation.Description}\n\n{roleNote}";
+                }
+
                 var signIn = EntraDocsSignIn.From(context.ApplicationServices);
                 operation.Security ??= [];
                 operation.Security.Add(signIn is null

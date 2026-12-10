@@ -25,11 +25,13 @@ internal static class Identity
         var environmentName = profile.Name.ToLowerInvariant();
         var permissions = JsonSerializer.Serialize(ModuleCatalog.Permissions.Select(permission =>
                     new { scope = permission, appRole = Modularity.Permissions.AppRoleFor(permission) }));
+        var userRoles = JsonSerializer.Serialize(ModuleCatalog.UserRoles);
 
         var entra = builder.AddBicepTemplate("entra", "Infrastructure/Bicep/entra.bicep")
             .WithParameter("appName", s_applicationName)
             .WithParameter("environmentName", environmentName)
-            .WithParameter("permissions", permissions);
+            .WithParameter("permissions", permissions)
+            .WithParameter("userRoles", userRoles);
 
         if (!profile.DocsClient)
         {

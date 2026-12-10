@@ -49,6 +49,8 @@ public sealed class OrdersModule : IModule
 
     public IReadOnlyList<string> Permissions => OrdersPermissions.All;
 
+    public IReadOnlyList<string> UserRoles => OrdersRoles.All;
+
     public IReadOnlyList<JobDescription> Jobs { get; } =
     [
         JobDescription.For<ExpireUnpaidOrdersJob>(ExpireUnpaidOrdersJob.Name, "15 * * * *", JobAccess.Database, AddCore),
