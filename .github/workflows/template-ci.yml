@@ -96,4 +96,4 @@ jobs:
         env:
           VERIFY_INFRA: 1
           CASE: ${{ matrix.case }}
-        run: bash eng/verify-template.sh "$RUNNER_TEMP/verify" "$CASE"
+        run: VERIFY_DIR="$RUNNER_TEMP/verify" bash eng/verify-template.sh "$CASE"

@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -u
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-W="${1:?work dir outside the repository}"; shift
+W="$(realpath -m "${VERIFY_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/boring-verify}")"
+case "$W" in
+  /|"$HOME"|"$REPO"|"$REPO"/*) echo "VERIFY_DIR must be a dedicated directory outside the repository (got '$W')"; exit 2 ;;
+esac
+case "$REPO" in "$W"/*) echo "VERIFY_DIR must not contain the repository (got '$W')"; exit 2 ;; esac
 CASES=("$@")
 [ ${#CASES[@]} -eq 0 ] && CASES=(default no-sample no-workflows no-ci minimal skip-restore modules orders-modules)
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-rm -rf "$W"; mkdir -p "$W"
+echo "=== work dir $W (replacing any previous run)"
+rm -rf "$W"; mkdir -p "$W" || exit 1
 fail=0
 failed_cases=()
 
