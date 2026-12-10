@@ -170,7 +170,7 @@ public sealed partial class OrderMessagingTests
             ApplicationProperties =
             {
                 [MessageProperties.OriginalMessageId] = originalMessageId,
-                [MessageProperties.ReplayTo] = subscription,
+                [MessageProperties.DeliverTo] = subscription,
                 [MessageProperties.InitiatedBy] = Guid.NewGuid().ToString(),
             },
         };

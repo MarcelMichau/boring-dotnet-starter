@@ -61,7 +61,7 @@
       "modifiers": [
         {
           "condition": "(!sampleModule)",
-          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs", "tests/Starter.SystemTests/OrderWorkflowTests.cs", "contracts/**", "openapi/v1.json" ]
+          "exclude": [ "src/Modules/Orders/**", "tests/Modules/Orders/**", "tests/Starter.SystemTests/OrderMessagingTests.cs", "tests/Starter.SystemTests/OrderRedeliveryTests.cs", "tests/Starter.SystemTests/OrderWorkflowTests.cs", "contracts/**", "openapi/v1.json" ]
         },
         {
           "condition": "(!workflows)",
