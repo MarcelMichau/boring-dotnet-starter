@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Starter.Messaging;
 using Starter.Orders.Contracts.IntegrationEvents;
 using Starter.Orders.Persistence;
@@ -132,6 +133,42 @@ public sealed class OutboxRelayTests
     }
 
     [TestMethod]
+    public async Task Relay_SendsFailing_BacksOffDoublingWhileKeepingTheLock()
+    {
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var row = await RowAsync(clock.GetUtcNow());
+        await AddAsync(row);
+        var sender = new RecordingSender(failures: 3);
+        var module = new OrdersModule().Name;
+        var relay = new OutboxRelay<OrdersDbContext>(
+            module, module, new SenderClient(sender), Worker.Services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new MessagingOptions { RelayPollInterval = TimeSpan.FromSeconds(1), RelayLockWait = TimeSpan.FromSeconds(1) }),
+            clock, NullLogger<OutboxRelay<OrdersDbContext>>.Instance);
+
+        await relay.StartAsync(Ct);
+        try
+        {
+            await WaitUntilAsync(() => sender.Attempts == 1);
+            Assert.IsNull(await OutboxLock.TryAcquireAsync(s_connectionString, module, TimeSpan.FromSeconds(1), Ct), "The relay keeps its lock while it backs off.");
+
+            foreach (var (delay, attempt) in new[] { (TimeSpan.FromSeconds(1), 2), (TimeSpan.FromSeconds(2), 3), (TimeSpan.FromSeconds(4), 4) })
+            {
+                clock.Advance(delay - TimeSpan.FromMilliseconds(1));
+                await Task.Delay(200, Ct);
+                Assert.AreEqual(attempt - 1, sender.Attempts, $"No retry before {delay}.");
+                clock.Advance(TimeSpan.FromMilliseconds(1));
+                await WaitUntilAsync(() => sender.Attempts == attempt);
+            }
+
+            await WaitUntilAsync(() => sender.Sent.Any(m => m.MessageId == row.Id.ToString()));
+        }
+        finally
+        {
+            await relay.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [TestMethod]
     public async Task OutboxLock_HeldByOneRelay_IsNotGrantedToAnotherUntilReleased()
     {
         var module = $"probe-{Guid.NewGuid():N}";
@@ -155,6 +192,16 @@ public sealed class OutboxRelayTests
         Options.Create(new MessagingOptions { RelayBatchSize = 50 }),
         TimeProvider.System,
         NullLogger<OutboxRelay<OrdersDbContext>>.Instance);
+
+    private async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var waited = 0; waited < 200 && !condition(); waited++)
+        {
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.IsTrue(condition(), "Timed out waiting for the relay.");
+    }
 
     /// <summary>Tests share the database, so relay batches until this test's rows are out; returns everything sent.</summary>
     private async Task<IReadOnlyList<ServiceBusMessage>> RelayUntilSentAsync(RecordingSender sender, params Guid[] ids)
@@ -197,13 +244,15 @@ public sealed class OutboxRelayTests
         TraceParent = traceParent,
     };
 
-    /// <summary>Records sent messages, or fails every send. The SDK's protected constructor exists for test doubles.</summary>
-    private sealed class RecordingSender(bool fail = false, int batchCapacity = int.MaxValue) : ServiceBusSender
+    private sealed class RecordingSender(bool fail = false, int batchCapacity = int.MaxValue, int failures = 0) : ServiceBusSender
     {
         private readonly List<ServiceBusMessage> _sent = [];
         private readonly List<ServiceBusMessage> _batch = [];
+        private int _attempts;
 
         public IReadOnlyList<ServiceBusMessage> Sent => _sent;
+
+        public int Attempts => Volatile.Read(ref _attempts);
 
         public override ValueTask<ServiceBusMessageBatch> CreateMessageBatchAsync(CancellationToken cancellationToken = default)
         {
@@ -214,7 +263,8 @@ public sealed class OutboxRelayTests
 
         public override Task SendMessagesAsync(ServiceBusMessageBatch messageBatch, CancellationToken cancellationToken = default)
         {
-            if (fail)
+            var attempt = Interlocked.Increment(ref _attempts);
+            if (fail || attempt <= failures)
             {
                 throw new ServiceBusException("The namespace is unreachable.", ServiceBusFailureReason.ServiceCommunicationProblem);
             }
@@ -222,6 +272,11 @@ public sealed class OutboxRelayTests
             _sent.AddRange(_batch);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class SenderClient(ServiceBusSender sender) : ServiceBusClient
+    {
+        public override ServiceBusSender CreateSender(string queueOrTopicName) => sender;
     }
 
     /// <summary>The relay's client is only used by its background loop, which these tests don't start.</summary>
