@@ -1,4 +1,11 @@
-# Boring .NET Starter — Decisions (updated 2026-12-04)
+# Boring .NET Starter — Decisions (updated 2026-12-10)
+
+> 2026-12-10 (phase 7c, approved after comparing with MassTransit, `docs/research/masstransit-comparison.md`; reworks settled messaging decisions):
+> 1. **Write-time checks**: `Outbox.AddAsync` throws `ArgumentException` for an ordering key that's empty or over 128 characters (the `SessionId` limit) or a payload over 192 KB, one fixed limit everywhere; the `OrderingKey` column is 128.
+> 2. **Send order** is `OutboxMessages.SequenceNumber` (clustered key, from a per-module SQL `SEQUENCE` taken when the row is added), not the writers' clocks. Ordered subscriptions get one aggregate's events in commit order, for events written with a change to that aggregate. `Outbox.Add` became `AddAsync`.
+> 3. **Relay backoff**: a failed batch keeps the module's lock and waits the poll interval doubling to 1 minute, reset on success.
+> 4. **Delayed redelivery**: on unordered subscriptions, an exception that outlasts the in-process retries, or `RetryLater` (optionally with `After`), schedules a targeted copy after the next `Messaging:RedeliveryIntervals` entry (default 1, 5, 15 minutes), then dead-letters as `retries-exhausted`; ordered subscriptions wait up to 60 s while holding the session, then abandon. `ReplayTo` is now `DeliverTo`; copies carry `RedeliveryCount`, which a replay drops. A pure `SettlementPolicy` decides and the processors carry it out; counter `starter.messaging.settled`.
+> 2026-12-10: every NuGet package and local tool moved to its latest release (newer than two weeks, a recorded exception while the template is in early development; revisit before the first release) to take the .NET 11.0.1 security release; `global.json` requires SDK 11.0.101; `Microsoft.Bcl.Cryptography` is pinned to 11.0.1. Verify stays at 28.12.0 (S17).
 
 > 2026-12-04 (approved before phase 8) — Module messaging declarations in `ModuleCatalog.All` are the source for Service Bus topology, outbox serialization and Worker dispatch. A publisher declares its event and source-generated JSON metadata. A consumer declares its typed handler on a subscription, which supplies the filter subjects. Composition validates the declarations before provisioning or dispatch. The inbox identifies a handler by consuming module and subject.
 
@@ -15,7 +22,7 @@
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
 
-Status: **phases 1–7 and 7b built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
+Status: **phases 1–7, 7b and 7c built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
 
 ## Guiding rules
 - Microsoft libraries/tools first; free OSS allowed where Microsoft has no equivalent ("pragmatic"). No commercial-licence packages (MediatR, AutoMapper, FluentAssertions, MassTransit).
@@ -40,7 +47,8 @@ Status: **phases 1–7 and 7b built** (`docs/build/`). Next: phase 8, the end-to
 | Cross-module events | Always via Service Bus, never in-memory |
 | Message envelope | Plain Service Bus properties (no CloudEvents). Subscription SQL filters use `sys.Label` for `ServiceBusMessage.Subject`. |
 | Ordering | Opt-in per subscription via Service Bus sessions (SessionId = aggregate ID) |
-| Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only |
+| Failed messages | Unordered subscriptions: delayed redelivery as scheduled targeted copies (default 1, 5, 15 minutes), then dead-lettered as `retries-exhausted`; ordered: wait up to 60 s, then abandon. Poison dead-letters at once |
+| Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only, with the redelivery schedule starting again |
 | Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes, services via app roles; `dotnet user-jwts` locally |
 | Entra app registrations | Single-file Bicep templates using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate` (`entra` + dev-only `entra-preauth`); one set per environment; scopes and app roles generated from module permission constants (role = scope + `.All`); `audience` output = API client ID; deleted and purged by `teardown.cs` |
 | Browser callers | None in the initial phase (no CORS) |
@@ -123,6 +131,8 @@ Status: **phases 1–7 and 7b built** (`docs/build/`). Next: phase 8, the end-to
 - C# 15 unions compile to structs; a default union holds null and throws `SwitchExpressionException` in a switch — never return `default`.
 - Container Apps KEDA scale rules for Service Bus support managed identity (`identity` property).
 - Opt-in ordering requires a single active outbox relay per module (SQL app lock), otherwise competing relays can reorder events.
+- Ordering by the writer's clock lets API replicas' clock skew reorder one aggregate's events; an `IDENTITY` column doesn't fix it either, because EF inserts several rows in one `MERGE` and SQL Server doesn't guarantee identity order there. A `SEQUENCE` read when each row is added does (2026-12-10).
+- Abandoning a Service Bus message makes it available again at once, so `MaxDeliveryCount` deliveries happen within seconds; a delay needs a scheduled message (or holding the lock). The emulator supports scheduled messages (verified 2026-12-10).
 - Aspire's deployment state cache stores prompted values (possibly secrets) in plain text — don't cache it in CI. `--clear-cache --non-interactive` had a known issue (cancels when state exists).
 - A Container Apps environment's network type and subnet size can't be changed after creation.
 - Container Apps IP restrictions: all rules must be the same type (allow or deny); internal environments accept private addresses only.

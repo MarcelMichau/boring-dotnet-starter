@@ -61,6 +61,7 @@ Scope: what the apps emit (traces, metrics, logs), where it goes, how it's corre
 | `starter.outbox.relayed` | counter | module, subject |
 | `starter.messaging.handled` | counter | module, subject, outcome (`handled`/`duplicate`/`retry`/`poison`) |
 | `starter.messaging.handle_duration` | histogram (s) | module, subject |
+| `starter.messaging.settled` | counter | module, subject, settlement (`completed`/`redelivery-scheduled`/`abandoned`/`dead-lettered`) |
 
 **Custom — per module (`Starter.<Module>` meter)**: a few business counters (e.g. `starter.orders.placed`). Low cardinality only — never IDs (including `oid`) as metric dimensions.
 
