@@ -48,6 +48,15 @@ dotnet scripts/dev-token.cs -- --role Orders.Read.All --name billing-service
 
 The token is printed on its own line; send it as `Authorization: Bearer <token>`.
 
+Some endpoints also need a user role for user callers, such as `Orders.Auditor` for the audit trail
+(`.RequirePermission(OrdersPermissions.AuditRead, OrdersRoles.Auditor)`): admin consent hands a scope to every user in
+the tenant, so the scope alone doesn't limit who reads it. Services still need only the app role. `--claim` adds other
+claims a feature reads, such as a profile:
+
+```
+dotnet scripts/dev-token.cs -- --scope Orders.Audit.Read --user-role Orders.Auditor --claim email=dev@example.com
+```
+
 ## Tests
 
 ```
@@ -174,6 +183,21 @@ the infrastructure, run the migration job, then roll out the API and
 the Worker. After each deploy, and every 5 minutes, the `smoke-test` Container Apps Job checks the API from inside the
 environment: `/health/ready` answers 200 and a protected endpoint answers 401 without a token. Locally, start
 `smoke-test` from the Aspire dashboard.
+
+The deploy creates the API's app registration with a scope and an app role for each module permission, and an app
+role for each module user role. Deploys don't assign them, because that needs much broader Microsoft Graph rights than
+the deploy identity has. An admin assigns users to user roles, and services' identities to app roles, in the portal
+(Enterprise applications > `<app> API (<env>)` > Users and groups) or with Graph:
+
+```
+api=$(az ad sp list --display-name "<app> API (dev)" --query "[0].id" -o tsv)
+role=$(az ad sp show --id "$api" --query "appRoles[?value=='Orders.Auditor'].id" -o tsv)
+user=$(az ad user show --id <user@your-tenant> --query id -o tsv)
+az rest --method POST --uri "https://graph.microsoft.com/v1.0/servicePrincipals/$api/appRoleAssignedTo" \
+  --body "{\"principalId\":\"$user\",\"resourceId\":\"$api\",\"appRoleId\":\"$role\"}"
+```
+
+The user gets the role in tokens issued after the assignment.
 <!--#if (ci == "github") -->
 
 GitHub Actions runs:

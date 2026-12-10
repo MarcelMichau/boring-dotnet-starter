@@ -78,6 +78,16 @@ PROBE
   arch_test | grep -E "^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:" | head -8
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
 
+  echo "### 7b. An audit endpoint without a user role (rule 12), then a user role the module doesn't declare (rule 12a)"
+  a="$o/Features/GetOrderAudit/GetOrderAuditEndpoint.cs"
+  cp "$a" /tmp/orderaudit.cs.bak
+  sed -i 's/.RequirePermission(OrdersPermissions.AuditRead, OrdersRoles.Auditor)/.RequirePermission(OrdersPermissions.AuditRead)/' "$a"
+  arch_test | grep -E "^failed Modules_ExposeAnAuditEndpoint|requires no user role|failed:" | head -3
+  echo "--- with an undeclared role"
+  sed -i 's/.RequirePermission(OrdersPermissions.AuditRead)/.RequirePermission(OrdersPermissions.AuditRead, "Orders.Probe")/' "$a"
+  arch_test | grep -E "^failed UserRoles_|doesn't list in IModule.UserRoles|failed:" | head -3
+  cp /tmp/orderaudit.cs.bak "$a"; rm -f /tmp/orderaudit.cs.bak
+
   echo "### 8. An integration event handler with no subscription declaring it (rule 13)"
   cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
   sed -i 's#Consumers: \[IntegrationEventConsumer.For<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>()\]#Consumers: []#' "$o/OrdersModule.cs"

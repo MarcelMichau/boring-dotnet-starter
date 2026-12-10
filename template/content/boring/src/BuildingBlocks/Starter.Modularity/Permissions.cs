@@ -65,7 +65,7 @@ public sealed class UserRoleRequirement(string userRole) : AuthorizationHandler<
     }
 
     private static bool HasRole(ClaimsPrincipal user, string role) =>
-        user.HasClaim(claim => claim.Type is ClaimConstants.Roles or ClaimTypes.Role && claim.Value == role);
+        user.HasClaim(claim => claim.Type is ClaimConstants.Roles or ClaimConstants.Role or ClaimTypes.Role && claim.Value == role);
 
     public override string ToString() => $"Delegated callers need the {UserRole} role.";
 }
