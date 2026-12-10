@@ -12,57 +12,43 @@ namespace Starter.BuildingBlocks.Tests;
 public sealed class OutboxTests
 {
     [TestMethod]
-    public void Add_ValidEvent_AddsOneRow()
-    {
-        using var host = BuildHost();
-        using var scope = host.Services.CreateScope();
-        var (db, outbox) = Resolve(scope);
-
-        outbox.Add(db, new ThingHappenedV1(new string('k', OutboxMessage.MaxOrderingKeyLength), "small"));
-
-        var row = db.ChangeTracker.Entries<OutboxMessage>().Single().Entity;
-        Assert.AreEqual(ThingHappenedV1.Subject, row.Type);
-        Assert.AreEqual(OutboxMessage.MaxOrderingKeyLength, row.OrderingKey.Length);
-    }
-
-    [TestMethod]
     [DataRow("")]
     [DataRow(null)]
-    public void Add_EmptyOrderingKey_Throws(string? key)
+    public async Task Add_EmptyOrderingKey_Throws(string? key)
     {
         using var host = BuildHost();
         using var scope = host.Services.CreateScope();
         var (db, outbox) = Resolve(scope);
 
-        var exception = Assert.ThrowsExactly<ArgumentException>(() => outbox.Add(db, new ThingHappenedV1(key!, "small")));
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(() => outbox.AddAsync(db, new ThingHappenedV1(key!, "small"), CancellationToken.None));
 
         StringAssert.Contains(exception.Message, "ordering key");
         Assert.IsEmpty(db.ChangeTracker.Entries<OutboxMessage>());
     }
 
     [TestMethod]
-    public void Add_OrderingKeyLongerThanASessionId_Throws()
+    public async Task Add_OrderingKeyLongerThanASessionId_Throws()
     {
         using var host = BuildHost();
         using var scope = host.Services.CreateScope();
         var (db, outbox) = Resolve(scope);
 
-        var exception = Assert.ThrowsExactly<ArgumentException>(
-            () => outbox.Add(db, new ThingHappenedV1(new string('k', OutboxMessage.MaxOrderingKeyLength + 1), "small")));
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(
+            () => outbox.AddAsync(db, new ThingHappenedV1(new string('k', OutboxMessage.MaxOrderingKeyLength + 1), "small"), CancellationToken.None));
 
         StringAssert.Contains(exception.Message, ThingHappenedV1.Subject);
         Assert.IsEmpty(db.ChangeTracker.Entries<OutboxMessage>());
     }
 
     [TestMethod]
-    public void Add_PayloadOverTheLimit_Throws()
+    public async Task Add_PayloadOverTheLimit_Throws()
     {
         using var host = BuildHost();
         using var scope = host.Services.CreateScope();
         var (db, outbox) = Resolve(scope);
 
-        var exception = Assert.ThrowsExactly<ArgumentException>(
-            () => outbox.Add(db, new ThingHappenedV1("key", new string('x', OutboxMessage.MaxPayloadBytes))));
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(
+            () => outbox.AddAsync(db, new ThingHappenedV1("key", new string('x', OutboxMessage.MaxPayloadBytes)), CancellationToken.None));
 
         StringAssert.Contains(exception.Message, "payload");
         Assert.IsEmpty(db.ChangeTracker.Entries<OutboxMessage>());

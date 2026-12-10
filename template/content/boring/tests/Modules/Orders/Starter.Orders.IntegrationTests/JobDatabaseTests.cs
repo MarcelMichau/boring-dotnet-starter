@@ -188,8 +188,8 @@ public sealed class JobDatabaseTests
         var id = Guid.CreateVersion7();
         await ExecuteAsync(
             """
-            INSERT INTO orders.OutboxMessages (Id, Type, Payload, OrderingKey, InitiatedBy, OccurredAt, SentAt, Attempts)
-            VALUES (@id, N'orders.test.v1', N'{}', @key, N'test', @occurredAt, @sentAt, 0);
+            INSERT INTO orders.OutboxMessages (SequenceNumber, Id, Type, Payload, OrderingKey, InitiatedBy, OccurredAt, SentAt, Attempts)
+            VALUES (NEXT VALUE FOR orders.OutboxSequence, @id, N'orders.test.v1', N'{}', @key, N'test', @occurredAt, @sentAt, 0);
             """,
             ("@id", id), ("@key", id.ToString()), ("@occurredAt", occurredAt ?? sentAt ?? Now), ("@sentAt", (object?)sentAt ?? DBNull.Value));
         return id;

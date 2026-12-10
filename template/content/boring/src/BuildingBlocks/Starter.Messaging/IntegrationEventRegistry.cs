@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Starter.SharedKernel;
 
 namespace Starter.Messaging;
@@ -103,7 +104,8 @@ internal sealed record HandlerRegistration(
 
 public sealed class Outbox(IntegrationEventRegistry registry, ICurrentActor actor, TimeProvider clock)
 {
-    public void Add<TEvent>(DbContext db, TEvent integrationEvent) where TEvent : IIntegrationEvent
+    public async Task AddAsync<TEvent>(DbContext db, TEvent integrationEvent, CancellationToken cancellationToken)
+        where TEvent : IIntegrationEvent
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(integrationEvent);
@@ -125,9 +127,11 @@ public sealed class Outbox(IntegrationEventRegistry registry, ICurrentActor acto
                 nameof(integrationEvent));
         }
 
+        var sequenceNumber = await NextSequenceNumberAsync(db, cancellationToken);
         var now = clock.GetUtcNow();
         db.Set<OutboxMessage>().Add(new OutboxMessage
         {
+            SequenceNumber = sequenceNumber,
             Id = Guid.CreateVersion7(now),
             Type = TEvent.Subject,
             Payload = payload,
@@ -137,4 +141,27 @@ public sealed class Outbox(IntegrationEventRegistry registry, ICurrentActor acto
             TraceParent = Activity.Current?.Id,
         });
     }
+
+    public static async Task<long> NextSequenceNumberAsync(DbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var sequence = db.Model.GetSequences().Single(s => s.Name == OutboxMessage.SequenceName);
+        var name = sequence.Schema is { } schema ? $"{Quote(schema)}.{Quote(sequence.Name)}" : Quote(sequence.Name);
+
+        var database = db.Database;
+        await database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = database.GetDbConnection().CreateCommand();
+            command.CommandText = $"SELECT NEXT VALUE FOR {name};";
+            command.Transaction = database.CurrentTransaction?.GetDbTransaction();
+            return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        }
+        finally
+        {
+            await database.CloseConnectionAsync();
+        }
+    }
+
+    private static string Quote(string identifier) => $"[{identifier.Replace("]", "]]", StringComparison.Ordinal)}]";
 }

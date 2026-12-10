@@ -8,6 +8,10 @@ public sealed class OutboxMessage
 
     public const int MaxTypeLength = 200;
 
+    public const string SequenceName = "OutboxSequence";
+
+    public long SequenceNumber { get; init; }
+
     public Guid Id { get; init; }
 
     public required string Type { get; init; }

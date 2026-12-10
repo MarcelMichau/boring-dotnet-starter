@@ -94,7 +94,7 @@ public sealed partial class OutboxRelay<TDbContext>(
         {
             rows = await db.Set<OutboxMessage>()
                 .Where(row => row.SentAt == null)
-                .OrderBy(row => row.OccurredAt).ThenBy(row => row.Id)
+                .OrderBy(row => row.SequenceNumber)
                 .Take(_options.RelayBatchSize)
                 .ToListAsync(cancellationToken);
         }
@@ -164,7 +164,9 @@ public sealed partial class OutboxRelay<TDbContext>(
         {
             var unsent = db.Set<OutboxMessage>().Where(row => row.SentAt == null);
             var pending = await unsent.LongCountAsync(cancellationToken);
-            var oldest = pending == 0 ? null : await unsent.MinAsync(row => (DateTimeOffset?)row.OccurredAt, cancellationToken);
+            var oldest = pending == 0
+                ? null
+                : await unsent.OrderBy(row => row.SequenceNumber).Select(row => (DateTimeOffset?)row.OccurredAt).FirstOrDefaultAsync(cancellationToken);
             s_backlog[module] = new Backlog(pending, oldest is { } at ? Math.Max(0, (now - at).TotalSeconds) : 0);
         }
 

@@ -7,7 +7,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
+using Starter.Orders.Contracts.IntegrationEvents;
 using Starter.Orders.Persistence;
+using Starter.SharedKernel;
 using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
@@ -32,7 +34,9 @@ public sealed class OutboxRelayTests
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{SqlServerFixture.DatabaseName}"] = s_connectionString });
-        new OrdersModule().AddWorker(builder);
+        var orders = new OrdersModule();
+        builder.Services.AddOutboxMessaging(new IntegrationEventRegistry([orders.Messaging]));
+        orders.AddWorker(builder);
         var worker = builder.Build();
         s_worker = worker;
 
@@ -44,32 +48,58 @@ public sealed class OutboxRelayTests
     public static void DisposeWorker() => s_worker?.Dispose();
 
     [TestMethod]
-    public async Task RelayBatch_UnsentRows_SendsThemInWriteOrderAndMarksThemSent()
+    public async Task RelayBatch_UnsentRows_SendsThemInCommitOrderWhateverTheirClocksSay()
     {
         var at = TimeProvider.System.GetUtcNow();
-        var later = Row(at.AddMilliseconds(5));
-        var sameTimeB = Row(at, id: new Guid("00000000-0000-7000-8000-00000000000b"));
-        var sameTimeA = Row(at, id: new Guid("00000000-0000-7000-8000-00000000000a"));
-        await AddAsync(later, sameTimeB, sameTimeA);
+        var first = await RowAsync(at.AddSeconds(5));
+        var second = await RowAsync(at);
+        var third = await RowAsync(at.AddSeconds(-5));
+        await AddAsync(first);
+        await AddAsync(second);
+        await AddAsync(third);
         var sender = new RecordingSender(batchCapacity: 1);
 
-        var sent = await RelayUntilSentAsync(sender, later.Id, sameTimeB.Id, sameTimeA.Id);
+        var sent = await RelayUntilSentAsync(sender, first.Id, second.Id, third.Id);
 
         CollectionAssert.AreEqual(
-            new[] { sameTimeA.Id.ToString(), sameTimeB.Id.ToString(), later.Id.ToString() },
-            sent.Where(m => m.MessageId == later.Id.ToString() || m.MessageId == sameTimeA.Id.ToString() || m.MessageId == sameTimeB.Id.ToString()).Select(m => m.MessageId).ToArray(),
-            "OccurredAt order, then Id as the tiebreak");
+            new[] { first.Id.ToString(), second.Id.ToString(), third.Id.ToString() },
+            sent.Select(m => m.MessageId).Where(new[] { first.Id.ToString(), second.Id.ToString(), third.Id.ToString() }.Contains).ToArray(),
+            "SequenceNumber (commit) order, not OccurredAt");
         await using var scope = Worker.Services.CreateAsyncScope();
         var rows = await scope.ServiceProvider.GetRequiredService<OrdersDbContext>().OutboxMessages.AsNoTracking()
-            .Where(r => r.Id == later.Id || r.Id == sameTimeA.Id || r.Id == sameTimeB.Id).ToListAsync(Ct);
-        Assert.IsTrue(rows.All(row => row is { SentAt: not null, Attempts: 1, LastError: null }));
+            .Where(r => r.Id == first.Id || r.Id == second.Id || r.Id == third.Id).ToListAsync(Ct);
+        Assert.IsTrue(rows.All(r => r.SentAt is not null && r.Attempts == 1 && r.LastError is null));
+    }
+
+    [TestMethod]
+    public async Task OutboxAdd_SeveralEventsInOneTransaction_NumbersThemInTheOrderTheyWereAdded()
+    {
+        await using var scope = Worker.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IActorContext>().Use(new Actor("relay-test", ActorType.System));
+        var db = scope.ServiceProvider.GetRequiredService<OrdersDbContext>();
+        var outbox = scope.ServiceProvider.GetRequiredService<Outbox>();
+        var events = Enumerable.Range(1, 5).Select(i => new OrderPlacedV1(Guid.NewGuid(), $"CUST-{i}", i, TimeProvider.System.GetUtcNow())).ToArray();
+
+        foreach (var integrationEvent in events)
+        {
+            await outbox.AddAsync(db, integrationEvent, Ct);
+        }
+
+        await db.SaveChangesAsync(Ct);
+
+        var keys = events.Select(e => e.OrderingKey).ToArray();
+        var stored = await db.OutboxMessages.AsNoTracking().Where(r => keys.Contains(r.OrderingKey))
+            .OrderBy(r => r.SequenceNumber).Select(r => r.OrderingKey).ToListAsync(Ct);
+        CollectionAssert.AreEqual(keys, stored);
+        var ids = await db.OutboxMessages.AsNoTracking().Where(r => keys.Contains(r.OrderingKey)).Select(r => r.Id).ToArrayAsync(Ct);
+        await RelayUntilSentAsync(new RecordingSender(), ids);
     }
 
     [TestMethod]
     public async Task RelayBatch_Row_CarriesThePlainServiceBusProperties()
     {
         const string TraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-        var row = Row(TimeProvider.System.GetUtcNow(), traceParent: TraceParent);
+        var row = await RowAsync(TimeProvider.System.GetUtcNow(), traceParent: TraceParent);
         await AddAsync(row);
         var sender = new RecordingSender();
 
@@ -87,7 +117,7 @@ public sealed class OutboxRelayTests
     [TestMethod]
     public async Task RelayBatch_SendFails_LeavesRowsUnsentWithTheError()
     {
-        var row = Row(TimeProvider.System.GetUtcNow().AddYears(-1));
+        var row = await RowAsync(TimeProvider.System.GetUtcNow());
         await AddAsync(row);
         var relay = Relay();
 
@@ -148,9 +178,17 @@ public sealed class OutboxRelayTests
         await db.SaveChangesAsync(Ct);
     }
 
-    private static OutboxMessage Row(DateTimeOffset occurredAt, Guid? id = null, string? traceParent = null) => new()
+    private async Task<OutboxMessage> RowAsync(DateTimeOffset occurredAt, string? traceParent = null)
     {
-        Id = id is { } fixedId ? Guid.Parse($"{Guid.NewGuid().ToString()[..24]}{fixedId.ToString()[24..]}") : Guid.CreateVersion7(occurredAt),
+        await using var scope = Worker.Services.CreateAsyncScope();
+        var sequenceNumber = await Outbox.NextSequenceNumberAsync(scope.ServiceProvider.GetRequiredService<OrdersDbContext>(), Ct);
+        return Row(sequenceNumber, occurredAt, traceParent);
+    }
+
+    private static OutboxMessage Row(long sequenceNumber, DateTimeOffset occurredAt, string? traceParent) => new()
+    {
+        SequenceNumber = sequenceNumber,
+        Id = Guid.CreateVersion7(occurredAt),
         Type = "orders.order-placed.v1",
         Payload = """{"orderId":"8b0d3a4e-1f0a-4b8e-9e1e-2f4a3c5d6e7f"}""",
         OrderingKey = Guid.NewGuid().ToString(),

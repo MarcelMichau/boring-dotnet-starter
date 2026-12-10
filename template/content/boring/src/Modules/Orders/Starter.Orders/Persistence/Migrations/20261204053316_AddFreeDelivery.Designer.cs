@@ -25,6 +25,8 @@ partial class _20261204053316_AddFreeDelivery
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+        modelBuilder.HasSequence("OutboxSequence");
+
         modelBuilder.Entity("Starter.Messaging.InboxMessage", b =>
             {
                 b.Property<string>("MessageId")
@@ -45,11 +47,14 @@ partial class _20261204053316_AddFreeDelivery
 
         modelBuilder.Entity("Starter.Messaging.OutboxMessage", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
+                b.Property<long>("SequenceNumber")
+                    .HasColumnType("bigint");
 
                 b.Property<int>("Attempts")
                     .HasColumnType("int");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("InitiatedBy")
                     .IsRequired()
@@ -84,9 +89,12 @@ partial class _20261204053316_AddFreeDelivery
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
-                b.HasKey("Id");
+                b.HasKey("SequenceNumber");
 
-                b.HasIndex("OccurredAt")
+                b.HasIndex("Id")
+                    .IsUnique();
+
+                b.HasIndex("SequenceNumber")
                     .HasDatabaseName("IX_OutboxMessages_Unsent")
                     .HasFilter("[SentAt] IS NULL");
 

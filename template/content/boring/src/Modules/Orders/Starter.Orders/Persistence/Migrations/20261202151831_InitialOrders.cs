@@ -12,6 +12,10 @@ public partial class _20261202151831_InitialOrders : Migration
         migrationBuilder.EnsureSchema(
             name: "orders");
 
+        migrationBuilder.CreateSequence(
+            name: "OutboxSequence",
+            schema: "orders");
+
         migrationBuilder.CreateTable(
             name: "AuditEntries",
             schema: "orders",
@@ -75,6 +79,7 @@ public partial class _20261202151831_InitialOrders : Migration
             schema: "orders",
             columns: table => new
             {
+                SequenceNumber = table.Column<long>(type: "bigint", nullable: false),
                 Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                 Type = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                 Payload = table.Column<string>(type: "nvarchar(max)", nullable: false),
@@ -88,7 +93,7 @@ public partial class _20261202151831_InitialOrders : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_OutboxMessages", x => x.Id);
+                table.PrimaryKey("PK_OutboxMessages", x => x.SequenceNumber);
             });
 
         migrationBuilder.CreateTable(
@@ -134,10 +139,17 @@ public partial class _20261202151831_InitialOrders : Migration
             column: "OrderId");
 
         migrationBuilder.CreateIndex(
+            name: "IX_OutboxMessages_Id",
+            schema: "orders",
+            table: "OutboxMessages",
+            column: "Id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "IX_OutboxMessages_Unsent",
             schema: "orders",
             table: "OutboxMessages",
-            column: "OccurredAt",
+            column: "SequenceNumber",
             filter: "[SentAt] IS NULL");
     }
 
@@ -157,6 +169,10 @@ public partial class _20261202151831_InitialOrders : Migration
 
         migrationBuilder.DropTable(
             name: "OutboxMessages",
+            schema: "orders");
+
+        migrationBuilder.DropSequence(
+            name: "OutboxSequence",
             schema: "orders");
 
         migrationBuilder.DropTable(
