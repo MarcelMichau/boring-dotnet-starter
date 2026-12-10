@@ -1,5 +1,12 @@
 # Boring .NET Starter — Decisions (updated 2026-12-10)
 
+> 2026-12-10 (phase 7d, approved after a grilling session on issue #9 and the Fake Survey Generator port's retrospective; extends settled authorization decisions):
+> 1. **One explicit policy per endpoint**: `RequirePermission` attaches a policy of `RequireAuthenticatedUser()`, Identity.Web's `ScopeOrAppPermissionAuthorizationRequirement` and, when a user role is given, `UserRoleRequirement`. Nothing depends on `DefaultPolicy`, so a project that replaces it (for example for a second issuer) can't silently drop the scope check.
+> 2. **User roles**: `RequirePermission(permission, userRole)` requires delegated callers (tokens with `scp`) to hold the scope and the role; app-only callers still need only `<permission>.All`. A role is only ever added on top of a permission. Modules declare roles in `IModule.UserRoles`, named `<Module>.<Name>`; `entra.bicep` registers them as app roles with `allowedMemberTypes: ['User']`. Assigning users stays a documented admin step.
+> 3. **Audit endpoints require a user role** (`<Module>.Auditor`), because admin consent grants a delegated scope to every user in the tenant. The Orders sample, the module template and the architecture test follow this. The API docs name the role in the operation description.
+> 4. **Testing**: `TestCaller` (object ID, scopes, app roles, user roles, extra claims) describes any test caller; `TestTokens.Create` and `ApiFactory.CreateClient` take it. The authorization matrix adds the user-role cases and takes an `arrangeAuthorizedCaller` hook for module-specific preconditions.
+> 5. **`dev-token.cs`** gains `--claim name=value` (users only; identity and permission claims rejected) and `--user-role` (requires `--scope`).
+
 > 2026-12-10 (phase 7c, approved after comparing with MassTransit, `docs/research/masstransit-comparison.md`; reworks settled messaging decisions):
 > 1. **Write-time checks**: `Outbox.AddAsync` throws `ArgumentException` for an ordering key that's empty or over 128 characters (the `SessionId` limit) or a payload over 192 KB, one fixed limit everywhere; the `OrderingKey` column is 128.
 > 2. **Send order** is `OutboxMessages.SequenceNumber` (clustered key, from a per-module SQL `SEQUENCE` taken when the row is added), not the writers' clocks. Ordered subscriptions get one aggregate's events in commit order, for events written with a change to that aggregate. `Outbox.Add` became `AddAsync`.
@@ -49,8 +56,8 @@ Status: **phases 1–7, 7b and 7c built** (`docs/build/`). Next: phase 8, the en
 | Ordering | Opt-in per subscription via Service Bus sessions (SessionId = aggregate ID) |
 | Failed messages | Unordered subscriptions: delayed redelivery as scheduled targeted copies (default 1, 5, 15 minutes), then dead-lettered as `retries-exhausted`; ordered: wait up to 60 s, then abandon. Poison dead-letters at once |
 | Dead letters | Alert on any DLQ message; manual Container Apps Job replays to the original subscription only, with the redelivery schedule starting again |
-| Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes, services via app roles; `dotnet user-jwts` locally |
-| Entra app registrations | Single-file Bicep templates using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate` (`entra` + dev-only `entra-preauth`); one set per environment; scopes and app roles generated from module permission constants (role = scope + `.All`); `audience` output = API client ID; deleted and purged by `teardown.cs` |
+| Auth | Microsoft Entra ID (workforce, single tenant), JWT bearer via Microsoft.Identity.Web; users via scopes (plus a user role where an endpoint asks for one), services via app roles; `dotnet user-jwts` locally |
+| Entra app registrations | Single-file Bicep templates using the Microsoft Graph Bicep extension, added to the AppHost with `AddBicepTemplate` (`entra` + dev-only `entra-preauth`); one set per environment; scopes and app roles generated from module permission constants (role = scope + `.All`), plus user-assignable app roles from `IModule.UserRoles`; `audience` output = API client ID; deleted and purged by `teardown.cs` |
 | Browser callers | None in the initial phase (no CORS) |
 | Idempotency | `Idempotency-Key` required on create-style POST endpoints; records kept 24h |
 | Concurrency | ETag (SQL rowversion) on reads; `If-Match` required on every state change to an existing resource (428 missing, 412 stale) |
@@ -101,7 +108,7 @@ Status: **phases 1–7, 7b and 7c built** (`docs/build/`). Next: phase 8, the en
 - No mediator library: plain handler classes registered in DI.
 - Modules talk via public contracts (sync) or integration events (async), never each other's tables.
 - The API never talks to Service Bus; it only writes outbox rows.
-- Every endpoint declares a permission (architecture test); fallback policy requires an authenticated caller. Audit reads need a separate per-module audit permission.
+- Every endpoint declares a permission (architecture test); fallback policy requires an authenticated caller. `RequirePermission` attaches one explicit policy per endpoint and can add a user role that delegated callers must also hold. Audit reads need a separate per-module audit permission and, for delegated callers, the module's `Auditor` user role.
 - OpenAPI document generated at build time and committed; CI fails on drift. Integration-event JSON Schemas committed; CI fails on breaking changes.
 - Built-in rate limiting per caller and 30s request timeouts.
 - One user-assigned managed identity per compute resource, explicit least-privilege role assignments.

@@ -41,12 +41,12 @@ Creates:
 ```
 src/Modules/Billing/
   Acme.Shop.Billing/               # BillingModule.cs, Domain/, Features/, IntegrationEvents/, Jobs/, Persistence/
-  Acme.Shop.Billing.Contracts/     # BillingPermissions (incl. Billing.Audit.Read), IntegrationEvents/
+  Acme.Shop.Billing.Contracts/     # BillingPermissions (incl. Billing.Audit.Read), BillingRoles (Billing.Auditor), IntegrationEvents/
 tests/Modules/Billing/
   Acme.Shop.Billing.Tests/
   Acme.Shop.Billing.IntegrationTests/
 ```
-Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial migration (incl. audit permission grants); messaging description (topic `billing`, no subscriptions yet); permission constants; audit read endpoint; options class with validator; empty `Features/`. `--with-example` adds one example feature end to end.
+Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial migration (incl. audit permission grants); messaging description (topic `billing`, no subscriptions yet); permission and user role constants; audit read endpoint (audit permission plus the `Auditor` user role); options class with validator; empty `Features/`. `--with-example` adds one example feature end to end.
 
 **Post actions** (S17). Run from the repository root:
 ```
@@ -65,7 +65,7 @@ scripts/
   Directory.Build.props      # isolates scripts from the solution's analyzer/test settings; keeps CPM
   bootstrap.cs               # one-time Azure + GitHub setup per environment
   teardown.cs                # removes what bootstrap created (after `aspire destroy`)
-  dev-token.cs               # mints a local dev token with chosen module permissions (wraps dotnet user-jwts)
+  dev-token.cs               # mints a local dev token with chosen module permissions, user roles and claims (wraps dotnet user-jwts)
 ```
 - Run as `dotnet scripts/bootstrap.cs -- --environment dev …` on any OS; on Unix also `./scripts/bootstrap.cs` via shebang (`#!/usr/bin/env -S dotnet --`).
 - Packages via `#:package` **without versions** — versions come from the repo's `Directory.Packages.props` (central package management), so scripts and app share one version set.

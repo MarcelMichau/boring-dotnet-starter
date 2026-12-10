@@ -53,7 +53,8 @@ Hosting details:
 - Two kinds of caller:
   - **Users** (delegated): token carries `scp`, e.g. `Orders.Read`.
   - **Services** (app-only): token carries `roles`, e.g. `Orders.Read.All`.
-- **Local development**: `dotnet user-jwts` mints dev tokens with chosen scopes/roles; the `Development` environment trusts them. No Entra needed to run locally, and the app-registration Bicep is not added to the model when running locally.
+  - Some endpoints also require a **user role** for delegated callers: an app role assigned to users, carried in `roles` next to `scp`, e.g. `Orders.Auditor`.
+- **Local development**: `dotnet user-jwts` mints dev tokens with chosen scopes/roles; `scripts/dev-token.cs` wraps it (`--scope`, `--role`, `--user-role`, `--claim`); the `Development` environment trusts them. No Entra needed to run locally, and the app-registration Bicep is not added to the model when running locally.
 
 ## Entra app registrations as Bicep (Microsoft Graph Bicep extension)
 
@@ -71,6 +72,7 @@ Starter.AppHost/
 - **API application** (`Microsoft.Graph/applications@v1.0` + `servicePrincipals`), one per environment (`uniqueName: <app>-api-dev` / `-prod`):
   - Delegated scopes (`oauth2PermissionScopes`) and app roles (`appRoles`) **generated from the modules' permission constants**: the AppHost reads every module's `Permissions` description and passes them to the template as a JSON string parameter, which the template reads with `json()`. Adding a permission in code adds it to Entra on the next deploy.
   - **Scope and app role values differ**: Entra rejects an application whose scope and app role share a value (`DuplicateValue`, S04). A permission `Orders.Read` yields scope `Orders.Read` and app role `Orders.Read.All`. One shared helper defines that mapping for both the AppHost and `RequirePermission`.
+  - **User roles** from each module's `UserRoles` (e.g. `Orders.Auditor`) are added as app roles with `allowedMemberTypes: ['User']`, passed in the same JSON parameter. An architecture test keeps their values apart from every scope and `.All` app role.
   - Scope and app role IDs come from Bicep `guid(uniqueName, kind, value)`, so they stay stable across deploys.
   - Application ID URI `api://<uniqueName>`, `requestedAccessTokenVersion = 2`. The default tenant app management policy blocks App ID URIs without a tenant identifier except for apps receiving v2 tokens (S04).
   - Outputs: `tenantId`, `apiClientId`, `audience` (= the API client ID) → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API. Clients request tokens for `api://<uniqueName>/.default`.
@@ -80,14 +82,18 @@ Starter.AppHost/
 - **Entra replication lag on first creation**: creating a service principal right after its new application can fail with `Authorization_RequestDenied` under `Application.ReadWrite.OwnedBy`, because a replica doesn't yet show the deploy identity as owner. The deploy workflow retries `aspire deploy` once (see `design-environments.md`); every Entra resource is idempotent by `uniqueName` (S03, S04).
 - **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
 - **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see `design-environments.md`) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
-- **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments are a documented admin step. Consequently the smoke test does not call protected endpoints (see environments doc).
+- **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments, including assigning users to user roles, are a documented admin step (portal or `az rest`, in `getting-started.md`). Consequently the smoke test does not call protected endpoints (see environments doc).
 - Removing an app or permission from the template does not delete it from Entra (deployments are incremental). Resource group deletion and `aspire destroy` leave app registrations behind; `scripts/teardown.cs` deletes and purges them by `uniqueName`.
 
 ## Authorization
 - **Fallback policy = authenticated caller**; only health endpoints opt out.
 - **Every endpoint declares a permission**: `.RequirePermission(OrdersPermissions.Write)`, satisfied by the matching scope `Orders.Write` (users) or app role `Orders.Write.All` (services).
-- Each module owns its permission constants, which also feed the Entra Bicep (above).
-- **Architecture test**: every mapped endpoint except health has a permission requirement.
+- **One explicit policy per endpoint**: `RequirePermission` attaches a policy built from `RequireAuthenticatedUser()`, Identity.Web's `ScopeOrAppPermissionAuthorizationRequirement` and, if a user role is given, `UserRoleRequirement`. It doesn't rely on `DefaultPolicy` (which Identity.Web's endpoint metadata needs), so replacing the default policy, for example for a second issuer, can't drop the check. A regression test replaces it and runs the authorization matrix.
+- **User roles**: `.RequirePermission(OrdersPermissions.AuditRead, OrdersRoles.Auditor)`. Delegated callers (a token with `scp`, the same test as `TokenActor`) need the scope and the role; app-only callers still need only the `.All` app role. There's no role requirement without a permission. Gap filled: Identity.Web has no "scope and role" requirement for delegated callers, so `UserRoleRequirement` is ours.
+- Each module owns its permission and role constants, which also feed the Entra Bicep (above); roles are listed in `IModule.UserRoles`.
+- **Audit endpoints require the module's `Auditor` user role**: tenant-wide admin consent (for the docs client, or any client) grants a delegated scope to every user, so the scope alone doesn't limit who reads the audit trail.
+- The OpenAPI operation description names a required user role; OAuth security requirements can't express app roles.
+- **Architecture tests**: every mapped endpoint except health has a permission requirement; every user role an endpoint requires is declared by its module, is named `<Module>.<Name>` and differs from every scope and `.All` app role; every audit endpoint requires a user role.
 - Resource-level checks happen in the handler and return a union case (`ForbiddenError` → 403).
 
 ## Versioning (Asp.Versioning 10.x)
