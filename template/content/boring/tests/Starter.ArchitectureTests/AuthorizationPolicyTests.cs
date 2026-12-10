@@ -45,7 +45,6 @@ public sealed class AuthorizationPolicyTests
             }
         }
 
-        Assert.IsNotEmpty(endpoints, "No endpoints declare a permission.");
         DependencyRuleTests.AssertNoViolations(failures, "RequirePermission enforces its policy without relying on the default policy.");
     }
 

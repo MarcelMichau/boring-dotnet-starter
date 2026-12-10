@@ -29,7 +29,7 @@
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
 
-Status: **phases 1–7, 7b and 7c built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
+Status: **phases 1–7, 7b, 7c and 7d built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
 
 ## Guiding rules
 - Microsoft libraries/tools first; free OSS allowed where Microsoft has no equivalent ("pragmatic"). No commercial-licence packages (MediatR, AutoMapper, FluentAssertions, MassTransit).

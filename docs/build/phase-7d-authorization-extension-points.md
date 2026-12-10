@@ -1,7 +1,7 @@
 # Phase 7d — Authorization extension points
 
 - **Date**: 2026-12-10
-- **Status**: design approved; building.
+- **Status**: built. `eng/verify-template.sh` passes every case; the template snapshots are updated.
 - **Why**: porting the Fake Survey Generator (FSG) onto the starter
   ([retrospective](https://github.com/MarcelMichau/fake-survey-generator/blob/experiment/boring-starter/experiments/boring-starter/docs/retrospective.md))
   showed that `RequirePermission`, the authorization matrix and the test tokens couldn't express what a real project
@@ -13,13 +13,43 @@
 - **Done means**: every item below is built and tested, a generated project can use each one without editing a building
   block, the snapshot tests are updated, and `eng/verify-template.sh` passes.
 
+## What landed
+
+As planned below, with these findings and choices made while building:
+
+- **Why the old check could vanish.** Identity.Web's `ScopeOrAppPermissionAuthorizationHandler` takes the values on the
+  requirement first, then the endpoint's `IAuthRequiredScopeOrAppPermissionMetadata`, and **succeeds when neither is
+  set**. `AddRequiredScopeOrAppPermissionAuthorization()` adds a valueless requirement to the default policy, so the
+  scope check existed only while the default policy applied and the metadata was present. With the old
+  `RequirePermission` and a default policy that allows everyone, `AuthorizationPolicyTests` sees anonymous requests
+  reach the handlers (400 and 500 instead of 401); with the new one they're denied.
+- **The handler is internal**, so `AddRequiredScopeOrAppPermissionAuthorization()` stays, to register it. Endpoints no
+  longer carry Identity.Web's metadata, so the default policy's requirement passes trivially and the explicit
+  per-endpoint policy does the enforcing. `RequireAuthorization(policy)` still adds an empty `[Authorize]`, so the
+  default policy (authenticated caller) is combined in as before.
+- `UserRoleRequirement` is its own handler (`AuthorizationHandler<T>` and `IAuthorizationRequirement`, run by ASP.NET
+  Core's pass-through handler), so there's nothing to register. It reads `roles`, `role` (what `dotnet user-jwts
+  --role` emits) and `ClaimTypes.Role`, the same names as Identity.Web's handler. `TokenActor.IsDelegated` is the one
+  user-or-service test.
+- The regression test checks denials only (anonymous, an unrelated scope, the scope as an app role, the scope without
+  the role), so it needs no database and lives with the architecture tests. It passes vacuously in a template without
+  modules.
+- Matrix: the "role without the scope" caller is a delegated token with an unrelated scope plus the role, since Entra
+  never issues a delegated token without `scp`. `AuthorizationMatrix.PathFor` is public so other tests can build paths
+  the same way.
+- `TestTokens.Create` rejects `oid`, `sub`, `azp`, `scp`, `roles`, `aud` and `iss` in `Claims`.
+- The generated README documents `--user-role`, `--claim` and the portal or `az rest` steps for assigning users and
+  services to the API's roles. No real token was minted with `dev-token.cs` (that writes a signing key to the API's user
+  secrets); its `--what-if` output and validation errors were checked.
+
 ## Plan
 
 ### 1. One explicit policy per endpoint (Q2)
 - `RequirePermission` attaches one policy: `RequireAuthenticatedUser()`, Identity.Web's
   `ScopeOrAppPermissionAuthorizationRequirement`, and `UserRoleRequirement` when a role is given.
 - It no longer relies on `DefaultPolicy`, which Identity.Web's endpoint metadata depends on. A regression test replaces
-  the default policy with a plain authenticated one and runs the authorization matrix.
+  the default policy with one that allows everyone and checks that every endpoint still denies callers without the
+  permission (see What landed).
 
 ### 2. User roles (Q3, Q4, Q7, Q10, Q11)
 - `RequirePermission(permission, userRole = null)`. Delegated callers (`scp` present, as `TokenActor` decides) need the
