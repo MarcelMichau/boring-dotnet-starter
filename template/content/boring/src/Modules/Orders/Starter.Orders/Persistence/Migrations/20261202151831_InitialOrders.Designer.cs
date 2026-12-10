@@ -65,8 +65,8 @@ partial class _20261202151831_InitialOrders
 
                 b.Property<string>("OrderingKey")
                     .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("Payload")
                     .IsRequired()

@@ -65,8 +65,8 @@ partial class _20261203162127_InitialModuleName
 
                 b.Property<string>("OrderingKey")
                     .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("Payload")
                     .IsRequired()

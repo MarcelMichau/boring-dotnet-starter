@@ -58,7 +58,7 @@ public partial class _20261203162127_InitialModuleName : Migration
                 Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                 Type = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                 Payload = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                OrderingKey = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                OrderingKey = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
                 InitiatedBy = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                 OccurredAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                 TraceParent = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),

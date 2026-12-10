@@ -2,6 +2,12 @@ namespace Starter.Messaging;
 
 public sealed class OutboxMessage
 {
+    public const int MaxOrderingKeyLength = 128;
+
+    public const int MaxPayloadBytes = 192 * 1024;
+
+    public const int MaxTypeLength = 200;
+
     public Guid Id { get; init; }
 
     public required string Type { get; init; }

@@ -13,8 +13,8 @@ public static class MessagingModel
             outbox.ToTable("OutboxMessages");
             outbox.HasKey(m => m.Id);
             outbox.Property(m => m.Id).ValueGeneratedNever();
-            outbox.Property(m => m.Type).HasMaxLength(200);
-            outbox.Property(m => m.OrderingKey).HasMaxLength(200);
+            outbox.Property(m => m.Type).HasMaxLength(OutboxMessage.MaxTypeLength);
+            outbox.Property(m => m.OrderingKey).HasMaxLength(OutboxMessage.MaxOrderingKeyLength);
             outbox.Property(m => m.InitiatedBy).HasMaxLength(200);
             outbox.Property(m => m.TraceParent).HasMaxLength(100);
             outbox.Property(m => m.LastError).HasMaxLength(2000);
