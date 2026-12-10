@@ -33,7 +33,10 @@ src/BuildingBlocks/Acme.Shop.Messaging/OutboxCleanup.cs
 src/BuildingBlocks/Acme.Shop.Messaging/OutboxLock.cs
 src/BuildingBlocks/Acme.Shop.Messaging/OutboxMessage.cs
 src/BuildingBlocks/Acme.Shop.Messaging/OutboxRelay.cs
+src/BuildingBlocks/Acme.Shop.Messaging/RelayBackoff.cs
+src/BuildingBlocks/Acme.Shop.Messaging/SettlementPolicy.cs
 src/BuildingBlocks/Acme.Shop.Messaging/SubscriptionProcessors.cs
+src/BuildingBlocks/Acme.Shop.Messaging/TargetedCopy.cs
 src/BuildingBlocks/Acme.Shop.Messaging/WorkerActor.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Acme.Shop.Modularity.csproj
 src/BuildingBlocks/Acme.Shop.Modularity/Audit/AuditTrail.cs
@@ -176,9 +179,14 @@ tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/IntegrationEventCompositionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/JobCompositionTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/MessagingOptionsTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/OutboxTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RedactionTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/RelayBackoffTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/RuntimeOptionsTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/SettlementPolicyTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/SharedSettingsTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/TargetedCopyTests.cs
 tests/Acme.Shop.ContractTests/Acme.Shop.ContractTests.csproj
 tests/Acme.Shop.ContractTests/CompatibilityCheckTests.cs
 tests/Acme.Shop.ContractTests/IntegrationEventSchemaTests.cs
