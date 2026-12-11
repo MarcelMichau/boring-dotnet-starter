@@ -42,19 +42,33 @@ Every API endpoint needs a token. Locally the API trusts development tokens from
 user caller, app roles (a permission plus `.All`) for a service caller, as Entra issues them:
 
 ```
+<!--#if (sampleModule) -->
 dotnet scripts/dev-token.cs -- --scope Orders.Read --scope Orders.Write
 dotnet scripts/dev-token.cs -- --role Orders.Read.All --name billing-service
+<!--#else -->
+dotnet scripts/dev-token.cs -- --scope <Module>.Read --scope <Module>.Write
+dotnet scripts/dev-token.cs -- --role <Module>.Read.All --name another-service
+<!--#endif -->
 ```
 
 The token is printed on its own line; send it as `Authorization: Bearer <token>`.
 
+<!--#if (sampleModule) -->
 Some endpoints also need a user role for user callers, such as `Orders.Auditor` for the audit trail
 (`.RequirePermission(OrdersPermissions.AuditRead, OrdersRoles.Auditor)`): admin consent hands a scope to every user in
+<!--#else -->
+Some endpoints also need a user role for user callers, such as each module's `<Module>.Auditor` for its audit trail
+(`.RequirePermission(<Module>Permissions.AuditRead, <Module>Roles.Auditor)`): admin consent hands a scope to every user in
+<!--#endif -->
 the tenant, so the scope alone doesn't limit who reads it. Services still need only the app role. `--claim` adds other
 claims a feature reads, such as a profile:
 
 ```
+<!--#if (sampleModule) -->
 dotnet scripts/dev-token.cs -- --scope Orders.Audit.Read --user-role Orders.Auditor --claim email=dev@example.com
+<!--#else -->
+dotnet scripts/dev-token.cs -- --scope <Module>.Audit.Read --user-role <Module>.Auditor --claim email=dev@example.com
+<!--#endif -->
 ```
 
 To accept tokens from a second issuer as well, such as customers from an External ID tenant, add its scheme in the
@@ -200,7 +214,11 @@ the deploy identity has. An admin assigns users to user roles, and services' ide
 
 ```
 api=$(az ad sp list --display-name "<app> API (dev)" --query "[0].id" -o tsv)
+<!--#if (sampleModule) -->
 role=$(az ad sp show --id "$api" --query "appRoles[?value=='Orders.Auditor'].id" -o tsv)
+<!--#else -->
+role=$(az ad sp show --id "$api" --query "appRoles[?value=='<Module>.Auditor'].id" -o tsv)
+<!--#endif -->
 user=$(az ad user show --id <user@your-tenant> --query id -o tsv)
 az rest --method POST --uri "https://graph.microsoft.com/v1.0/servicePrincipals/$api/appRoleAssignedTo" \
   --body "{\"principalId\":\"$user\",\"resourceId\":\"$api\",\"appRoleId\":\"$role\"}"
@@ -210,7 +228,11 @@ The user gets the role in tokens issued after the assignment.
 
 A client app of your own, such as a UI, is pre-authorized for the scopes it needs so users aren't asked to consent.
 List it per environment in the AppHost's `appsettings.json`. The deploy rejects an app ID that isn't a GUID or a scope no
+<!--#if (sampleModule) -->
 module declares. Leave out scopes the client doesn't need, such as `Orders.Audit.Read`: Entra puts every
+<!--#else -->
+module declares. Leave out scopes the client doesn't need, such as `<Module>.Audit.Read`: Entra puts every
+<!--#endif -->
 pre-authorized scope in the client's tokens.
 
 ```json
@@ -218,7 +240,11 @@ pre-authorized scope in the client's tokens.
   "Environments": {
     "Prod": {
       "PreAuthorizedClients": [
+<!--#if (sampleModule) -->
         { "AppId": "<client app ID>", "Scopes": [ "Orders.Read", "Orders.Write" ] }
+<!--#else -->
+        { "AppId": "<client app ID>", "Scopes": [ "<Module>.Read", "<Module>.Write" ] }
+<!--#endif -->
       ]
     }
   }

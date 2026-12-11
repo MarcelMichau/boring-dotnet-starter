@@ -7,7 +7,11 @@ adds personal data.
 
 - **Entra object IDs (`oid`)** of users and services. Pseudonymous, but personal data: they identify a person through
   the directory.
+<!--#if (sampleModule) -->
 - **Business data a module classifies** with `[PersonalData]` (Orders: an order's delivery address).
+<!--#else -->
+- **Business data a module classifies** with `[PersonalData]`.
+<!--#endif -->
 
 ## Where it goes
 
