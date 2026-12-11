@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -72,7 +73,10 @@ public static class ApiPlatform
 
         services.AddValidation();
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver));
+        {
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuditTrail.JsonTypeInfoResolver);
+        });
 
         AddRateLimiting(services);
         services.AddRequestTimeouts();

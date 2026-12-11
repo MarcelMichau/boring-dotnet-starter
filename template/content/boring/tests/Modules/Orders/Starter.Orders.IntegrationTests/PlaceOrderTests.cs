@@ -31,6 +31,22 @@ public sealed class PlaceOrderTests
     }
 
     [TestMethod]
+    public async Task PlaceOrder_NumberSentAsString_Returns400()
+    {
+        using var client = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
+        var body = new
+        {
+            customerReference = "CUST-42",
+            deliveryAddress = "1 Long Street, Cape Town",
+            lines = new[] { new { sku = "SKU-1", quantity = "2", unitPrice = 10.25m } },
+        };
+
+        using var response = await client.PlaceAsync(body, ct: TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task PlaceOrder_ValidRequest_WritesOrderPlacedV1ToTheOutbox()
     {
         var caller = ApiFactory.NewObjectId();
