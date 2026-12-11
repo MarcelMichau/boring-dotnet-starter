@@ -57,6 +57,11 @@ claims a feature reads, such as a profile:
 dotnet scripts/dev-token.cs -- --scope Orders.Audit.Read --user-role Orders.Auditor --claim email=dev@example.com
 ```
 
+To accept tokens from a second issuer as well, such as customers from an External ID tenant, add its scheme in the
+callback `ApiHost.cs` can pass to `AddApiPlatform`: a JwtBearer scheme for the issuer, and a policy scheme that forwards
+each request by the token's issuer and becomes the default (`AuthenticationOptions.DefaultScheme`). `RequirePermission`
+works unchanged. `Api:Docs:OAuth:Authority` points the docs sign-in at that tenant if its users try the API there.
+
 ## Tests
 
 ```
