@@ -135,7 +135,7 @@ public sealed class OutboxRelayTests
     [TestMethod]
     public async Task Relay_SendsFailing_BacksOffDoublingWhileKeepingTheLock()
     {
-        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var clock = new TimerCountingClock(TimeProvider.System.GetUtcNow());
         var row = await RowAsync(clock.GetUtcNow());
         await AddAsync(row);
         var sender = new RecordingSender(failures: 3);
@@ -153,6 +153,7 @@ public sealed class OutboxRelayTests
 
             foreach (var (delay, attempt) in new[] { (TimeSpan.FromSeconds(1), 2), (TimeSpan.FromSeconds(2), 3), (TimeSpan.FromSeconds(4), 4) })
             {
+                await WaitUntilAsync(() => clock.Timers == attempt - 1);
                 clock.Advance(delay - TimeSpan.FromMilliseconds(1));
                 await Task.Delay(200, Ct);
                 Assert.AreEqual(attempt - 1, sender.Attempts, $"No retry before {delay}.");
@@ -281,4 +282,17 @@ public sealed class OutboxRelayTests
 
     /// <summary>The relay's client is only used by its background loop, which these tests don't start.</summary>
     private sealed class UnusedClient : ServiceBusClient;
+}
+
+internal sealed class TimerCountingClock(DateTimeOffset start) : FakeTimeProvider(start)
+{
+    private int _timers;
+
+    public int Timers => Volatile.Read(ref _timers);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        Interlocked.Increment(ref _timers);
+        return base.CreateTimer(callback, state, dueTime, period);
+    }
 }
