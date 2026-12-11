@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: template/content/boring/global.json
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
       - name: Check the comment baseline
@@ -68,7 +68,7 @@ jobs:
           dotnet restore Starter.slnx --locked-mode
           dotnet jb inspectcode Starter.slnx --no-build --format=Html --output=artifacts/inspectcode.html
       - name: Upload inspection report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: resharper-inspectcode
           path: template/content/boring/artifacts/inspectcode.html
