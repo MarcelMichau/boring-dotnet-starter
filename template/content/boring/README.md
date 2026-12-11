@@ -142,6 +142,10 @@ Where a setting lives is decided by who owns it (`docs/runbooks.md` lists the on
 
 The apps run as `Development` locally, `Testing` in tests, and `Dev` and `Prod` in Azure.
 
+To make an HTTP client's resilience settings configurable, bind a small options class of your own (timeouts, retry
+count) and copy its values into `HttpStandardResilienceOptions` in code. Binding `HttpStandardResilienceOptions` itself
+fails the build with `EXTEXP0001`, because the configuration binding generator reaches its experimental retry budget.
+
 ## Caching
 
 Handlers that cache use `HybridCache`, which runs in memory in each replica. When a module needs a cache shared across
@@ -244,6 +248,11 @@ Grafana). Every alert links to its section in `docs/runbooks.md`. Optional setti
 <!--#endif -->
 - `Parameters__sql_vcores`, `Parameters__api_max_replicas`, `Parameters__worker_max_replicas`,
   `Parameters__log_retention_days`, `Parameters__ingestion_alert_mb`, `Parameters__messages_per_replica`.
+
+These are plain settings the AppHost reads (GitHub variable names allow only letters, digits and underscores). An Aspire
+parameter you add needs a name of letters, digits and hyphens; read a `Parameters__snake_case` variable into it with
+`builder.AddParameterFromConfiguration("kebab-name", "Parameters:snake_case")`, as the dev IP allow list does. A missing
+parameter only shows at deploy time, because `aspire publish` skips it.
 
 `docs/data-handling.md` lists where personal data goes and how long it stays.
 
