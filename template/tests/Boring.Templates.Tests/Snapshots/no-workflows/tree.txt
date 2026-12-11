@@ -224,6 +224,7 @@ templates/module/tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/ModuleNameI
 templates/module/tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/ModuleNamePermissionsTests.cs
 tests/Acme.Shop.ArchitectureTests/Acme.Shop.ArchitectureTests.csproj
 tests/Acme.Shop.ArchitectureTests/AuthenticationHookTests.cs
+tests/Acme.Shop.ArchitectureTests/AuthorizationMatrixPathTests.cs
 tests/Acme.Shop.ArchitectureTests/AuthorizationPolicyTests.cs
 tests/Acme.Shop.ArchitectureTests/ConfigurationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/ConventionRuleTests.cs

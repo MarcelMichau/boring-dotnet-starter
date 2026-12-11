@@ -27,9 +27,10 @@ public sealed class AuthorizationPolicyTests
 
         foreach (var (endpoint, permission) in endpoints)
         {
+            var path = AuthorizationMatrix.PathFor(endpoint, api.Services);
             using (var anonymous = api.CreateClient())
             {
-                await ExpectAsync(anonymous, endpoint, "no token", HttpStatusCode.Unauthorized, failures);
+                await ExpectAsync(anonymous, endpoint, path, "no token", HttpStatusCode.Unauthorized, failures);
             }
 
             List<TestCaller> denied = [TestCaller.User("Unrelated.Permission"), TestCaller.Service(permission!.Scope)];
@@ -41,17 +42,16 @@ public sealed class AuthorizationPolicyTests
             foreach (var caller in denied)
             {
                 using var client = api.CreateClient(caller);
-                await ExpectAsync(client, endpoint, caller.ToString(), HttpStatusCode.Forbidden, failures);
+                await ExpectAsync(client, endpoint, path, caller.ToString(), HttpStatusCode.Forbidden, failures);
             }
         }
 
         DependencyRuleTests.AssertNoViolations(failures, "RequirePermission enforces its policy without relying on the default policy.");
     }
 
-    private async Task ExpectAsync(HttpClient client, RouteEndpoint endpoint, string caller, HttpStatusCode expected, List<string> failures)
+    private async Task ExpectAsync(HttpClient client, RouteEndpoint endpoint, string path, string caller, HttpStatusCode expected, List<string> failures)
     {
         var method = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single();
-        var path = AuthorizationMatrix.PathFor(endpoint);
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method is "POST" or "PUT" or "PATCH")
         {
