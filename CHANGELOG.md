@@ -1,0 +1,93 @@
+# Changelog
+
+Changes to the `boring` and `boring-module` templates that a generated project may need to act on. The layout follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until the first release, entries go under *Unreleased*,
+grouped by build phase (`docs/build/`), newest first.
+
+Each entry says what changed. **Breaking** marks a change that stops a project's code or tests from compiling or
+passing, or changes the API contract. **Migration** says what a project generated before the change has to do. The
+template never edits a migration it has shipped; a schema change comes with a recipe here.
+
+## Unreleased
+
+### Phase 7g: FSG refresh follow-ups
+
+- **Breaking:** `AuthorizationMatrix.PathFor(endpoint)` is now `PathFor(endpoint, services)`. Each route parameter
+  gets the first sample value its constraints accept, so `{id:int}` routes reach authorization instead of answering 404.
+  **Migration:** pass the app's services, for example `AuthorizationMatrix.PathFor(endpoint, api.Services)`.
+- `RequirePermission(permission, userRole?, delegatedOnly: true)` refuses services even with the `.All` app role.
+  `RequiredPermissionMetadata` gains `DelegatedOnly`; the authorization matrix and the API docs read it.
+- Each module generated from now on has `src/Modules/<Name>/.boring-module.json` (template version, commit, name,
+  `withExample`). **Migration (optional):** for an existing module, add the file by hand with the version and commit
+  of the template that generated it, if you know them.
+- The generated README and `docs/data-handling.md` no longer mention Orders when the sample module is left out.
+
+### Test startup diagnostics
+
+- `SqlServerFixture` and the system tests' `AppFixture` retry a failed start once, then throw
+  `StartupFailedException` with every resource's state and log tail (`StartupDiagnostics`).
+
+### Phase 7f: small defaults and hooks
+
+- **Breaking (API contract):** the API reads and writes JSON numbers strictly (`JsonNumberHandling.Strict`). A number
+  sent as a string gets a 400, and OpenAPI types numbers as `integer`/`number`, not `integer | string`.
+  **Migration:** regenerate clients from `openapi/v1.json` and accept the new snapshot. To keep the old behaviour, set
+  `JsonNumberHandling.AllowReadingFromString` after `AddApiPlatform`.
+- `AddApiPlatform(configureAuthentication)` adds a second issuer without editing `Starter.Platform`.
+- `Api:Docs:OAuth:Authority` points the docs sign-in at another authority.
+- `IdempotencyEndpoints.Lease` (60 s) is public.
+- `entra-preauth.bicep` takes `docsClientId` and `clients`; the AppHost reads
+  `Entra:Environments:<Dev|Prod>:PreAuthorizedClients`. **Migration:** a project that edited `entra-preauth.bicep` to
+  add a client moves the client to that configuration (fixed app IDs only).
+- `bootstrap.cs` names roles from Azure's role definitions.
+- `deploy-environment.yml` passes every `Parameters__*` variable the GitHub Environment has, not only
+  `Parameters__dev_allowed_ips`.
+
+### Phase 7e: template provenance
+
+- `.boring.json` at the repository root records the template version, commit, name and switches. **Migration
+  (optional):** add it by hand to a project generated earlier.
+
+### Phase 7d: authorization extension points
+
+- `RequirePermission` attaches one explicit policy per endpoint, so replacing the default policy no longer drops the
+  scope check.
+- **Breaking:** audit endpoints require a user role. The architecture rules fail for a module whose audit endpoint
+  has none. **Migration:** for each existing module, add `<Module>Roles` with `Auditor = "<Module>.Auditor"` and
+  `All = [Auditor]` to its Contracts project, return `<Module>Roles.All` from the module's `UserRoles`, and change the
+  audit endpoint to `.RequirePermission(<Module>Permissions.AuditRead, <Module>Roles.Auditor)`. Tests that read the
+  audit trail need a caller with the role: `TestCaller.User(<Module>Permissions.AuditRead) with { UserRoles =
+  [<Module>Roles.Auditor] }`. After deploying, assign the role to the users who read audit trails (README, Azure).
+- `TestCaller`, `TestTokens.Create(caller)` and `ApiFactory.CreateClient(caller)` describe any test caller;
+  `dev-token.cs` gains `--user-role` and `--claim`.
+
+### Phase 7c: messaging robustness
+
+- **Breaking:** `Outbox.Add` is `Outbox.AddAsync`. It throws `ArgumentException` for an ordering key that's empty or
+  over 128 characters, or a payload over 192 KB. **Migration:** `await outbox.AddAsync(...)` and return the task from
+  publishers.
+- **Breaking:** `ReplayTo` is `DeliverTo`; `TargetedCopy` replaces `DeadLetterReplay.Copy`.
+- **Breaking (schema):** the outbox is relayed in sequence order. `OutboxMessages` has a `SequenceNumber` primary key
+  from a per-module `OutboxSequence`, `Id` has a unique index, the unsent-rows index is on `SequenceNumber`, and
+  `OrderingKey` is `nvarchar(128)`. This shipped as an edit to the initial migrations, so an existing module doesn't get
+  it. **Migration:** for each existing module, and with the building-block code updated, run
+  `dotnet ef migrations add OutboxSequenceOrder` for the module's context. EF gives the new column a default of `0`,
+  which fails as soon as two unsent rows exist, so add this to the generated `Up` after the `AddColumn` for
+  `SequenceNumber` and before the `AddPrimaryKey` (replace `<schema>`):
+
+  ```csharp
+  migrationBuilder.Sql("""
+      WITH ordered AS (SELECT SequenceNumber, ROW_NUMBER() OVER (ORDER BY OccurredAt, Id) AS n FROM [<schema>].[OutboxMessages])
+      UPDATE ordered SET SequenceNumber = n;
+      DECLARE @restart nvarchar(200) = N'ALTER SEQUENCE [<schema>].[OutboxSequence] RESTART WITH '
+          + CAST((SELECT ISNULL(MAX(SequenceNumber), 0) + 1 FROM [<schema>].[OutboxMessages]) AS nvarchar(20));
+      EXEC sp_executesql @restart;
+      """);
+  ```
+
+  It numbers existing rows in the order they occurred and starts the sequence after them. Check first that no
+  `OrderingKey` is longer than 128 characters, or the column change fails. Tested on the template's SQL container
+  image with sent and unsent rows.
+- Failed relay batches back off (doubling, up to 1 minute) while keeping the module's lock.
+- `RetryLater` and in-process exhaustion schedule delayed redelivery after `Messaging:RedeliveryIntervals` (default 1,
+  5 and 15 minutes), then dead-letter as `retries-exhausted`.

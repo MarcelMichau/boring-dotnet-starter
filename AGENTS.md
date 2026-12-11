@@ -2,7 +2,7 @@
 
 A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries and patterns first, Azure as the only target, Aspire wherever possible. One API + one Worker, structured as a modular monolith that scales to large, complex domains.
 
-**Current phase: building the template** (8-phase plan; phases 1–7 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features, `boring-module` and template CI; then phase 7b, the post-review simplifications, phase 7c, messaging robustness, phase 7d, authorization extension points, phase 7e, template provenance, and phase 7f, small defaults and hooks; see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
+**Current phase: building the template** (8-phase plan; phases 1–7 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features, `boring-module` and template CI; then phase 7b, the post-review simplifications, phase 7c, messaging robustness, phase 7d, authorization extension points, phase 7e, template provenance, phase 7f, small defaults and hooks, and phase 7g, FSG refresh follow-ups; see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
 
 ## Where things are
 - `docs/design/decisions.md` — the single summary of every decision, default and research finding. Start here.
@@ -10,6 +10,7 @@ A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries
 - `docs/spikes/spike-plan.md` — the spikes, ordered by risk, with what each must prove and its fallback.
 - `docs/spikes/results/` — one result file per spike (create as you go).
 - `docs/build/` — one note per build phase: what landed, choices made inside the design, and what was deferred to which phase. When a phase lands, update the Implemented column of the feature table in `README.md`.
+- `CHANGELOG.md` — every change a generated project may need to act on (breaking changes, migration recipes). Add an entry with each phase; never edit a migration the template has shipped.
 - `docs/getting-started.md` (using the template) and `docs/developing.md` (working on it) hold the detail; keep `README.md` lean.
 - `spikes/Sxx-name/` — throwaway code for each spike.
 - `template/` — the `Boring.Templates` package; `template/content/boring/` is the `boring` template and is itself a buildable solution (`Starter.slnx`).

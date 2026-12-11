@@ -38,6 +38,16 @@ add_modules() {
     grep -qE "added to the solution" "module-$name.log" && grep -c "added to the project" "module-$name.log" | sed "s/^/--- $name: catalog references added: /"
     grep -qF "new Acme.Shop.$name.${name}Module()," "module-$name.log" \
       || { echo "--- $name: the printed instructions lack the catalog line"; cat "module-$name.log"; return 1; }
+    python3 - "$VER" "$name" "${#extra[@]}" <<'PY' || return 1
+import json, sys
+version, name, example = sys.argv[1], sys.argv[2], sys.argv[3] != "0"
+record = json.load(open(f"src/Modules/{name}/.boring-module.json"))
+commit = record.pop("commit", "")
+expected = {"package": "Boring.Templates", "template": "boring-module", "version": version, "name": name, "switches": {"withExample": example}}
+if record != expected or len(commit) != 40:
+    sys.exit(f"--- {name}/.boring-module.json is {json.dumps(record | {'commit': commit})}, expected {json.dumps(expected)} and a commit SHA")
+print(f"--- {name}/.boring-module.json: {version} at {commit[:7]}, withExample {str(example).lower()}")
+PY
     python3 "$REPO/eng/register-module.py" . Acme.Shop "$name" || return 1
   done
   dotnet new uninstall "$PWD/templates/module" >/dev/null 2>&1

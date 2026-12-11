@@ -1,0 +1,16 @@
+{
+  "package": "Boring.Templates",
+  "template": "boring-module",
+  "version": "0.0.0-source",
+  "commit": "",
+  "name": "ModuleName",
+  "switches": {
+//-:cnd:noEmit
+//#if (withExample)
+    "withExample": true
+//#else
+    "withExample": false
+//#endif
+//+:cnd:noEmit
+  }
+}
