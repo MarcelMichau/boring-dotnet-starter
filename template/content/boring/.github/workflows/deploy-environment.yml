@@ -27,8 +27,13 @@ jobs:
       Azure__TenantId: ${{ vars.Azure__TenantId }}
       Azure__Location: ${{ vars.Azure__Location }}
       Azure__ResourceGroup: ${{ vars.Azure__ResourceGroup }}
-      Parameters__dev_allowed_ips: ${{ vars.Parameters__dev_allowed_ips }}
     steps:
+      - name: Pass the environment's Parameters__ variables to the deploy
+        env:
+          VARIABLES: ${{ toJSON(vars) }}
+        run: |
+          jq -r 'to_entries[] | select(.key | startswith("Parameters__")) | "\(.key)<<PARAMETER_EOF\n\(.value)\nPARAMETER_EOF"' <<< "$VARIABLES" >> "$GITHUB_ENV"
+          jq -r 'keys[] | select(startswith("Parameters__"))' <<< "$VARIABLES" | sed 's/^/Passing /'
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.1.0
         with:

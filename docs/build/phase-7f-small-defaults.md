@@ -44,8 +44,10 @@
   the configuration binding generator) and the Aspire parameter name rule (letters, digits, hyphens;
   `AddParameterFromConfiguration` for a `Parameters__snake_case` variable).
 
-## Found, not fixed
+## Found, fixed afterwards
 
-- `deploy-environment.yml` passes only `Parameters__dev_allowed_ips` from the GitHub Environment to `aspire deploy`. The
-  other `Parameters__*` variables the generated README lists (`alert_emails`, `sql_vcores` and the rest) don't reach a
-  CI deploy.
+- `deploy-environment.yml` passed only `Parameters__dev_allowed_ips` from the GitHub Environment to `aspire deploy`, so
+  the other `Parameters__*` variables the generated README lists (`alert_emails`, `sql_vcores` and the rest) didn't
+  reach a CI deploy. Its first step now copies every `Parameters__*` variable the environment has into the job's
+  environment (`toJSON(vars)` through `jq`, in `GITHUB_ENV`'s multi-line form); unset ones stay unset, so the AppHost's
+  defaults apply.
