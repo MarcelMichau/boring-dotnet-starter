@@ -38,7 +38,7 @@ var appRoles = [for p in permissionList: {
   isEnabled: true
 }]
 var userAppRoles = [for role in json(userRoles): {
-  id: guid(apiUniqueName, 'userRole', role)
+  id: guid(apiUniqueName, 'userRole', string(role))
   value: role
   displayName: role
   description: 'Assigned to users who may act as ${role}.'

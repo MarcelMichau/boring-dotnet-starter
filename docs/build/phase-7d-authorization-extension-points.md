@@ -37,6 +37,10 @@ As planned below, with these findings and choices made while building:
 - Matrix: the "role without the scope" caller is a delegated token with an unrelated scope plus the role, since Entra
   never issues a delegated token without `scp`. `AuthorizationMatrix.PathFor` is public so other tests can build paths
   the same way.
+- `entra.bicep` builds each user role's id with `guid(apiUniqueName, 'userRole', string(role))`. PSRule for Azure
+  1.47.0 evaluates the loop body once even when the array is empty, and `guid()` fails on the null element ("Hash must
+  be finalized before the hash value is retrieved"), which broke the no-sample case. `string()` returns the same value
+  for a real role, so the ids don't change.
 - `TestTokens.Create` rejects `oid`, `sub`, `azp`, `scp`, `roles`, `aud` and `iss` in `Claims`.
 - The generated README documents `--user-role`, `--claim` and the portal or `az rest` steps for assigning users and
   services to the API's roles. No real token was minted with `dev-token.cs` (that writes a signing key to the API's user
