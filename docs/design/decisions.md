@@ -1,5 +1,7 @@
 # Boring .NET Starter — Decisions (updated 2026-12-11)
 
+> 2026-12-11 (approved after the phase 7f CI flakes): the SQL and AppHost test fixtures retry a failed start once and otherwise fail with every resource's state and log tail (`StartupDiagnostics` in `Starter.Testing`), so CI shows why a test container didn't start.
+
 > 2026-12-11 (phase 7f, approved after the questions on issue #9's phase 1 item 4; small defaults and hooks from the Fake Survey Generator port):
 > 1. **Authentication hook**: `AddApiPlatform(configureAuthentication)` takes an optional `Action<AuthenticationBuilder>` that runs after the Entra (or local JwtBearer) scheme is registered, so a project can add a second issuer and a policy scheme without editing `Starter.Platform`. Built-in multi-issuer support waits for the identity-model switch.
 > 2. **Docs sign-in authority**: `Api:Docs:OAuth:Authority` overrides the authority Scalar signs in against (default `AzureAd:Instance` plus `AzureAd:TenantId`), for a docs client in another tenant such as External ID.

@@ -188,6 +188,7 @@ run_case() {
   if dotnet test --no-build > test.log 2>&1; then
     grep -E "total:|succeeded:|failed:" test.log | tail -3 | tr -s ' ' | tr '\n' ' '; echo
   else
+    grep -vE "^\s+at " test.log | grep -m1 -A60 "StartupFailedException"
     grep -vE "^\s+at " test.log | tail -30; return 1
   fi
   if [ ${#modules[@]} -gt 0 ]; then check_missing_registration "${modules[0]%%:*}" || return 1; fi
