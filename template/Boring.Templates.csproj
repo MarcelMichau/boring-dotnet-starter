@@ -6,6 +6,7 @@
     <Title>Boring .NET Starter</Title>
     <Authors>Boring .NET Starter contributors</Authors>
     <Description>A "boring" modern .NET solution template: modular monolith API + Worker, Microsoft libraries first, Azure via Aspire.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>dotnet-new;templates;aspire;azure;modular-monolith</PackageTags>
     <TargetFramework>net11.0</TargetFramework>
 

@@ -64,3 +64,7 @@ Each feature's design is in [docs/design/decisions.md](docs/design/decisions.md)
 - [Design decisions](docs/design/decisions.md): every decision, default and research finding, with links to one design doc per area.
 - [Build notes](docs/build/): what each build phase delivered and what it deferred.
 - [Spike plan](docs/spikes/spike-plan.md): the spikes that test the design's assumptions, with their results.
+
+## License
+
+[MIT](LICENSE).
