@@ -1,3 +1,4 @@
+.boring.json
 .config/dotnet-tools.json
 .config/restore-tools.sh
 .editorconfig

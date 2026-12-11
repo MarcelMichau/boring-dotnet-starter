@@ -67,7 +67,7 @@ internal static partial class SnapshotDirectory
     private const string FilesFolder = "files";
     private const string OutputFolder = "boring/";
 
-    [GeneratedRegex(@"^(std-streams/stdout\.txt|[^/]+\.slnx|src/Hosts/[^/]+/Program\.cs|src/Modules/[^/]+\.Modules/(ModuleCatalog\.cs|[^/]+\.csproj)|src/Hosts/[^/]+/[^/]+\.csproj|src/Hosts/[^/]+\.Worker/Jobs/WorkerJobs\.cs|templates/module/\.template\.config/[^/]+\.json|\.template\.config/[^/]+\.json)$")]
+    [GeneratedRegex(@"^(std-streams/stdout\.txt|[^/]+\.slnx|src/Hosts/[^/]+/Program\.cs|src/Modules/[^/]+\.Modules/(ModuleCatalog\.cs|[^/]+\.csproj)|src/Hosts/[^/]+/[^/]+\.csproj|src/Hosts/[^/]+\.Worker/Jobs/WorkerJobs\.cs|templates/module/\.template\.config/[^/]+\.json|\.template\.config/[^/]+\.json|\.boring\.json)$")]
     private static partial Regex KeptContent();
 
     [GeneratedRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]

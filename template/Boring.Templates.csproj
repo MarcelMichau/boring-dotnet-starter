@@ -20,6 +20,25 @@
 
   <ItemGroup>
     <Content Include="content\**\*"
-             Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\artifacts\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**" />
+             Exclude="content\**\bin\**;content\**\obj\**;content\**\TestResults\**;content\**\artifacts\**;content\**\*.user;content\**\.vs\**;content\**\packages.lock.json;content\**\*.packages.lock.json;content\**\aspire-output\**;content\boring\.boring.json" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);StampTemplateProvenance</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Target Name="StampTemplateProvenance" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup>
+      <_ProvenanceFile>$(IntermediateOutputPath)provenance/.boring.json</_ProvenanceFile>
+      <_Provenance>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)content/boring/.boring.json'))</_Provenance>
+      <_Provenance>$(_Provenance.Replace('"version": "0.0.0-source"', '"version": "$(PackageVersion)"'))</_Provenance>
+      <_Provenance>$(_Provenance.Replace('"commit": ""', '"commit": "$(SourceRevisionId)"'))</_Provenance>
+    </PropertyGroup>
+    <Error Condition="!$(_Provenance.Contains('&quot;version&quot;: &quot;$(PackageVersion)&quot;'))" Text="content/boring/.boring.json has no '&quot;version&quot;: &quot;0.0.0-source&quot;' placeholder to stamp." />
+    <WriteLinesToFile File="$(_ProvenanceFile)" Lines="$([MSBuild]::Escape($(_Provenance.TrimEnd())))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(_ProvenanceFile)" PackagePath="content/content/boring/.boring.json" />
+      <FileWrites Include="$(_ProvenanceFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

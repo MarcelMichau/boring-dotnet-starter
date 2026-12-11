@@ -25,6 +25,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Orders sample module (`--sample-module`) | Yes |
 | | One explicit module catalog (`ModuleCatalog.All`) that every host and the AppHost loop over | Yes |
 | | `boring-module` item template that adds a module with names baked in | Yes |
+| | Template provenance in every generated repo (`.boring.json`: template version, commit, name and switches) | Yes |
 | API | Minimal APIs, URL-segment versioning (Asp.Versioning), OpenAPI 3.2 and Scalar | Yes |
 | | Microsoft Entra ID: scopes for users, app roles for services, app registrations as Bicep, local tokens from `dev-token.cs` | Yes |
 | | One explicit authorization policy per endpoint; user roles on top of a permission (audit endpoints require `<Module>.Auditor`); test callers with any claims | Yes |

@@ -1,0 +1,12 @@
+{
+  "package": "Boring.Templates",
+  "template": "boring",
+  "version": "0.0.0-source",
+  "commit": "",
+  "name": "Acme.Shop",
+  "switches": {
+    "sampleModule": true,
+    "workflows": true,
+    "ci": "github"
+  }
+}
