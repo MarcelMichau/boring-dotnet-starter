@@ -29,6 +29,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | API | Minimal APIs, URL-segment versioning (Asp.Versioning), OpenAPI 3.2 and Scalar | Yes |
 | | Microsoft Entra ID: scopes for users, app roles for services, app registrations as Bicep, local tokens from `dev-token.cs` | Yes |
 | | One explicit authorization policy per endpoint; user roles on top of a permission (audit endpoints require `<Module>.Auditor`); test callers with any claims | Yes |
+| | Hooks for a second token issuer and a docs sign-in authority; pre-authorized clients with their own scopes; strict JSON numbers | Yes |
 | | `Idempotency-Key` on create requests, ETag and `If-Match` concurrency, rate limiting, request timeouts, ProblemDetails | Yes |
 | | OpenAPI document and integration-event schemas committed, CI fails on drift or a breaking event change | Yes |
 | Data and messaging | Azure SQL through EF Core, one schema per module; migrations run as a job before new revisions go live | Yes |

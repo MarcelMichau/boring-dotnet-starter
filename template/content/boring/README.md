@@ -57,6 +57,11 @@ claims a feature reads, such as a profile:
 dotnet scripts/dev-token.cs -- --scope Orders.Audit.Read --user-role Orders.Auditor --claim email=dev@example.com
 ```
 
+To accept tokens from a second issuer as well, such as customers from an External ID tenant, add its scheme in the
+callback `ApiHost.cs` can pass to `AddApiPlatform`: a JwtBearer scheme for the issuer, and a policy scheme that forwards
+each request by the token's issuer and becomes the default (`AuthenticationOptions.DefaultScheme`). `RequirePermission`
+works unchanged. `Api:Docs:OAuth:Authority` points the docs sign-in at that tenant if its users try the API there.
+
 ## Tests
 
 ```
@@ -137,6 +142,10 @@ Where a setting lives is decided by who owns it (`docs/runbooks.md` lists the on
 
 The apps run as `Development` locally, `Testing` in tests, and `Dev` and `Prod` in Azure.
 
+To make an HTTP client's resilience settings configurable, bind a small options class of your own (timeouts, retry
+count) and copy its values into `HttpStandardResilienceOptions` in code. Binding `HttpStandardResilienceOptions` itself
+fails the build with `EXTEXP0001`, because the configuration binding generator reaches its experimental retry budget.
+
 ## Caching
 
 Handlers that cache use `HybridCache`, which runs in memory in each replica. When a module needs a cache shared across
@@ -198,6 +207,23 @@ az rest --method POST --uri "https://graph.microsoft.com/v1.0/servicePrincipals/
 ```
 
 The user gets the role in tokens issued after the assignment.
+
+A client app of your own, such as a UI, is pre-authorized for the scopes it needs so users aren't asked to consent.
+List it per environment in the AppHost's `appsettings.json`. The deploy rejects an app ID that isn't a GUID or a scope no
+module declares. Leave out scopes the client doesn't need, such as `Orders.Audit.Read`: Entra puts every
+pre-authorized scope in the client's tokens.
+
+```json
+"Entra": {
+  "Environments": {
+    "Prod": {
+      "PreAuthorizedClients": [
+        { "AppId": "<client app ID>", "Scopes": [ "Orders.Read", "Orders.Write" ] }
+      ]
+    }
+  }
+}
+```
 <!--#if (ci == "github") -->
 
 GitHub Actions runs:
@@ -222,6 +248,11 @@ Grafana). Every alert links to its section in `docs/runbooks.md`. Optional setti
 <!--#endif -->
 - `Parameters__sql_vcores`, `Parameters__api_max_replicas`, `Parameters__worker_max_replicas`,
   `Parameters__log_retention_days`, `Parameters__ingestion_alert_mb`, `Parameters__messages_per_replica`.
+
+These are plain settings the AppHost reads (GitHub variable names allow only letters, digits and underscores). An Aspire
+parameter you add needs a name of letters, digits and hyphens; read a `Parameters__snake_case` variable into it with
+`builder.AddParameterFromConfiguration("kebab-name", "Parameters:snake_case")`, as the dev IP allow list does. A missing
+parameter only shows at deploy time, because `aspire publish` skips it.
 
 `docs/data-handling.md` lists where personal data goes and how long it stays.
 

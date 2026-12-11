@@ -86,6 +86,8 @@ Authenticated as the person running it (`DefaultAzureCredential`: Azure CLI, Vis
 6. Wait until the new Azure role assignments and the Graph app role are visible to the deploy identity, because Azure RBAC and Entra are eventually consistent (S03 saw a failed login about 30s after assignment). Poll with a timeout; on timeout, report that propagation is still pending rather than failing.
 7. Print a summary and the next step (`git push` to trigger the first deploy).
 
+The plan names each role from Azure's role definitions when the script is signed in, falling back to a built-in table of the roles the template grants (a `--what-if` run with no Azure sign-in uses only the table), so a role a project adds is shown by name rather than GUID.
+
 Libraries: Azure.Identity, Azure.ResourceManager (+ Resources, ManagedServiceIdentities, Authorization), Microsoft.Graph, System.CommandLine — all Microsoft. GitHub steps shell out to `gh`.
 
 ### `teardown.cs` — what it removes, per environment

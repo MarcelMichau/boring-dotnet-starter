@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Options;
 using Starter.Orders.Contracts;
 using Starter.Testing;
 
@@ -40,6 +41,35 @@ public sealed class ApiDocsTests
 
         var placeOrder = document["paths"]!["/v1/orders"]!["post"]!["security"]![0]!["Entra"]!.AsArray().Select(s => s!.GetValue<string>());
         CollectionAssert.AreEqual(new[] { $"api://acme-api-dev/{OrdersPermissions.Write}" }, placeOrder.ToArray());
+    }
+
+    [TestMethod]
+    public async Task OpenApi_DocsAuthorityConfigured_SignsInAgainstThatAuthority()
+    {
+        var document = await DocumentAsync(new Dictionary<string, string?>
+        {
+            ["Api:Docs:OAuth:ClientId"] = "00000000-0000-0000-0000-0000000000bb",
+            ["Api:Docs:OAuth:ScopePrefix"] = "api://acme-api-dev",
+            ["Api:Docs:OAuth:Authority"] = "https://contoso.ciamlogin.com/00000000-0000-0000-0000-0000000000cc/",
+        });
+
+        var flow = document["components"]!["securitySchemes"]!["Entra"]!["flows"]!["authorizationCode"]!;
+        Assert.AreEqual("https://contoso.ciamlogin.com/00000000-0000-0000-0000-0000000000cc/oauth2/v2.0/authorize", flow["authorizationUrl"]!.GetValue<string>());
+        Assert.AreEqual("https://contoso.ciamlogin.com/00000000-0000-0000-0000-0000000000cc/oauth2/v2.0/token", flow["tokenUrl"]!.GetValue<string>());
+    }
+
+    [TestMethod]
+    public async Task Api_DocsAuthorityNotHttps_FailsAtStartup()
+    {
+        var settings = OrdersApi.Sql.Settings.Concat(new Dictionary<string, string?>
+        {
+            ["Api:Docs:OAuth:Authority"] = "http://contoso.ciamlogin.com/00000000-0000-0000-0000-0000000000cc",
+        }).ToDictionary();
+        await using var api = new ApiFactory(settings);
+
+        var error = Assert.ThrowsExactly<OptionsValidationException>(() => api.CreateClient());
+
+        StringAssert.Contains(error.Message, "Api:Docs:OAuth:Authority");
     }
 
     private async Task<JsonNode> DocumentAsync(Dictionary<string, string?> settings)

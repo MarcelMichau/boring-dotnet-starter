@@ -149,7 +149,7 @@ deploy.yml   (push to main)
      same steps with --environment prod
 ```
 - **No Azure secrets in GitHub**: OIDC workload identity federation; `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` are plain variables set by the bootstrap script.
-- **All deploy inputs come from GitHub Environment variables**: `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__TenantId`, `Parameters__*`.
+- **All deploy inputs come from GitHub Environment variables**: `Azure__SubscriptionId`, `Azure__Location`, `Azure__ResourceGroup`, `Azure__TenantId`, `Parameters__*`. The `Parameters__snake_case` settings are plain configuration that `EnvironmentProfile` reads (GitHub variable names allow only letters, digits and underscores). A new Aspire parameter (`AddParameter`) needs a name of letters, digits and hyphens; read a `Parameters:snake_case` setting into it with `AddParameterFromConfiguration("kebab-name", "Parameters:snake_case")`, as `dev-allowed-ips` does.
 - **One retry of `aspire deploy`**: Entra's replication lag can fail the first creation of an app registration's service principal. Every resource is idempotent, so the job waits briefly and runs `aspire deploy` once more before failing (S04).
 - **Deployment state cache is NOT used in CI** (it stores prompted values, possibly secrets, in plain text). Never pass `--clear-cache` in CI (known issue: it cancels in non-interactive mode).
 - **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.

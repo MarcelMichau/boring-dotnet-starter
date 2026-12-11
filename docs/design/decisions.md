@@ -1,5 +1,14 @@
 # Boring .NET Starter — Decisions (updated 2026-12-11)
 
+> 2026-12-11 (phase 7f, approved after the questions on issue #9's phase 1 item 4; small defaults and hooks from the Fake Survey Generator port):
+> 1. **Authentication hook**: `AddApiPlatform(configureAuthentication)` takes an optional `Action<AuthenticationBuilder>` that runs after the Entra (or local JwtBearer) scheme is registered, so a project can add a second issuer and a policy scheme without editing `Starter.Platform`. Built-in multi-issuer support waits for the identity-model switch.
+> 2. **Docs sign-in authority**: `Api:Docs:OAuth:Authority` overrides the authority Scalar signs in against (default `AzureAd:Instance` plus `AzureAd:TenantId`), for a docs client in another tenant such as External ID.
+> 3. **Strict JSON numbers**: the API sets `JsonNumberHandling.Strict`, so numbers aren't read from strings and OpenAPI types them as `integer`/`number`, not `integer | string`.
+> 4. **Public idempotency lease**: `IdempotencyEndpoints.Lease` (60 s), so a handler can keep its own deadline inside it.
+> 5. **Pre-authorized clients with their own scopes**: AppHost configuration `Entra:Environments:<Dev|Prod>:PreAuthorizedClients` (a list of `{ AppId, Scopes }` in the AppHost's `appsettings.json`, like `SharedSettings:Environments`) is checked at publish against the modules' scopes; `entra-preauth.bicep` pre-authorizes each client for its scopes and the docs client for every scope. It runs whenever there's any client, prod included.
+> 6. **`bootstrap.cs` role names** come from Azure's role definitions when signed in, with the built-in table as the fallback, so a role the table doesn't know shows its name rather than a GUID.
+> 7. Documented, not changed: bind a small options class for HTTP resilience settings rather than the experimental `HttpStandardResilienceOptions` type; new Aspire parameters need names of letters, digits and hyphens (the `Parameters__snake_case` settings are plain configuration read by `EnvironmentProfile`).
+
 > 2026-12-11 (phase 7e, approved after the questions on issue #9's phase 1 item 5): **template provenance**. Every generated repository gets `.boring.json` at its root: package (`Boring.Templates`), template (`boring`), version, commit, the `-n` name and the content switches (`sampleModule`, `workflows`, `ci`). `skipRestore` and the creation date are left out: neither changes the generated files. `dotnet new` exposes no template version, so `Boring.Templates.csproj` stamps `PackageVersion` and the SDK's `SourceRevisionId` into the packed file; a folder install records `0.0.0-source` and no commit. It's for a later upgrade script that regenerates the old and new versions with the same values and merges the difference. Provenance for modules added with `boring-module` is designed with that script.
 
 > 2026-12-10 (phase 7d, approved after a grilling session on issue #9 and the Fake Survey Generator port's retrospective; extends settled authorization decisions):
@@ -31,7 +40,7 @@
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
 
-Status: **phases 1–7, 7b, 7c, 7d and 7e built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
+Status: **phases 1–7, 7b, 7c, 7d, 7e and 7f built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
 
 ## Guiding rules
 - Microsoft libraries/tools first; free OSS allowed where Microsoft has no equivalent ("pragmatic"). No commercial-licence packages (MediatR, AutoMapper, FluentAssertions, MassTransit).

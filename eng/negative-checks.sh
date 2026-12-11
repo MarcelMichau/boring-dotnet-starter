@@ -169,3 +169,8 @@ if [ -d "src/Modules/Orders" ]; then
   cp /tmp/relay.cs.bak "$r"; rm -f /tmp/relay.cs.bak
   dotnet build -v q >/dev/null 2>&1; echo "restored; build exit $?"
 fi
+
+echo "### 19. A pre-authorized client with a scope no module declares (aspire publish fails)"
+Entra__Environments__Prod__PreAuthorizedClients__0__AppId=11111111-2222-3333-4444-555555555555 Entra__Environments__Prod__PreAuthorizedClients__0__Scopes__0=Probe.Read \
+  dotnet aspire publish --environment prod --output-path /tmp/negative-publish --non-interactive 2>&1 | grep -oE "Entra:Environments:Prod:PreAuthorizedClients entry [^(]*" | head -1
+rm -rf /tmp/negative-publish
