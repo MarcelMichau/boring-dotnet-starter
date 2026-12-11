@@ -107,9 +107,17 @@ check_missing_registration() {
 
 check_infra() {
   local env
+  local client=()
+  [ -d src/Modules/Orders ] && client=(Entra__Environments__Prod__PreAuthorizedClients__0__AppId=11111111-2222-3333-4444-555555555555 Entra__Environments__Prod__PreAuthorizedClients__0__Scopes__0=Orders.Read)
   for env in dev prod; do
-    dotnet aspire publish --environment "$env" --output-path "artifacts/publish/$env" --non-interactive > "publish-$env.log" 2>&1 || { tail -20 "publish-$env.log"; return 1; }
+    local extra=()
+    [ "$env" = prod ] && extra=("${client[@]}")
+    env "${extra[@]}" dotnet aspire publish --environment "$env" --output-path "artifacts/publish/$env" --non-interactive > "publish-$env.log" 2>&1 || { tail -20 "publish-$env.log"; return 1; }
   done
+  if [ ${#client[@]} -gt 0 ]; then
+    grep -q '"appId":"11111111-2222-3333-4444-555555555555","scopes":\["Orders.Read"\]' artifacts/publish/prod/main.bicep \
+      && echo "--- prod pre-authorizes the configured client for Orders.Read" || { echo "--- prod has no pre-authorized client"; return 1; }
+  fi
   local host
   for host in Api Worker MigrationService; do
     CI=true dotnet publish "src/Hosts/Acme.Shop.$host" --os linux --arch x64 -c Release -t:PublishContainer \

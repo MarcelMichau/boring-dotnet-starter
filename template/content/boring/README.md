@@ -203,6 +203,23 @@ az rest --method POST --uri "https://graph.microsoft.com/v1.0/servicePrincipals/
 ```
 
 The user gets the role in tokens issued after the assignment.
+
+A client app of your own, such as a UI, is pre-authorized for the scopes it needs so users aren't asked to consent.
+List it per environment in the AppHost's `appsettings.json`. The deploy rejects an app ID that isn't a GUID or a scope no
+module declares. Leave out scopes the client doesn't need, such as `Orders.Audit.Read`: Entra puts every
+pre-authorized scope in the client's tokens.
+
+```json
+"Entra": {
+  "Environments": {
+    "Prod": {
+      "PreAuthorizedClients": [
+        { "AppId": "<client app ID>", "Scopes": [ "Orders.Read", "Orders.Write" ] }
+      ]
+    }
+  }
+}
+```
 <!--#if (ci == "github") -->
 
 GitHub Actions runs:
