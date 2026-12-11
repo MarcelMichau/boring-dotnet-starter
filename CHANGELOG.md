@@ -21,6 +21,8 @@ template never edits a migration it has shipped; a schema change comes with a re
   `withExample`). **Migration (optional):** for an existing module, add the file by hand with the version and commit
   of the template that generated it, if you know them.
 - The generated README and `docs/data-handling.md` no longer mention Orders when the sample module is left out.
+- `templates/module/src/Modules/ModuleName/.boring-module.json` is plain JSON: `withExample` is filled in by a generated
+  symbol instead of `//#if` lines, which linters and JSON parsers rejected.
 
 ### Test startup diagnostics
 

@@ -32,8 +32,9 @@
   restart goes through `sp_executesql`; and the Azure SQL image refuses `ChangeDatabase` (error 40508). The order in
   which `dotnet ef migrations add` scaffolds the steps was reproduced by hand, not scaffolded.
 - **Module records**: `templates/module/src/Modules/ModuleName/.boring-module.json`, stamped at pack time by the same
-  `StampTemplateProvenance` target (now batched over `TemplateProvenance` items), with `withExample` from shielded
-  inner-template conditionals. `eng/verify-template.sh` checks the record of every module it adds.
+  `StampTemplateProvenance` target (now batched over `TemplateProvenance` items), with `withExample` from a `switch`-generated
+  symbol that replaces a quoted placeholder (first built with inner-template conditionals; FSG's second refresh
+  found they left invalid JSON in the generated repository's copy of the module template). `eng/verify-template.sh` checks the record of every module it adds.
 
 ## Deferred
 

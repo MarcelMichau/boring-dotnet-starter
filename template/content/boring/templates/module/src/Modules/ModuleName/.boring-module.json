@@ -5,12 +5,6 @@
   "commit": "",
   "name": "ModuleName",
   "switches": {
-//-:cnd:noEmit
-//#if (withExample)
-    "withExample": true
-//#else
-    "withExample": false
-//#endif
-//+:cnd:noEmit
+    "withExample": "boring-module:withExample"
   }
 }

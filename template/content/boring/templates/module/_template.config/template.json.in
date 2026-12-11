@@ -15,6 +15,18 @@
       "datatype": "bool",
       "defaultValue": "false",
       "description": "Add one example feature end to end: an aggregate, create and get endpoints, its migration, and unit and integration tests."
+    },
+    "withExampleJson": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "\"boring-module:withExample\"",
+      "parameters": {
+        "datatype": "string",
+        "cases": [
+          { "condition": "(withExample)", "value": "true" },
+          { "condition": "(!withExample)", "value": "false" }
+        ]
+      }
     }
   },
   "sources": [
