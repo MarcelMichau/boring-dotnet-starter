@@ -125,9 +125,7 @@ def find_spans(path, source, csharp, line_offsets):
 def is_directive(path, source, start, comment):
     if start == 0 and comment.startswith("#!") and path.suffix in (".sh", ".py", ".ps1", ".cs"):
         return True
-    if path.parts[:3] == ("template", "content", "boring") or path.parts[:2] == (
-        "spikes", "S17-post-actions"
-    ):
+    if path.parts[:3] == ("template", "content", "boring"):
         if TEMPLATE_DIRECTIVE.fullmatch(comment) and not source[source.rfind("\n", 0, start) + 1:start].strip():
             return True
     if path.name.endswith(".Rule.yaml") and ".ps-rule" in path.parts:
@@ -143,7 +141,7 @@ def scan():
         Path(name) for name in set(run(
             "git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"
         ).decode().split("\0"))
-        if name and (ROOT / name).is_file()
+        if name and not name.startswith("spikes/") and (ROOT / name).is_file()
     )
     paths = [path for path in paths if (
         path.suffix in LEXERS or path.suffix in YAML or path.suffix in (".cs", ".bicep")

@@ -42,7 +42,7 @@ Run the [InspectCode command in the template README](../template/content/boring/
 
 Keep source free of prose comments. Record durable rationale in [ADRs](adr/) and track implementation fixes in issues. The repository's [delete-comment skill](../.agents/skills/delete-comment/SKILL.md) describes the review.
 
-Install the lint dependencies with `python -m pip install -r eng/comment-lint/requirements.txt` and run `python eng/comment-lint/check.py` at the repository root. The check scans source, scripts, configuration, workflows, and checked-in snapshots. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `python eng/comment-lint/check.py --prune` to remove their entries.
+Install the lint dependencies with `python -m pip install -r eng/comment-lint/requirements.txt` and run `python eng/comment-lint/check.py` at the repository root. The check scans source, scripts, configuration, workflows, and checked-in snapshots. It skips `spikes/`, which holds throwaway code. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `python eng/comment-lint/check.py --prune` to remove their entries.
 
 ## Design changes
 

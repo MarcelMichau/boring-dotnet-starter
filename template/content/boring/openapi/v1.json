@@ -344,6 +344,7 @@
           "Orders"
         ],
         "summary": "Get an order's audit trail, newest first",
+        "description": "Delegated callers also need the Orders.Auditor role.",
         "operationId": "GetOrderAudit",
         "parameters": [
           {

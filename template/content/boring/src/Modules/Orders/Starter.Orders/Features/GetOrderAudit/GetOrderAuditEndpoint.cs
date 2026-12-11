@@ -26,7 +26,7 @@ internal static class GetOrderAuditEndpoint
             })
             .WithName("GetOrderAudit")
             .WithSummary("Get an order's audit trail, newest first")
-            .RequirePermission(OrdersPermissions.AuditRead)
+            .RequirePermission(OrdersPermissions.AuditRead, OrdersRoles.Auditor)
             .Produces<AuditPage>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);

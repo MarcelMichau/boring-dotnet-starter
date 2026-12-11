@@ -52,7 +52,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 ## Layer 2 — Module integration tests (`Starter.<Module>.IntegrationTests`)
 **Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
 - A SQL-only test AppHost starts one SQL container (the Azure SQL Database image) per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup.
-- **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`client.AsUser(OrdersPermissions.Write)`, `client.AsService(...)`). Authorization policies run for real; no fake auth handler.
+- **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`api.CreateUserClient(OrdersPermissions.Write)`, `api.CreateServiceClient(...)`, or `api.CreateClient(TestCaller.User(...) with { UserRoles = [...], Claims = [...] })` for any other caller). Authorization policies run for real; no fake auth handler.
 - HybridCache in memory (as everywhere); no Worker, so outbox rows stay in the table where tests can inspect them.
 - Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
 
@@ -64,7 +64,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 - Happy path: status, body, `Location`, `ETag`.
 - Each union error case → status + ProblemDetails `code`.
 - Validation → 400 with field errors.
-- **Authorization matrix** (data-driven from endpoint metadata): no token → 401; token without the permission → 403; correct scope (user) and correct app role (service) → success.
+- **Authorization matrix** (data-driven from endpoint metadata): no token → 401; token without the permission → 403; the scope name sent as an app role → 403; correct scope (user) and correct app role (service) → success. Where the endpoint requires a user role: scope without the role → 403, role without the scope → 403, scope and role → success. An optional `arrangeAuthorizedCaller` hook prepares each caller expected to succeed (extra claims, seeded rows such as a registered user).
 - Idempotency: replay returns the same response with `Idempotency-Replayed`; reused key with different body → 422.
 - Concurrency: missing `If-Match` → 428; stale ETag → 412.
 - Feature-gated endpoints: 404 when the flag is off; an undefined flag evaluates to off.
@@ -102,7 +102,8 @@ Endpoint rules (enumerate the API's `EndpointDataSource` from a test host, no da
 9. Every create-style `POST` requires an idempotency key.
 10. Every non-GET endpoint with an `{id}` route parameter requires `If-Match`.
 11. Every endpoint belongs to a versioned group.
-12. Every module exposes an audit read endpoint protected by an audit permission.
+12. Every module exposes an audit read endpoint protected by an audit permission and a user role.
+12a. Every user role an endpoint requires is declared in its module's `UserRoles`, is named `<Module>.<Name>`, and differs from every scope and `.All` app role.
 
 Messaging rules:
 13. Module messaging declarations compose successfully. Every concrete `IIntegrationEventHandler<T>` is declared on a subscription in its module. The subscription filter is derived from those declarations.

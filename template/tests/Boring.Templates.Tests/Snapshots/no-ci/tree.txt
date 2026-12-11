@@ -142,6 +142,7 @@ src/Modules/Orders/Acme.Shop.Orders.Contracts/Acme.Shop.Orders.Contracts.csproj
 src/Modules/Orders/Acme.Shop.Orders.Contracts/IOrdersModule.cs
 src/Modules/Orders/Acme.Shop.Orders.Contracts/IntegrationEvents/OrderPlacedV1.cs
 src/Modules/Orders/Acme.Shop.Orders.Contracts/OrdersPermissions.cs
+src/Modules/Orders/Acme.Shop.Orders.Contracts/OrdersRoles.cs
 src/Modules/Orders/Acme.Shop.Orders/Acme.Shop.Orders.csproj
 src/Modules/Orders/Acme.Shop.Orders/Domain/Events/OrderCancelled.cs
 src/Modules/Orders/Acme.Shop.Orders/Domain/Events/OrderConfirmed.cs
@@ -186,6 +187,7 @@ templates/module/.template.config/dotnetcli.host.json
 templates/module/.template.config/template.json
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNamePermissions.cs
+templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNameRoles.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Domain/Events/ModuleNameItemCreated.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Domain/ModuleNameItem.cs
@@ -215,6 +217,7 @@ templates/module/tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/Acme.Shop.M
 templates/module/tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/ModuleNameItemTests.cs
 templates/module/tests/Modules/ModuleName/Acme.Shop.ModuleName.Tests/ModuleNamePermissionsTests.cs
 tests/Acme.Shop.ArchitectureTests/Acme.Shop.ArchitectureTests.csproj
+tests/Acme.Shop.ArchitectureTests/AuthorizationPolicyTests.cs
 tests/Acme.Shop.ArchitectureTests/ConfigurationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/ConventionRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/DependencyRuleTests.cs
@@ -254,6 +257,7 @@ tests/Acme.Shop.Testing/AuthorizationMatrix.cs
 tests/Acme.Shop.Testing/HttpAssert.cs
 tests/Acme.Shop.Testing/MetricTagRecorder.cs
 tests/Acme.Shop.Testing/SqlServerFixture.cs
+tests/Acme.Shop.Testing/TestCaller.cs
 tests/Acme.Shop.Testing/TestTokens.cs
 tests/Modules/Orders/Acme.Shop.Orders.IntegrationTests/Acme.Shop.Orders.IntegrationTests.csproj
 tests/Modules/Orders/Acme.Shop.Orders.IntegrationTests/ApiDocsTests.cs

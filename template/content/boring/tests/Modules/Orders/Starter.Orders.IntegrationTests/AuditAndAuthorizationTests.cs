@@ -24,7 +24,7 @@ public sealed class AuditAndAuthorizationTests
     public async Task GetOrderAudit_AfterPlaceAndCancel_ReturnsEntriesNewestFirstInPages()
     {
         using var writer = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
-        using var auditor = OrdersApi.Api.CreateUserClient(OrdersPermissions.AuditRead);
+        using var auditor = OrdersApi.Api.CreateClient(TestCaller.User(OrdersPermissions.AuditRead) with { UserRoles = [OrdersRoles.Auditor] });
         using var placed = await writer.PlaceAsync(ct: Ct);
         var order = (await placed.Content.ReadFromJsonAsync<OrderDto>(Ct))!;
         using var cancelled = await writer.CancelAsync(order.Id, placed.Headers.ETag!.ToString(), ct: Ct);
@@ -54,6 +54,16 @@ public sealed class AuditAndAuthorizationTests
     }
 
     [TestMethod]
+    public async Task GetOrderAudit_AuditScopeWithoutAuditorRole_Returns403()
+    {
+        using var user = OrdersApi.Api.CreateUserClient(OrdersPermissions.AuditRead);
+
+        using var response = await user.GetAsync(new Uri($"/v1/orders/{Guid.NewGuid()}/audit", UriKind.Relative), Ct);
+
+        await HttpAssert.ProblemAsync(HttpStatusCode.Forbidden, code: null, response);
+    }
+
+    [TestMethod]
     public async Task GetOrderAudit_UnknownOrder_Returns404()
     {
         using var auditor = OrdersApi.Api.CreateServiceClient(Modularity.Permissions.AppRoleFor(OrdersPermissions.AuditRead));
@@ -69,7 +79,7 @@ public sealed class AuditAndAuthorizationTests
     [DataRow("cursor=not-a-cursor", "cursor")]
     public async Task GetOrderAudit_BadPaging_Returns400WithTheField(string query, string field)
     {
-        using var auditor = OrdersApi.Api.CreateUserClient(OrdersPermissions.AuditRead);
+        using var auditor = OrdersApi.Api.CreateClient(TestCaller.User(OrdersPermissions.AuditRead) with { UserRoles = [OrdersRoles.Auditor] });
 
         using var response = await auditor.GetAsync(new Uri($"/v1/orders/{Guid.NewGuid()}/audit?{query}", UriKind.Relative), Ct);
 
