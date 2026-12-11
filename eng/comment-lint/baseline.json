@@ -2,17 +2,6 @@
   "eng/verify-template.sh": {
     "4d6202fbae6ae6ef4006fedf251426a18e43eb40b8ade8915f47eb8284038f2f": 1
   },
-  "spikes/S12-dev-features/Worker/Program.cs": {
-    "0f9a53a7b2ff421b19f10c742bfab603befe8184c5e7540a198c0efa4cec042b": 1
-  },
-  "spikes/S17-post-actions/tests/TemplateSnapshotTests.cs": {
-    "5f179acff3552a4cea07bbb9dcab52e8aa3369ce55f029cda48b872690561ba8": 1
-  },
-  "spikes/S18-file-based-scripts/shebang-linux.sh": {
-    "394b8edc123608dd47e49e1bef4dc68f3955fb87761176ec70f26cf0f4243eb6": 1,
-    "89b5c03de0fdbaa88d69b0ab020be2f3a5bd2fb97beada3cf726d01ddd0e6806": 1,
-    "c14daf27d5725b5316e0815f3d35c689ffa52c045c146e26f55a2afc4e09e2c9": 1
-  },
   "template/content/boring/src/BuildingBlocks/Starter.Messaging/DeadLetterReplay.cs": {
     "7369e9b7a7501383d344ce3d2500c456784d5a2bc7dcbbac857c1a203519422f": 1
   },
