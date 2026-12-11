@@ -1,7 +1,9 @@
 # Phase 7f — Small defaults and hooks
 
 - **Date**: 2026-12-11
-- **Status**: built. `eng/verify-template.sh` passes every case; the template snapshots are updated.
+- **Status**: built; the template snapshots are updated. `VERIFY_INFRA=1 eng/verify-template.sh` passed 7 of 8 cases
+  locally; `orders-modules` failed twice, only on test startup (the system tests' AppHost timing out, then a SQL test
+  database failing to start), the known CI flake that the next change addresses.
 - **Why**: issue #9's phase 1 item 4, the small changes the Fake Survey Generator (FSG) port needed in building blocks
   and scripts (its [retrospective](https://github.com/MarcelMichau/fake-survey-generator/blob/experiment/boring-starter/experiments/boring-starter/docs/retrospective.md),
   item 6, and the issue's table). The user chose the shape of the authentication hook, the pre-authorized clients and
