@@ -60,8 +60,9 @@ Some endpoints also need a user role for user callers, such as `Orders.Auditor` 
 Some endpoints also need a user role for user callers, such as each module's `<Module>.Auditor` for its audit trail
 (`.RequirePermission(<Module>Permissions.AuditRead, <Module>Roles.Auditor)`): admin consent hands a scope to every user in
 <!--#endif -->
-the tenant, so the scope alone doesn't limit who reads it. Services still need only the app role. `--claim` adds other
-claims a feature reads, such as a profile:
+the tenant, so the scope alone doesn't limit who reads it. Services still need only the app role, unless the endpoint
+is for users only (`RequirePermission(permission, delegatedOnly: true)`), which refuses services whatever their roles.
+`--claim` adds other claims a feature reads, such as a profile:
 
 ```
 <!--#if (sampleModule) -->

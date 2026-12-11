@@ -54,7 +54,7 @@ public static class AuthorizationMatrix
                 await ExpectCaller(TestCaller.User(permission.Scope), allowed: true);
             }
 
-            await ExpectCaller(TestCaller.Service(permission.AppRole), allowed: true);
+            await ExpectCaller(TestCaller.Service(permission.AppRole), allowed: !permission.DelegatedOnly);
 
             async Task ExpectCaller(TestCaller caller, bool allowed)
             {

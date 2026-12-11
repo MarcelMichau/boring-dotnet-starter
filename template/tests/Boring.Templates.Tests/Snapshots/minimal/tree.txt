@@ -175,6 +175,7 @@ tests/Acme.Shop.ArchitectureTests/AuthorizationMatrixPathTests.cs
 tests/Acme.Shop.ArchitectureTests/AuthorizationPolicyTests.cs
 tests/Acme.Shop.ArchitectureTests/ConfigurationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/ConventionRuleTests.cs
+tests/Acme.Shop.ArchitectureTests/DelegatedOnlyPermissionTests.cs
 tests/Acme.Shop.ArchitectureTests/DependencyRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/EndpointRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/RegistrationRuleTests.cs

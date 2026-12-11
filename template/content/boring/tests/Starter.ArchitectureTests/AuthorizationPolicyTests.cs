@@ -39,6 +39,11 @@ public sealed class AuthorizationPolicyTests
                 denied.Add(TestCaller.User(permission.Scope));
             }
 
+            if (permission.DelegatedOnly)
+            {
+                denied.Add(TestCaller.Service(permission.AppRole));
+            }
+
             foreach (var caller in denied)
             {
                 using var client = api.CreateClient(caller);
