@@ -1,0 +1,24 @@
+{
+  "package": "Boring.Templates",
+  "template": "boring",
+  "version": "0.0.0-source",
+  "commit": "",
+  "name": "Starter",
+  "switches": {
+//#if (sampleModule)
+    "sampleModule": true,
+//#else
+    "sampleModule": false,
+//#endif
+//#if (workflows)
+    "workflows": true,
+//#else
+    "workflows": false,
+//#endif
+//#if (ci == "github")
+    "ci": "github"
+//#else
+    "ci": "none"
+//#endif
+  }
+}

@@ -1,4 +1,6 @@
-# Boring .NET Starter — Decisions (updated 2026-12-10)
+# Boring .NET Starter — Decisions (updated 2026-12-11)
+
+> 2026-12-11 (phase 7e, approved after the questions on issue #9's phase 1 item 5): **template provenance**. Every generated repository gets `.boring.json` at its root: package (`Boring.Templates`), template (`boring`), version, commit, the `-n` name and the content switches (`sampleModule`, `workflows`, `ci`). `skipRestore` and the creation date are left out: neither changes the generated files. `dotnet new` exposes no template version, so `Boring.Templates.csproj` stamps `PackageVersion` and the SDK's `SourceRevisionId` into the packed file; a folder install records `0.0.0-source` and no commit. It's for a later upgrade script that regenerates the old and new versions with the same values and merges the difference. Provenance for modules added with `boring-module` is designed with that script.
 
 > 2026-12-10 (phase 7d, approved after a grilling session on issue #9 and the Fake Survey Generator port's retrospective; extends settled authorization decisions):
 > 1. **One explicit policy per endpoint**: `RequirePermission` attaches a policy of `RequireAuthenticatedUser()`, Identity.Web's `ScopeOrAppPermissionAuthorizationRequirement` and, when a user role is given, `UserRoleRequirement`. Nothing depends on `DefaultPolicy`, so a project that replaces it (for example for a second issuer) can't silently drop the scope check.
@@ -29,7 +31,7 @@
 > 2026-12-03: App Configuration also holds shared settings, as one immutable snapshot per settings version that the MigrationService job writes during deploy (approved). Microsoft.Identity.Web keeps its default `AzureAd` section: the library has no `EntraId` convention, and Aspire's Entra ID integration injects `AzureAd__*` too.
 > 2026-12-02: added source mapping, tools manifest, Dependabot, chiseled images and CodeQL (approved, from a comparison with the minimal starter template).
 
-Status: **phases 1–7, 7b, 7c and 7d built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
+Status: **phases 1–7, 7b, 7c, 7d and 7e built** (`docs/build/`). Next: phase 8, the end-to-end run in Azure.
 
 ## Guiding rules
 - Microsoft libraries/tools first; free OSS allowed where Microsoft has no equivalent ("pragmatic"). No commercial-licence packages (MediatR, AutoMapper, FluentAssertions, MassTransit).

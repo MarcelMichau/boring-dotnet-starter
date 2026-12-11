@@ -133,6 +133,27 @@ check_infra() {
   fi
 }
 
+check_provenance() {
+  python3 - "$VER" "$@" <<'PY'
+import json, sys
+version, args = sys.argv[1], sys.argv[2:]
+option = lambda name, default: args[args.index(name) + 1] if name in args else default
+expected = {
+    "package": "Boring.Templates", "template": "boring", "version": version, "name": "Acme.Shop",
+    "switches": {
+        "sampleModule": option("--sample-module", "true") == "true",
+        "workflows": option("--workflows", "true") == "true",
+        "ci": option("--ci", "github"),
+    },
+}
+actual = json.load(open(".boring.json"))
+commit = actual.pop("commit", "")
+if actual != expected or len(commit) != 40:
+    sys.exit(f"--- .boring.json is {json.dumps(actual | {'commit': commit})}, expected {json.dumps(expected)} and a commit SHA")
+print(f"--- .boring.json: {version} at {commit[:7]}, switches {json.dumps(expected['switches'])}")
+PY
+}
+
 run_case() {
   local name="$1"; shift
   local modules=()
@@ -146,6 +167,7 @@ run_case() {
   if ! dotnet new boring -n Acme.Shop "$@" > new.log 2>&1; then cat new.log; return 1; fi
   grep -E "created successfully|Restore succeeded|Post action" new.log
   cd Acme.Shop || return 1
+  check_provenance "$@" || return 1
   git init -q && git add -A && git -c user.name=verify -c user.email=verify@example.invalid commit -qm generated
   echo "--- leftover 'Starter' tokens: $(grep -rIl --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git 'Starter' . | wc -l)"
   echo "--- files: $(git ls-files | wc -l); workflows files: $(git ls-files | grep -c Workflows)"
