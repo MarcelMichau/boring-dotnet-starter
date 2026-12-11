@@ -191,6 +191,7 @@ src/Modules/Orders/Acme.Shop.Orders/Persistence/OrdersDbContext.cs
 src/Modules/README.md
 templates/module/.template.config/dotnetcli.host.json
 templates/module/.template.config/template.json
+templates/module/src/Modules/ModuleName/.boring-module.json
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNamePermissions.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNameRoles.cs

@@ -48,6 +48,10 @@ tests/Modules/Billing/
 ```
 Pre-wired: `billing` SQL schema with outbox, inbox and audit tables + initial migration (incl. audit permission grants); messaging description (topic `billing`, no subscriptions yet); permission and user role constants; audit read endpoint (audit permission plus the `Auditor` user role); options class with validator; empty `Features/`. `--with-example` adds one example feature end to end.
 
+**Module record** (upgrade readiness): each generated module carries `src/Modules/<Name>/.boring-module.json` with the package, template (`boring-module`), version, commit, name and `withExample`, so a later upgrade script can regenerate it. The outer package build stamps the version and commit into the module template (the same `StampTemplateProvenance` target as `.boring.json`); `withExample` comes from inner-template conditionals shielded with `//-:cnd:noEmit`. It lives beside the module, so it moves and is deleted with it.
+
+**Shipped migrations are never edited** (upgrade readiness, from 2026-12-11). Generated projects apply the module template's migrations, and a three-way merge of an edited migration applies cleanly to a project's already-applied copy and then fails at startup (the FSG refresh found this with the phase 7c outbox change). A schema change to a building block (outbox, inbox, audit tables) is a new migration in the module template and the Orders sample, and `CHANGELOG.md` gets a migration recipe for projects whose modules already exist. The same holds for `PlatformDbContext`.
+
 **Post actions** (S17). Run from the repository root:
 ```
 dotnet new boring-module -n Billing --allow-scripts yes

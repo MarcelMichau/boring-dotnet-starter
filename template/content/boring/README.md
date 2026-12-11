@@ -295,6 +295,7 @@ Every script takes `--what-if`, which prints the plan and changes nothing, and `
 ## Template provenance
 
 `.boring.json` records how this repository was generated: the Boring .NET Starter template version and commit, the
-name and the switches. Keep it. A future upgrade script will regenerate the old and new template versions with these
+name and the switches. Each module added with `boring-module` has its own record, `src/Modules/<Name>/.boring-module.json`.
+Keep them. A future upgrade script will regenerate the old and new template versions with these
 values and merge the difference into the repository. A repository generated from a template installed from its
 folder, not from a package, records version `0.0.0-source` and no commit.
