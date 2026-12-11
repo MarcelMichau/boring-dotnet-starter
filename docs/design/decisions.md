@@ -1,5 +1,7 @@
 # Boring .NET Starter — Decisions (updated 2026-12-11)
 
+> 2026-12-11 (approved after the FSG refresh, issue #9): **delegated-only endpoints**. `RequirePermission(permission, userRole?, delegatedOnly: true)` leaves the `.All` app role out of the endpoint's policy, so services get an authorization 403; the flag on `RequiredPermissionMetadata` tells the authorization matrix and the API docs. Entra keeps registering every permission's app role, with no rule about unused ones.
+
 > 2026-12-11 (approved after the phase 7f CI flakes): the SQL and AppHost test fixtures retry a failed start once and otherwise fail with every resource's state and log tail (`StartupDiagnostics` in `Starter.Testing`), so CI shows why a test container didn't start.
 
 > 2026-12-11 (phase 7f, approved after the questions on issue #9's phase 1 item 4; small defaults and hooks from the Fake Survey Generator port):
