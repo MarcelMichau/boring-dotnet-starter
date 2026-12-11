@@ -54,6 +54,7 @@ Hosting details:
   - **Users** (delegated): token carries `scp`, e.g. `Orders.Read`.
   - **Services** (app-only): token carries `roles`, e.g. `Orders.Read.All`.
   - Some endpoints also require a **user role** for delegated callers: an app role assigned to users, carried in `roles` next to `scp`, e.g. `Orders.Auditor`.
+- **Authentication hook**: `AddApiPlatform(configureAuthentication)` runs an optional `Action<AuthenticationBuilder>` after the default scheme is registered. A project with a second issuer (for example customers from an External ID tenant next to workforce services) adds its JwtBearer scheme and a policy scheme that forwards by issuer, and sets it as the default; `RequirePermission` policies work unchanged because they don't name a scheme.
 - **Local development**: `dotnet user-jwts` mints dev tokens with chosen scopes/roles; `scripts/dev-token.cs` wraps it (`--scope`, `--role`, `--user-role`, `--claim`); the `Development` environment trusts them. No Entra needed to run locally, and the app-registration Bicep is not added to the model when running locally.
 
 ## Entra app registrations as Bicep (Microsoft Graph Bicep extension)
@@ -76,9 +77,9 @@ Starter.AppHost/
   - Scope and app role IDs come from Bicep `guid(uniqueName, kind, value)`, so they stay stable across deploys.
   - Application ID URI `api://<uniqueName>`, `requestedAccessTokenVersion = 2`. The default tenant app management policy blocks App ID URIs without a tenant identifier except for apps receiving v2 tokens (S04).
   - Outputs: `tenantId`, `apiClientId`, `audience` (= the API client ID) → `.WithEnvironment("AzureAd__ClientId", entra.GetOutput("apiClientId"))` etc. on the API. Clients request tokens for `api://<uniqueName>/.default`.
-- **Docs client** (dev only): public client pre-authorised for the API's delegated scopes. Register the exact SPA redirect URI at the dev API's `/scalar/` path. Use the same canonical URI for Scalar's authorization-code flow so every versioned docs page uses the same callback.
+- **Docs client** (dev only): public client pre-authorised for every delegated scope. Register the exact SPA redirect URI at the dev API's `/scalar/` path. Use the same canonical URI for Scalar's authorization-code flow so every versioned docs page uses the same callback.
   - The redirect URI is `https://<API container app name>.<environment default domain>/scalar/`. The AppHost passes the Container Apps environment's `AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN` output and the API resource name. Passing `api.GetEndpoint(...)` instead deadlocks `aspire deploy`: the template waits for the API's endpoint while the API waits for the template's outputs (S04).
-  - Pre-authorisation is a second template, `entra-preauth.bicep`, which takes the scopes from `entra`'s outputs. Graph rejects pre-authorising a scope in the same request that adds it. The second template repeats the `api` block, because Graph replaces it as a whole.
+  - Pre-authorisation is a second template, `entra-preauth.bicep`, which takes the scopes from `entra`'s outputs. It also pre-authorizes the clients in the AppHost's `Entra:PreAuthorizedClients` configuration (`{ AppId, Scopes }` per entry, per environment), each for its own scopes, so a UI client doesn't receive the audit scope. The AppHost rejects an entry whose app ID isn't a GUID or whose scopes aren't module permissions. The template runs whenever there's a docs client or a configured client, prod included. Graph rejects pre-authorising a scope in the same request that adds it. The second template repeats the `api` block, because Graph replaces it as a whole.
 - **Entra replication lag on first creation**: creating a service principal right after its new application can fail with `Authorization_RequestDenied` under `Application.ReadWrite.OwnedBy`, because a replica doesn't yet show the deploy identity as owner. The deploy workflow retries `aspire deploy` once (see `design-environments.md`); every Entra resource is idempotent by `uniqueName` (S03, S04).
 - **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
 - **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see `design-environments.md`) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
@@ -106,7 +107,7 @@ Starter.AppHost/
 - Use .NET 11's **OpenAPI 3.2** default. S09 verified Scalar rendering and the authorization-code flow with a simulated token exchange.
 - Transformers add: OAuth2 security scheme (Entra auth code + PKCE), per-operation security from the endpoint's permission, ProblemDetails responses for documented errors, `Idempotency-Key` / `If-Match` headers where required.
 - **Build-time generation** (`Microsoft.Extensions.ApiDescription.Server`) writes `openapi/v1.json` into the repo; CI fails if it differs from the committed file.
-- **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). In dev, Scalar signs in via the docs client with PKCE `S256` and the configured `/scalar/` callback.
+- **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). In dev, Scalar signs in via the docs client with PKCE `S256` and the configured `/scalar/` callback. The authority defaults to `AzureAd:Instance` plus `AzureAd:TenantId`; `Api:Docs:OAuth:Authority` (an absolute `https` URL such as `https://contoso.ciamlogin.com/<tenant-id>`) overrides it for a docs client in another tenant.
 
 ## Validation
 - Built-in minimal API validation (`AddValidation()`, Microsoft.Extensions.Validation): DataAnnotations, `IValidatableObject`, .NET 11 async validators only where I/O is truly needed.
@@ -119,7 +120,7 @@ Starter.AppHost/
   | Situation | Result |
   |---|---|
   | Header missing on an idempotent endpoint | 400 |
-  | New key | Record `InProgress` (60s lease) → run handler → store response, `Completed` |
+  | New key | Record `InProgress` (60s lease, `IdempotencyEndpoints.Lease`, public so a handler can keep its own deadline inside it) → run handler → store response, `Completed` |
   | Same key, same request, `Completed` | Replay stored response (same status, body, `Location`, `ETag`) + `Idempotency-Replayed: true` header |
   | Same key, different request body | 422 (`code: idempotency.key-reused`) |
   | Same key, still `InProgress` | 409 (`code: idempotency.in-progress`), `Retry-After: 1` |
@@ -152,7 +153,7 @@ Starter.AppHost/
 - Every ProblemDetails carries `traceId` and, for known errors, a stable `code` (e.g. `orders.already-shipped`).
 
 ## JSON
-- System.Text.Json, camelCase, enums as strings, source-generated contexts per module chained via `TypeInfoResolverChain`.
+- System.Text.Json, camelCase, enums as strings, strict number handling (`JsonNumberHandling.Strict`: numbers aren't read from strings, and OpenAPI types them as `integer`/`number` rather than `integer | string`), source-generated contexts per module chained via `TypeInfoResolverChain`.
 - DTO records per feature; domain types never serialised. Unknown request properties ignored.
 
 ## Rate limiting & timeouts
