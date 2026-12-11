@@ -37,7 +37,10 @@ public static class ApiPlatform
         ArgumentNullException.ThrowIfNull(builder);
         var services = builder.Services;
 
-        services.AddOptions<ApiOptions>().BindConfiguration(ApiOptions.SectionName).ValidateOnStart();
+        services.AddOptions<ApiOptions>().BindConfiguration(ApiOptions.SectionName)
+            .Validate(options => options.Docs.OAuth.Authority is not { } authority || authority is { IsAbsoluteUri: true, Scheme: "https" },
+                "Api:Docs:OAuth:Authority must be an absolute https URL, for example https://contoso.ciamlogin.com/<tenant-id>.")
+            .ValidateOnStart();
         services.AddSingleton<IValidateOptions<ApiOptions>, ApiOptionsValidator>();
         services.AddHttpContextAccessor();
         services.AddCurrentActor();

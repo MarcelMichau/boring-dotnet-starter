@@ -23,12 +23,14 @@ internal sealed record EntraDocsSignIn(Uri AuthorizationUrl, Uri TokenUrl, strin
         var configuration = services.GetRequiredService<IConfiguration>();
         var oauth = services.GetRequiredService<IOptions<ApiOptions>>().Value.Docs.OAuth;
         var tenant = configuration["AzureAd:TenantId"];
-        if (string.IsNullOrWhiteSpace(oauth.ClientId) || string.IsNullOrWhiteSpace(oauth.ScopePrefix) || string.IsNullOrWhiteSpace(tenant))
+        if (string.IsNullOrWhiteSpace(oauth.ClientId) || string.IsNullOrWhiteSpace(oauth.ScopePrefix)
+            || (oauth.Authority is null && string.IsNullOrWhiteSpace(tenant)))
         {
             return null;
         }
 
-        var authority = $"{(configuration["AzureAd:Instance"] ?? "https://login.microsoftonline.com/").TrimEnd('/')}/{tenant}/oauth2/v2.0";
+        var issuer = oauth.Authority?.AbsoluteUri ?? $"{(configuration["AzureAd:Instance"] ?? "https://login.microsoftonline.com/").TrimEnd('/')}/{tenant}";
+        var authority = $"{issuer.TrimEnd('/')}/oauth2/v2.0";
         return new EntraDocsSignIn(new Uri($"{authority}/authorize"), new Uri($"{authority}/token"), oauth.ClientId, oauth.ScopePrefix);
     }
 }
