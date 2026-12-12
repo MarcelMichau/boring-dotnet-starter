@@ -42,7 +42,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: bash .config/restore-tools.sh
+        run: dotnet scripts/restore-tools.cs
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Baseline event schemas (the base branch's contracts/)
         if: github.event_name == 'pull_request'
@@ -52,14 +52,15 @@ jobs:
           git archive "origin/$GITHUB_BASE_REF" contracts 2>/dev/null | tar -x -C "$baseline" --strip-components 1 || echo "The base branch has no contracts/ yet."
           echo "CONTRACTS_BASELINE=$baseline" >> "$GITHUB_ENV"
       - name: Tests
-        run: |
-          shopt -s nullglob
-          bash .github/scripts/test.sh tests/Starter.ArchitectureTests tests/Starter.BuildingBlocks.Tests tests/Starter.ContractTests tests/Modules/*/*.Tests
+        run: dotnet scripts/test.cs -- tests/Starter.ArchitectureTests tests/Starter.BuildingBlocks.Tests tests/Starter.ContractTests 'tests/Modules/*/*.Tests'
       - name: Scripts build
         run: for script in scripts/*.cs; do dotnet build "$script"; done
       - name: Coverage summary
-        if: ${{ !cancelled() }}
-        run: bash .github/scripts/coverage-summary.sh "Unit, architecture and contract tests"
+        if: ${{ !cancelled() && hashFiles('artifacts/coverage/**/*.cobertura.xml') != '' }}
+        run: |
+          dotnet reportgenerator "-reports:artifacts/coverage/**/*.cobertura.xml" -targetdir:artifacts/coverage-report \
+            -reporttypes:MarkdownSummaryGithub "-title:Unit, architecture and contract tests" "-assemblyfilters:-*Tests*;-*.Testing;-*.TestAppHost"
+          cat artifacts/coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   integration:
     needs: build
@@ -71,17 +72,16 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: bash .config/restore-tools.sh
+        run: dotnet scripts/restore-tools.cs
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
-        run: |
-          shopt -s nullglob
-          projects=(tests/Modules/*/*.IntegrationTests)
-          if [ ${#projects[@]} -eq 0 ]; then echo "No module integration tests yet."; exit 0; fi
-          bash .github/scripts/test.sh "${projects[@]}"
+        run: dotnet scripts/test.cs -- 'tests/Modules/*/*.IntegrationTests'
       - name: Coverage summary
-        if: ${{ !cancelled() }}
-        run: bash .github/scripts/coverage-summary.sh "Integration tests"
+        if: ${{ !cancelled() && hashFiles('artifacts/coverage/**/*.cobertura.xml') != '' }}
+        run: |
+          dotnet reportgenerator "-reports:artifacts/coverage/**/*.cobertura.xml" -targetdir:artifacts/coverage-report \
+            -reporttypes:MarkdownSummaryGithub "-title:Integration tests" "-assemblyfilters:-*Tests*;-*.Testing;-*.TestAppHost"
+          cat artifacts/coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   system:
     needs: build
@@ -93,13 +93,16 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: bash .config/restore-tools.sh
+        run: dotnet scripts/restore-tools.cs
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
-        run: bash .github/scripts/test.sh tests/Starter.SystemTests
+        run: dotnet scripts/test.cs -- tests/Starter.SystemTests
       - name: Coverage summary
-        if: ${{ !cancelled() }}
-        run: bash .github/scripts/coverage-summary.sh "System tests"
+        if: ${{ !cancelled() && hashFiles('artifacts/coverage/**/*.cobertura.xml') != '' }}
+        run: |
+          dotnet reportgenerator "-reports:artifacts/coverage/**/*.cobertura.xml" -targetdir:artifacts/coverage-report \
+            -reporttypes:MarkdownSummaryGithub "-title:System tests" "-assemblyfilters:-*Tests*;-*.Testing;-*.TestAppHost"
+          cat artifacts/coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   infra:
     needs: build
@@ -115,7 +118,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore .NET tools
-        run: bash .config/restore-tools.sh
+        run: dotnet scripts/restore-tools.cs
       - name: aspire publish (dev, prod)
         run: |
           for environment in dev prod; do

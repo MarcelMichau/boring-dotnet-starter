@@ -19,7 +19,8 @@ dotnet tool restore
 
 `dotnet aspire` and `dotnet ef` then run the pinned versions. A workstation-wide Aspire CLI works too, as `aspire`. If
 the first restore on a machine reports that a command "is not contained in the package", run it again
-([dotnet/sdk#53783](https://github.com/dotnet/sdk/issues/53783)).
+([dotnet/sdk#53783](https://github.com/dotnet/sdk/issues/53783)), or use `dotnet scripts/restore-tools.cs`, which
+retries once on that error. CI uses the script.
 
 ## Run locally
 

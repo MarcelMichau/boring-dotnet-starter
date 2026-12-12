@@ -56,7 +56,8 @@
         "**/*.filelist",
         "**/*.user",
         "**/*.lock.json",
-        "**/aspire-output/**"
+        "**/aspire-output/**",
+        "**/.vs/**"
       ],
       "modifiers": [
         {

@@ -1,6 +1,5 @@
 .boring.json
 .config/dotnet-tools.json
-.config/restore-tools.sh
 .editorconfig
 .gitattributes
 .gitignore
@@ -19,11 +18,13 @@ openapi/v1.json
 scripts/Directory.Build.props
 scripts/bootstrap.cs
 scripts/dev-token.cs
+scripts/restore-tools.cs
 scripts/shared/Out.cs
 scripts/shared/Repository.cs
 scripts/shared/Shell.cs
 scripts/shared/Tenant.cs
 scripts/teardown.cs
+scripts/test.cs
 src/BuildingBlocks/Acme.Shop.Messaging/Acme.Shop.Messaging.csproj
 src/BuildingBlocks/Acme.Shop.Messaging/DeadLetterReplay.cs
 src/BuildingBlocks/Acme.Shop.Messaging/IntegrationEventDispatcher.cs
