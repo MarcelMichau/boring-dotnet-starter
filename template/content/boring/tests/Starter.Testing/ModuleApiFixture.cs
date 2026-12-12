@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Starter.Messaging;
 using Starter.Platform.Idempotency;
 
 namespace Starter.Testing;
@@ -14,7 +15,8 @@ public sealed class ModuleApiFixture : IAsyncDisposable
 
     public SqlServerFixture Sql => _sql ?? throw new InvalidOperationException("The assembly fixture didn't start.");
 
-    public async Task StartAsync<TAppHost, TContext>(CancellationToken cancellationToken)
+    public async Task StartAsync<TAppHost, TContext>(CancellationToken cancellationToken,
+        Func<IReadOnlyDictionary<string, string?>, ApiFactory>? createApi = null)
         where TAppHost : class
         where TContext : DbContext
     {
@@ -22,7 +24,7 @@ public sealed class ModuleApiFixture : IAsyncDisposable
         try
         {
             _sql = await SqlServerFixture.StartAsync<TAppHost>(cancellationToken);
-            _api = new ApiFactory(Sql.Settings);
+            _api = createApi?.Invoke(Sql.Settings) ?? new ApiFactory(Sql.Settings);
 
             await using var scope = Api.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.MigrateAsync(cancellationToken);
@@ -33,6 +35,18 @@ public sealed class ModuleApiFixture : IAsyncDisposable
             await DisposeAsync();
             throw;
         }
+    }
+
+    public IntegrationEventRegistry RegistryFor(MessagingDescription consumer)
+    {
+        ArgumentNullException.ThrowIfNull(consumer);
+        var modules = Api.Services.GetRequiredService<IntegrationEventRegistry>().Modules;
+        var sources = consumer.Subscriptions.Select(subscription => subscription.Topic).ToHashSet(StringComparer.Ordinal);
+        return new IntegrationEventRegistry([
+            consumer,
+            .. modules.Where(module => module.Topic != consumer.Topic && sources.Contains(module.Topic))
+                .Select(module => module with { Subscriptions = [] })
+        ]);
     }
 
     public IReadOnlyList<string> MetricViolations => _metrics?.Violations ?? [];

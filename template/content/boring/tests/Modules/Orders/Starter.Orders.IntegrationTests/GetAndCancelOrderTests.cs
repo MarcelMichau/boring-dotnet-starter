@@ -1,7 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Starter.Orders.Contracts;
+using Starter.Orders.Domain;
+using Starter.Orders.Persistence;
 using Starter.Testing;
 
 namespace Starter.Orders.IntegrationTests;
@@ -92,6 +97,27 @@ public sealed class GetAndCancelOrderTests
     }
 
     [TestMethod]
+    public async Task CancelOrder_AnotherRequestWinsBeforeSave_Returns412AndAuditsOnlyTheWinner()
+    {
+        using var winner = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
+        var (order, etag) = await PlaceAsync(winner);
+        var race = new CancelBeforeSave(winner, order.Id, etag);
+        await using var api = OrdersApi.Api.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+            services.ConfigureDbContext<OrdersDbContext>(options => options.AddInterceptors(race))));
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.ForUser(ApiFactory.NewObjectId(), OrdersPermissions.Write));
+
+        using var response = await client.CancelAsync(order.Id, etag, "loser", Ct);
+
+        await HttpAssert.ProblemAsync(HttpStatusCode.PreconditionFailed, "order.precondition-failed", response);
+        var saved = await OrdersApi.QueryAsync(db => db.Orders.SingleAsync(o => o.Id == new OrderId(order.Id), Ct));
+        Assert.AreEqual("winner", saved.CancellationReason);
+        var audit = await OrdersApi.QueryAsync(db => db.AuditEntries.SingleAsync(
+            a => a.EntityId == order.Id.ToString() && a.Action == "orders.order.cancelled", Ct));
+        Assert.AreEqual("winner", audit.Reason);
+    }
+
+    [TestMethod]
     public async Task CancelOrder_AlreadyCancelled_Returns409AndWritesNoAuditEntry()
     {
         using var client = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
@@ -136,4 +162,15 @@ public sealed class GetAndCancelOrderTests
 
     private Task<int> AuditCountAsync(Guid orderId) =>
         OrdersApi.QueryAsync(db => db.AuditEntries.CountAsync(a => a.EntityId == orderId.ToString(), Ct));
+
+    private sealed class CancelBeforeSave(HttpClient winner, Guid id, string etag) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            using var response = await winner.CancelAsync(id, etag, "winner", cancellationToken);
+            await HttpAssert.StatusAsync(HttpStatusCode.OK, response);
+            return result;
+        }
+    }
 }

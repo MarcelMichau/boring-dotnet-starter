@@ -23,7 +23,7 @@ public sealed class ModuleNameModule : IModule
 {
     public string Name => ModuleNameDbContext.Schema;
 
-    public MessagingDescription Messaging { get; } = new(Topic: ModuleNameDbContext.Schema, Publications: [], Subscriptions: []);
+    public MessagingDescription Messaging { get; } = new(Topic: ModuleNameTopic.Name, Publications: [], Subscriptions: []);
 
     public IReadOnlyList<string> Permissions => ModuleNamePermissions.All;
 

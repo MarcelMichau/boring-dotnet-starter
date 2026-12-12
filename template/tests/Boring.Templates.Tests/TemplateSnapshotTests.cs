@@ -85,6 +85,24 @@ internal static partial class SnapshotDirectory
         }
 
         Assert.IsNotEmpty(actual, $"No generated content under {contentDirectory}.");
+        const string postAction = "\n\nProcessing post-creation actions...";
+        if (!OperatingSystem.IsWindows())
+        {
+            const string stdout = "std-streams/stdout.txt";
+            StringAssert.EndsWith(actual[stdout], postAction);
+            actual[stdout] = actual[stdout][..^postAction.Length];
+        }
+
+        var readme = actual["README.md"];
+        StringAssert.Contains(actual["src/Modules/README.md"], "../../README.md#add-a-module");
+        StringAssert.Contains(readme, "## Add a module");
+        StringAssert.Contains(readme, "dotnet ef migrations remove --offline");
+        StringAssert.Contains(readme, "ASPIRE_CONTAINER_RUNTIME");
+        const string ordersContext = "src/Modules/Orders/Acme.Shop.Orders/Persistence/OrdersDbContext.cs";
+        Assert.AreEqual(actual.ContainsKey(ordersContext), readme.Contains($"({ordersContext})", StringComparison.Ordinal));
+        StringAssert.Contains(actual["docs/external-services.md"], "ConfigureStandardBudget");
+        var mint = readme.IndexOf("dotnet scripts/dev-token.cs", StringComparison.Ordinal);
+        Assert.IsTrue(mint >= 0 && mint < readme.IndexOf("dotnet aspire run", StringComparison.Ordinal));
         var snapshot = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             [TreeFile] = string.Join('\n', actual.Keys.Where(path => !path.StartsWith("std-streams/", StringComparison.Ordinal))) + "\n",

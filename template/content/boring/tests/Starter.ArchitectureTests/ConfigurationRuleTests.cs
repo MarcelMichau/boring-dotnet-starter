@@ -3,7 +3,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Caching.Hybrid;
 using Starter.Modularity.Configuration;
+using Starter.Modularity.Jobs;
+using Starter.Modules;
+using Starter.Platform;
+using Starter.Platform.Jobs;
 
 namespace Starter.ArchitectureTests;
 
@@ -96,18 +101,34 @@ public sealed class ConfigurationRuleTests
 
     // The Worker's job mode starts in each Azure environment too (one Container Apps Job per job). dlq-replay and
     // audit-erase also need their command-line arguments, given at start.
+    public static IEnumerable<object[]> AzureJobEnvironments() =>
+        PlatformJobs.Compose(ModuleCatalog.All).Keys.SelectMany(job => new object[][] { [job, "Dev"], [job, "Prod"] });
+
     [TestMethod]
-    [DataRow("smoke-test", "Dev")]
-    [DataRow("smoke-test", "Prod")]
-    [DataRow("housekeeping", "Dev")]
-    [DataRow("housekeeping", "Prod")]
-    [DataRow("audit-retention", "Dev")]
-    [DataRow("audit-retention", "Prod")]
+    [DynamicData(nameof(AzureJobEnvironments))]
     public async Task Job_AzureEnvironmentSettings_PassStartupValidation(string job, string environment)
     {
         using var built = TestHosts.Build("Worker", environment, job);
+        if (PlatformJobs.Compose(ModuleCatalog.All)[job].ModuleName is not null)
+        {
+            await using var scope = built.Services.CreateAsyncScope();
+            _ = scope.ServiceProvider.GetRequiredService<HybridCache>();
+            _ = scope.ServiceProvider.GetRequiredService<IJob>();
+        }
 
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public void ExternalServices_HaveOriginsAndValidJobReferences()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts",
+                $"{SolutionAssemblies.RootNamespace}.AppHost", "appsettings.json")).Build();
+        foreach (var service in ExternalServices.Compose(ModuleCatalog.All))
+        {
+            _ = ExternalServices.Origin(service.Name, configuration[$"ExternalServices:{service.Name}:Url"]);
+        }
     }
 
     public TestContext TestContext { get; set; } = null!;

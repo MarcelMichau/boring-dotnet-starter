@@ -5,7 +5,6 @@ using Azure.Provisioning;
 using Azure.Provisioning.AppConfiguration;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.Expressions;
-using Azure.Provisioning.KeyVault;
 using Azure.Provisioning.ServiceBus;
 using Microsoft.Extensions.Hosting;
 using Starter.Modularity.Persistence;
@@ -88,6 +87,9 @@ internal static class Compute
             .WaitFor(serviceBus)
             .WaitForCompletion(migrations);
 
+        var external = new ExternalReferences(builder, configuration);
+        external.AttachApps(api, worker);
+
         var jobs = PlatformJobs.Compose(ModuleCatalog.All).Values.Select(job => job.Description);
         var smokeTest = builder.AddDotnetProject(PlatformJobs.Smoke.Name, "../Starter.Worker/Starter.Worker.csproj")
             .WithArgs("job", PlatformJobs.Smoke.Name)
@@ -106,7 +108,7 @@ internal static class Compute
 
             //#endif
             smokeTest.WithReference(api).WaitFor(api).WithExplicitStart();
-            builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings);
+            builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings, external);
             return;
         }
 
@@ -154,7 +156,7 @@ internal static class Compute
         [
             new(apiIdentity, AppRuntimeRole.Name),
             new(workerIdentity, AppRuntimeRole.Name),
-            .. builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings),
+            .. builder.AddJobs(jobs, profile, dependencies, migrations, sharedSettings, external),
         ];
         for (var i = 0; i < principals.Count; i++)
         {
@@ -204,12 +206,6 @@ internal static class Compute
         {
             app.WithReference(appConfiguration)
                 .WithRoleAssignments(appConfiguration, AppConfigurationBuiltInRole.AppConfigurationDataReader);
-        }
-
-        if (stores.KeyVault is { } keyVault)
-        {
-            app.WithReference(keyVault)
-                .WithRoleAssignments(keyVault, KeyVaultBuiltInRole.KeyVaultSecretsUser);
         }
 
         return app;

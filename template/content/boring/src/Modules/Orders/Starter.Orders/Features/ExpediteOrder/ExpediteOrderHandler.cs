@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Starter.Modularity;
 using Starter.Orders.Domain;
 using Starter.Orders.Domain.Events;
@@ -13,28 +12,20 @@ internal union ExpediteOrderResult(VersionedOrder, NotFoundError, ConflictError,
 
 internal sealed class ExpediteOrderHandler(OrdersDbContext db, TimeProvider clock)
 {
-    public async Task<ExpediteOrderResult> HandleAsync(ExpediteOrder command, CancellationToken cancellationToken)
-    {
-        var id = command.OrderId.ToString();
-        var order = await db.Orders.SingleOrDefaultAsync(o => o.Id == new OrderId(command.OrderId), cancellationToken);
-        if (order is null)
+    public async Task<ExpediteOrderResult> HandleAsync(ExpediteOrder command, CancellationToken cancellationToken) =>
+        await db.LoadForChangeAsync(new OrderId(command.OrderId), command.IfMatch, cancellationToken) switch
         {
-            return new NotFoundError("order", id);
-        }
+            Order order => await ExpediteAsync(order, cancellationToken),
+            NotFoundError missing => missing,
+            PreconditionFailedError stale => stale,
+        };
 
-        if (!command.IfMatch.Matches(order))
+    private async Task<ExpediteOrderResult> ExpediteAsync(Order order, CancellationToken cancellationToken) =>
+        order.Expedite(clock.GetUtcNow()) switch
         {
-            return new PreconditionFailedError("order", id);
-        }
-
-        db.UseExpectedVersion(order, command.IfMatch);
-
-        return order.Expedite(clock.GetUtcNow()) switch
-        {
-            OrderExpedited => await db.TrySaveChangesAsync("order", id, cancellationToken) is { } stale
+            OrderExpedited => await db.TrySaveChangesAsync("order", order.Id.ToString(), cancellationToken) is { } stale
                 ? stale
                 : VersionedOrder.From(order),
             ConflictError conflict => conflict,
         };
-    }
 }

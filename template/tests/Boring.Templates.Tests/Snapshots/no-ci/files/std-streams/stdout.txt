@@ -1,3 +1,1 @@
 The template "Boring .NET Starter" was created successfully.
-
-Processing post-creation actions...

@@ -68,6 +68,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - **Cleanup**: scheduled job deletes sent rows older than 7 days.
 
 ## Service Bus topology
+- Each module exposes its existing topic name as a constant in Contracts so consumers need no dependency on the publisher's persistence implementation (phase 7i).
 - **One topic per module**: `orders`, `billing`, … The module is the only publisher to its topic.
 - **One subscription per consuming module**: `orders/billing`, `orders/shipping`. A module's own subscription (`orders/orders`) carries its internal async work, so there is no separate queue type to manage.
 - Each subscription uses the SQL filter `sys.Label IN (<subjects of the declared handlers>) AND (DeliverTo IS NULL OR DeliverTo = '<subscription name>')`. `sys.Label` is the broker SQL name for `ServiceBusMessage.Subject`. `DeliverTo` addresses a targeted copy (a replay or a delayed redelivery) to one subscription. [Microsoft Learn](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-filter-examples#filter-on-system-properties)

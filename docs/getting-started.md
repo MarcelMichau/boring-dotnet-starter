@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - The .NET 11 SDK
-- Docker, or another OCI runtime, for the Azure SQL Database container and the Service Bus emulator (x64 or ARM64)
+- An [Aspire container runtime](https://aspire.dev/get-started/prerequisites/) for SQL and Service Bus. Windows supports WSLc. Use `aspire doctor` and `$env:ASPIRE_CONTAINER_RUNTIME = 'wslc'` in PowerShell to select it explicitly. Inside WSL use Docker Engine or another supported Linux runtime.
 - For Azure: an Azure subscription and the Azure CLI (`az login`)
 - For GitHub setup: the GitHub CLI (`gh auth login`)
 

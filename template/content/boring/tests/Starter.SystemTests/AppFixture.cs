@@ -9,7 +9,7 @@ using Starter.Testing;
 namespace Starter.SystemTests;
 
 [TestClass]
-public static class AppFixture
+public static partial class AppFixture
 {
     private static DistributedApplication? s_app;
 
@@ -19,7 +19,15 @@ public static class AppFixture
     public static async Task StartAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        s_app = await StartupDiagnostics.StartWithOneRetryAsync("The AppHost", _ => StartOnceAsync(context.CancellationToken));
+        try
+        {
+            s_app = await StartupDiagnostics.StartWithOneRetryAsync("The AppHost", _ => StartOnceAsync(context.CancellationToken));
+        }
+        catch
+        {
+            await StopStubsAsync();
+            throw;
+        }
     }
 
     private static async Task<DistributedApplication> StartOnceAsync(CancellationToken cancellationToken)
@@ -28,6 +36,8 @@ public static class AppFixture
         timeout.CancelAfter(TimeSpan.FromMinutes(10));   // first run pulls SQL Server and the emulator
 
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<ApplicationHost>(timeout.Token);
+        await StopStubsAsync();
+        await ReplaceExternalServicesAsync(builder, timeout.Token);
         foreach (var container in builder.Resources.OfType<ContainerResource>())
         {
             // Fresh state per run, and no clash with a developer's local data volumes.
@@ -76,10 +86,17 @@ public static class AppFixture
     [AssemblyCleanup]
     public static async Task StopAsync()
     {
-        if (s_app is not null)
+        try
         {
-            await s_app.DisposeAsync();
-            s_app = null;
+            if (s_app is not null)
+            {
+                await s_app.DisposeAsync();
+                s_app = null;
+            }
+        }
+        finally
+        {
+            await StopStubsAsync();
         }
     }
 

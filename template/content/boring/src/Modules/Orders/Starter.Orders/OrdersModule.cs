@@ -38,11 +38,11 @@ public sealed class OrdersModule : IModule
     public string Name => OrdersDbContext.Schema;
 
     public MessagingDescription Messaging { get; } = new(
-        Topic: OrdersDbContext.Schema,
+        Topic: OrdersTopic.Name,
         Publications: [PublishedIntegrationEvent.For(OrdersIntegrationEventsJsonContext.Default.OrderPlacedV1)],
         Subscriptions:
         [
-            new SubscriptionDescription(Topic: OrdersDbContext.Schema, Name: OrdersDbContext.Schema,
+            new SubscriptionDescription(Topic: OrdersTopic.Name, Name: OrdersDbContext.Schema,
                 Consumers: [IntegrationEventConsumer.For<OrderPlacedV1, OrderPlacedConsumer, OrdersDbContext>()]),
         ]);
 

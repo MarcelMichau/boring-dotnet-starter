@@ -3,6 +3,7 @@ using Acme.Shop.Modularity;
 using Acme.Shop.Modularity.Jobs;
 using Acme.Shop.Modules;
 using Acme.Shop.SharedKernel;
+using Acme.Shop.Platform;
 using Acme.Shop.Platform.Jobs;
 
 namespace Acme.Shop.Worker.Jobs;
@@ -42,9 +43,11 @@ internal static class WorkerJobs
     {
         var builder = Host.CreateApplicationBuilder(args);
         builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
+        builder.AddExternalSecrets(builder.Environment.IsDevelopment());
         builder.AddServiceDefaults();
         if (registration.ModuleName is not null)
         {
+            builder.AddApplicationCache();
             builder.Services.AddCurrentActor();
             builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
         }

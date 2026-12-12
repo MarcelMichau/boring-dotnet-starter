@@ -12,6 +12,7 @@ NuGet.config
 README.md
 aspire.config.json
 docs/data-handling.md
+docs/external-services.md
 docs/runbooks.md
 global.json
 openapi/v1.json
@@ -49,6 +50,7 @@ src/BuildingBlocks/Acme.Shop.Modularity/Audit/AuditTrail.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Concurrency.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Configuration/RuntimeOptions.cs
 src/BuildingBlocks/Acme.Shop.Modularity/CurrentActor.cs
+src/BuildingBlocks/Acme.Shop.Modularity/ExternalHttpService.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Features/FeatureFlags.cs
 src/BuildingBlocks/Acme.Shop.Modularity/IModule.cs
 src/BuildingBlocks/Acme.Shop.Modularity/Idempotency/IdempotencyEndpoints.cs
@@ -65,6 +67,7 @@ src/BuildingBlocks/Acme.Shop.Platform/ApiDocs.cs
 src/BuildingBlocks/Acme.Shop.Platform/ApiOptions.cs
 src/BuildingBlocks/Acme.Shop.Platform/ApiPlatform.cs
 src/BuildingBlocks/Acme.Shop.Platform/Caching.cs
+src/BuildingBlocks/Acme.Shop.Platform/ExternalServices.cs
 src/BuildingBlocks/Acme.Shop.Platform/Features/FeatureFlagHosting.cs
 src/BuildingBlocks/Acme.Shop.Platform/Idempotency/IdempotencyCleanup.cs
 src/BuildingBlocks/Acme.Shop.Platform/Idempotency/Migrations/20261202150046_InitialPlatform.Designer.cs
@@ -107,6 +110,7 @@ src/Hosts/Acme.Shop.AppHost/Infrastructure/Compute.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Configuration.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Dashboards/overview.json
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Data.cs
+src/Hosts/Acme.Shop.AppHost/Infrastructure/ExternalReferences.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Identity.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Jobs.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Messaging.cs
@@ -128,6 +132,7 @@ src/Hosts/Acme.Shop.MigrationService/appsettings.json
 src/Hosts/Acme.Shop.ServiceDefaults/Acme.Shop.ServiceDefaults.csproj
 src/Hosts/Acme.Shop.ServiceDefaults/AppConfiguration.cs
 src/Hosts/Acme.Shop.ServiceDefaults/Extensions.cs
+src/Hosts/Acme.Shop.ServiceDefaults/ExternalSecrets.cs
 src/Hosts/Acme.Shop.ServiceDefaults/SharedSettings.cs
 src/Hosts/Acme.Shop.Worker/Acme.Shop.Worker.csproj
 src/Hosts/Acme.Shop.Worker/Jobs/WorkerJobs.cs
@@ -147,6 +152,7 @@ templates/module/src/Modules/ModuleName/.boring-module.json
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/Acme.Shop.ModuleName.Contracts.csproj
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNamePermissions.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNameRoles.cs
+templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName.Contracts/ModuleNameTopic.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Acme.Shop.ModuleName.csproj
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Domain/Events/ModuleNameItemCreated.cs
 templates/module/src/Modules/ModuleName/Acme.Shop.ModuleName/Domain/ModuleNameItem.cs
@@ -189,6 +195,7 @@ tests/Acme.Shop.ArchitectureTests/SolutionAssemblies.cs
 tests/Acme.Shop.ArchitectureTests/TestHosts.cs
 tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs
+tests/Acme.Shop.BuildingBlocks.Tests/ExternalHttpTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/IntegrationEventCompositionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/JobCompositionTests.cs
 tests/Acme.Shop.BuildingBlocks.Tests/MessagingOptionsTests.cs
@@ -206,6 +213,7 @@ tests/Acme.Shop.ContractTests/OpenApiTests.cs
 tests/Acme.Shop.ContractTests/Snapshots.cs
 tests/Acme.Shop.SystemTests/Acme.Shop.SystemTests.csproj
 tests/Acme.Shop.SystemTests/AppFixture.cs
+tests/Acme.Shop.SystemTests/ExternalServices.cs
 tests/Acme.Shop.SystemTests/PlatformTests.cs
 tests/Acme.Shop.TestAppHost/Acme.Shop.TestAppHost.csproj
 tests/Acme.Shop.TestAppHost/TestAppHost.cs

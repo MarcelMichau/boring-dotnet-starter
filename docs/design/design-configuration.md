@@ -24,7 +24,7 @@ Scope: where settings, secrets and feature flags live in each environment, how t
 Three questions place a setting: **who knows the value**, **who changes it**, and **how fast a change must take effect**. Whether the value differs between environments doesn't decide anything. Every location already handles that: per-environment files, per-profile AppHost wiring, and one App Configuration store per environment.
 
 Take the first answer that applies:
-1. **Is it a secret?** → **Key Vault**. Never files, environment variables or App Configuration values.
+1. **Is it a secret?** → **Key Vault**. Never repository files, environment variables or App Configuration values. Development-only provider keys may use the dedicated user-secrets store below.
 2. **Is the value only known once the infrastructure exists** (endpoints, connection info, client IDs, managed identity IDs)? → **Wiring**: environment variables injected by the AppHost. Nobody types these values; the AppHost passes along what provisioning produced.
 3. **Must someone outside the code change it, effective without a deploy?** → **App Configuration, people-owned.** Use a **feature flag** for on/off, rollout or targeting. Use a **runtime setting** for a value an operator tunes, such as notification recipients or a throttle during an incident (see "Runtime settings"). If business users should manage it through the product, it's **module data** (an admin endpoint, audited), not configuration.
 4. **Otherwise the code owns it and it changes through a PR.** If one host reads it → **host setting** in that host's `appsettings.json` + `appsettings.{Environment}.json`. If more than one host reads it → **shared setting** in the AppHost's `SharedSettings` section, which the AppHost forwards to every app and job.
@@ -201,7 +201,13 @@ builder.Services
 
 **Personal data:** prefer team mailboxes and distribution lists to personal addresses. Runtime values that hold personal data are redacted in logs like other classified data.
 
+## External services (phase 7i)
+
+AppHost owns `ExternalServices:<name>:Url` in its appsettings file. It is an HTTPS origin for Aspire discovery. Business settings continue to follow the host/shared split. API, Worker and job references are independent. The public service name and origin contain no credentials.
+
 ## Secrets (when needed)
+- For `RequiresSecrets`, only the consuming resources receive the vault reference and Secrets User role. The configuration provider reads at startup. A revision restart is required on rotation. Vault-wide permission covers all secrets, so use separate vaults for isolation.
+- Development permits a dedicated unencrypted user-secrets store on ServiceDefaults for local provider keys. This keeps them separate from the API's token signing material. Tests use synthetic settings and disable this source.
 - None in the template — Azure dependencies use managed identity; Entra apps have no client secrets.
 - When a third-party secret appears: Key Vault, loaded with Aspire's `AddAzureKeyVaultSecrets`, bound to options. Never in `appsettings*.json` (the AppHost's shared settings included), App Configuration plain values, or GitHub secrets for runtime use.
 

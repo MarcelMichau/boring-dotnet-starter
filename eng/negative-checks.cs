@@ -150,12 +150,23 @@ static class Checks
                     var probed = Files.InsertAfter(text, line => line.StartsWith("        GetOrderAuditEndpoint.Map(orders);", StringComparison.Ordinal),
                         "        orders.MapGet(\"/probe\", () => \"no permission\");",
                         "        orders.MapPost(\"/probe\", () => \"no idempotency key\").RequirePermission(OrdersPermissions.Write);",
-                        "        orders.MapPost(\"/{id:guid}/probe\", (Guid id) => \"no if-match\").RequirePermission(OrdersPermissions.Write);");
-                    return Text.Lines(probed).Contains($"using {ns}.Modularity;")
-                        ? probed
-                        : $"using {ns}.Modularity;{Files.NewLine(probed)}{probed}";
+                        "        orders.MapPost(\"/{id:guid}/probe\", (Guid id) => \"no if-match\").RequirePermission(OrdersPermissions.Write);",
+                        "        orders.MapPost(\"/{orderId:guid}/lines\", (Guid orderId) => \"key alone\").RequireIdempotencyKey().RequirePermission(OrdersPermissions.Write);");
+                    foreach (var import in new[] { $"using {ns}.Modularity;", $"using {ns}.Modularity.Idempotency;" })
+                    {
+                        if (!Text.Lines(probed).Contains(import))
+                        {
+                            probed = $"{import}{Files.NewLine(probed)}{probed}";
+                        }
+                    }
+                    return probed;
                 });
-                Text.Show(ArchitectureTests(), @"^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:", 8);
+                var failures = ArchitectureTests();
+                if (!failures.Contains("/{orderId:guid}/lines changes an existing resource without .RequireIfMatch()"))
+                {
+                    throw new InvalidOperationException("Expected the nested POST to require the parent's If-Match header.");
+                }
+                Text.Show(failures, @"^failed (Endpoints_|CreateEndpoints|StateChanges)|declares no permission|without \.Require|total:|failed:", 10);
             }
 
             Console.WriteLine("### 7b. An audit endpoint without a user role (rule 12), then a user role the module doesn't declare (rule 12a)");

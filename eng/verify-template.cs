@@ -159,7 +159,7 @@ static class Verify
 
         Shell.Quiet("git", ["init", "-q"]);
         Shell.Quiet("git", ["add", "-A"]);
-        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "-qm", "generated"]);
+        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "--no-gpg-sign", "-qm", "generated"]);
         Console.WriteLine($"--- leftover 'Starter' tokens: {LeftoverTokens(".")}");
         var tracked = Text.Lines(Shell.Capture("git", ["ls-files"]).Output);
         Console.WriteLine($"--- files: {tracked.Length}; workflows files: {tracked.Count(file => file.Contains("Workflows", StringComparison.Ordinal))}");
@@ -167,6 +167,11 @@ static class Verify
         if (modules.Length > 0)
         {
             AddModules(name, modules);
+        }
+
+        if (name == "modules")
+        {
+            ReplaceUnappliedExample();
         }
 
         var build = Must("build.log", "dotnet", ["build", $"{Name}.slnx", "-warnaserror", "-v", "q"], Errors(" error | warning "));
@@ -314,6 +319,30 @@ static class Verify
         Console.WriteLine($"Listed {module} in ModuleCatalog.All");
     }
 
+    static void ReplaceUnappliedExample()
+    {
+        var project = $"src/Modules/Billing/{Name}.Billing";
+        var migrations = $"{project}/Persistence/Migrations";
+        Must("ef-tools.log", "dotnet", ["scripts/restore-tools.cs"], Tail(12));
+        Must("ef-remove.log", "dotnet", ["ef", "migrations", "remove", "--offline", "-p", project, "-c", "BillingDbContext"], Tail(20));
+        if (File.ReadAllText($"{migrations}/BillingDbContextModelSnapshot.cs").Contains("BillingItem"))
+        {
+            throw new CaseFailure("Removing the unapplied example left the item in the snapshot.");
+        }
+
+        Files.Edit($"{project}/Persistence/Configurations/BillingItemConfiguration.cs",
+            source => Files.Replace(source, "ToTable(\"Items\")", "ToTable(\"Replacements\")"));
+        Must("ef-add.log", "dotnet", ["ef", "migrations", "add", "Replacement", "-p", project, "-o", "Persistence/Migrations"], Tail(20));
+        var replacement = File.ReadAllText(Directory.GetFiles(migrations, "*_Replacement.cs").Single());
+        if (!replacement.Contains("CreateTable(") || !replacement.Contains("\"Replacements\"") || replacement.Contains("\"Items\""))
+        {
+            throw new CaseFailure("Expected a fresh replacement table without a reference to the removed Items table.");
+        }
+
+        Must("ef-check.log", "dotnet", ["ef", "migrations", "has-pending-model-changes", "-p", project], Tail(20));
+        Console.WriteLine("--- removed the unapplied example and scaffolded a replacement for the fresh SQL tests");
+    }
+
     static void AddBillingConsumer()
     {
         var billing = $"src/Modules/Billing/{Name}.Billing";
@@ -323,9 +352,28 @@ static class Verify
         Directory.CreateDirectory($"{billing}/IntegrationEvents");
         File.Copy(Path.Combine(fixture, "RecordPlacedOrder.cs"), $"{billing}/IntegrationEvents/RecordPlacedOrder.cs", overwrite: true);
         File.Copy(Path.Combine(fixture, "OrderMessagingTests.Billing.cs"), $"tests/{Name}.SystemTests/OrderMessagingTests.Billing.cs", overwrite: true);
+        File.Copy(Path.Combine(fixture, "BillingRates.cs"), $"{billing}/BillingRates.cs");
+        var tests = $"tests/Modules/Billing/{Name}.Billing.IntegrationTests";
+        File.Copy(Path.Combine(fixture, "BillingTests.cs"), $"{tests}/BillingTests.cs");
+        Files.Edit($"{tests}/BillingApi.cs", source => Files.Replace(
+            Files.Replace(source, "public static ApiFactory Api", $"internal static ModuleApiFixture Fixture => s_fixture;{Files.NewLine(source)}    public static ApiFactory Api"),
+            "(context.CancellationToken);", "(context.CancellationToken, settings => new BillingFactory(settings));"));
+        Files.Edit($"src/Hosts/{Name}.AppHost/appsettings.json", source =>
+        {
+            var settings = JsonNode.Parse(source)!.AsObject();
+            settings["ExternalServices"] = new JsonObject
+            {
+                ["rates"] = new JsonObject { ["Url"] = "https://rates.example.invalid" },
+                ["labels"] = new JsonObject { ["Url"] = "https://labels.example.invalid" },
+            };
+            return settings.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        });
         var module = $"{billing}/BillingModule.cs";
         Files.Edit(module, source =>
         {
+            source = Files.Replace(source, "sealed class BillingModule", "sealed partial class BillingModule");
+            source = Files.InsertAfter(source, line => line.Contains("var module = api.MapGroup("), "        MapRates(module);");
+            source = Files.Replace(source, "        AddCore(builder);", "        AddCore(builder);" + Files.NewLine(source) + "        AddRates(builder);", firstOnly: true);
             const string declaration = "Subscriptions: []";
             if (Regex.Count(source, Regex.Escape(declaration)) != 1)
             {
@@ -333,11 +381,11 @@ static class Verify
             }
 
             var newline = Files.NewLine(source);
-            return string.Join(newline, $"using {Name}.Billing.IntegrationEvents;", $"using {Name}.Orders.Contracts.IntegrationEvents;", "")
+            return string.Join(newline, $"using {Name}.Billing.IntegrationEvents;", $"using {Name}.Orders.Contracts;", $"using {Name}.Orders.Contracts.IntegrationEvents;", "")
                 + source.Replace(declaration, string.Join(newline,
                     "Subscriptions:",
                     "        [",
-                    "            new SubscriptionDescription(Topic: \"orders\", Name: \"billing\",",
+                    "            new SubscriptionDescription(Topic: OrdersTopic.Name, Name: BillingTopic.Name,",
                     "                Consumers: [IntegrationEventConsumer.For<OrderPlacedV1, RecordPlacedOrder, BillingDbContext>()]),",
                     "        ]"));
         });
@@ -416,6 +464,42 @@ static class Verify
         }
     }
 
+    static void CheckExternalReferences(string root)
+    {
+        var hasRates = File.Exists($"src/Modules/Billing/{Name}.Billing/BillingRates.cs");
+        var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
+        var expected = hasRates ? new[] { "api", "refresh-rates" } : [];
+        var grants = Directory.GetDirectories(root, "*-roles-kv")
+            .Select(path => Path.GetFileName(path)[..^"-roles-kv".Length]).Order(StringComparer.Ordinal);
+        if (!grants.SequenceEqual(expected))
+        {
+            throw new CaseFailure($"Unexpected Key Vault grants in {root}: {string.Join(", ", grants)}");
+        }
+
+        foreach (var path in Directory.EnumerateFiles(root, "*.bicep", SearchOption.AllDirectories))
+        {
+            var resource = Path.GetFileNameWithoutExtension(path);
+            var bicep = File.ReadAllText(path);
+            var caller = expected.Contains(resource);
+            if (bicep.Contains("services__rates__https__0") != caller
+                || bicep.Contains("services__labels__https__0") != (hasRates && resource == "api")
+                || bicep.Contains("ConnectionStrings__kv") != caller
+                || bicep.Contains("ExternalSecrets__Enabled") != caller)
+            {
+                throw new CaseFailure($"Unexpected external wiring in {path}");
+            }
+        }
+
+        foreach (var name in expected)
+        {
+            var symbol = name.Replace('-', '_');
+            if (!Regex.IsMatch(main, $@"module {symbol}_roles_kv [^}}]+principalId: {symbol}_identity\.outputs\.principalId"))
+            {
+                throw new CaseFailure($"Missing Key Vault role for {name} in {root}");
+            }
+        }
+    }
+
     static void CheckInfrastructure()
     {
         var client = Directory.Exists("src/Modules/Orders")
@@ -431,6 +515,7 @@ static class Verify
                 ["aspire", "publish", "--environment", environment, "--output-path", $"artifacts/publish/{environment}", "--non-interactive"],
                 Tail(20), environment == "prod" ? client : null);
             CheckSqlOwner($"artifacts/publish/{environment}");
+            CheckExternalReferences($"artifacts/publish/{environment}");
         }
 
         if (client.Count > 0)

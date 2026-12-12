@@ -3,6 +3,7 @@ using Starter.Modularity;
 using Starter.Modularity.Jobs;
 using Starter.Modules;
 using Starter.SharedKernel;
+using Starter.Platform;
 using Starter.Platform.Jobs;
 
 namespace Starter.Worker.Jobs;
@@ -42,9 +43,11 @@ internal static class WorkerJobs
     {
         var builder = Host.CreateApplicationBuilder(args);
         builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
+        builder.AddExternalSecrets(builder.Environment.IsDevelopment());
         builder.AddServiceDefaults();
         if (registration.ModuleName is not null)
         {
+            builder.AddApplicationCache();
             builder.Services.AddCurrentActor();
             builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);
         }

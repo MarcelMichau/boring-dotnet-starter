@@ -137,6 +137,8 @@ Starter.AppHost/
   - The handler applies the client's version as the original concurrency value; `DbUpdateConcurrencyException` → `PreconditionFailedError` union case → 412.
 - Architecture test: every non-GET endpoint with an `{id}` route parameter declares `.RequireIfMatch()`.
 
+Nested commands such as `POST /quotes/{id}/lines` change the existing aggregate. The route rule recognizes `id` case-insensitively and the `Id` suffix. A create replay key cannot replace the parent ETag.
+
 ## Errors (ProblemDetails everywhere)
 | Status | Source |
 |---|---|
@@ -149,6 +151,7 @@ Starter.AppHost/
 | 428 | Missing `If-Match` |
 | 429 | Rate limit, with `Retry-After` |
 | 500 | Unexpected exception — no internals in the response |
+| 503 | `UnavailableError` for an expected temporary outage, with optional positive `Retry-After` in whole seconds. Release any idempotency claim. |
 | 504 | Request timeout |
 
 - Every ProblemDetails carries `traceId` and, for known errors, a stable `code` (e.g. `orders.already-shipped`).

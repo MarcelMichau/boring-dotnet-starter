@@ -52,6 +52,20 @@ public sealed class FeatureFlagTests
     }
 
     [TestMethod]
+    public async Task ExpediteOrder_StaleETagOnCancelledOrder_Returns412BeforeCheckingOrderStatus()
+    {
+        await using var api = WithFlag(new() { [$"{Flag}:enabled"] = "true" });
+        using var client = api.CreateUserClient(OrdersPermissions.Write);
+        var (order, etag) = await PlaceAsync(client);
+        using var cancelled = await client.CancelAsync(order.Id, etag, ct: Ct);
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, cancelled);
+
+        using var response = await ExpediteAsync(client, order.Id, etag);
+
+        await HttpAssert.ProblemAsync(HttpStatusCode.PreconditionFailed, "order.precondition-failed", response);
+    }
+
+    [TestMethod]
     public async Task ExpediteOrder_FlagOnWithoutIfMatch_Returns428()
     {
         await using var api = WithFlag(new() { [$"{Flag}:enabled"] = "true" });

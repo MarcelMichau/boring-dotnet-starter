@@ -72,6 +72,8 @@ public void Cancel_WhenShipped_ReturnsConflict()
 - Outbox: expected `OutboxMessages` row (subject, ordering key, `InitiatedBy`, payload) written in the same transaction as the change.
 - **Consumers**: integration event handlers invoked through the real dispatcher with a fabricated message (no Service Bus) → state change + inbox row + audit entry with `OnBehalfOfId`; same message twice → handled once.
 
+The module fixture accepts a custom API factory for handwritten doubles. Its consumer registry uses real catalog publications with unrelated subscriptions removed. The authorization matrix accepts per-endpoint route samples. Dev and Prod startup validation covers every composed job and resolves module jobs in scope.
+
 ## Layer 3 — System tests (`Starter.SystemTests`)
 Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: the Azure SQL Database container, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
 
@@ -86,6 +88,8 @@ Few (≈10–20), each a business flow across processes:
 - One trace spans API → outbox → consumer (in-memory exporter).
 
 Waits use Aspire's resource-state notifications and polling with timeouts — never fixed sleeps.
+
+Every declared external HTTP service must have a loopback handler in `AppFixture.ConfigureStubs`. AppHost tests replace provider addresses and disable the development provider-key source before starting processes. SQL and the broker remain real local dependencies.
 
 ## Layer 4 — Architecture tests (`Starter.ArchitectureTests`, ArchUnitNET)
 Structure rules (assembly/type dependencies, read from IL by ArchUnitNET):

@@ -2,7 +2,7 @@
 
 A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries and patterns first, Azure as the only target, Aspire wherever possible. One API + one Worker, structured as a modular monolith that scales to large, complex domains.
 
-**Current phase: building the template** (8-phase plan; phases 1–7 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features, `boring-module` and template CI; then phase 7b, the post-review simplifications, phase 7c, messaging robustness, phase 7d, authorization extension points, phase 7e, template provenance, phase 7f, small defaults and hooks, phase 7g, FSG refresh follow-ups, and [phase 7h, template simplifications](docs/build/phase-7h-template-simplifications.md); see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
+**Current phase: building the template** (8-phase plan; phases 1–7 are done: skeleton, Orders sample module, Azure AppHost, scripts and settings, CI/CD, remaining Azure features, `boring-module` and template CI; then phase 7b, the post-review simplifications, phase 7c, messaging robustness, phase 7d, authorization extension points, phase 7e, template provenance, phase 7f, small defaults and hooks, phase 7g, FSG refresh follow-ups, [phase 7h, template simplifications](docs/build/phase-7h-template-simplifications.md), and [phase 7i, Ridgeline follow-ups](docs/build/phase-7i-ridgeline.md); see `docs/build/`). Remaining spikes run before the phases that depend on them. See `docs/spikes/spike-plan.md`.
 
 ## Where things are
 - `docs/design/decisions.md` — the single summary of every decision, default and research finding. Start here.
@@ -31,4 +31,4 @@ A `dotnet new` template for a "boring" modern .NET solution: Microsoft libraries
 - .NET 11, C# 15 (unions for expected failures), minimal APIs, EF Core + Azure SQL (schema per module), Azure Service Bus (outbox/inbox), Durable Task Scheduler, Azure Container Apps (workload profiles, custom VNet), Entra ID (Microsoft.Identity.Web), Microsoft.FeatureManagement + App Configuration (flags, plus shared settings as per-deploy snapshots), Azure Monitor OpenTelemetry Distro, Asp.Versioning 10, Scalar, MSTest 4 + Microsoft.Testing.Platform + Aspire.Hosting.Testing, ArchUnitNET, PSRule for Azure, GitHub Actions + `aspire deploy`.
 
 ## Prerequisites on this workstation
-- .NET 11 SDK, Aspire CLI (latest), Docker (or another OCI runtime), Azure CLI (`az login`), GitHub CLI (`gh auth login`).
+- .NET 11 SDK, Aspire CLI (latest), an Aspire container runtime (WSLc is installed on Windows, select it with `$env:ASPIRE_CONTAINER_RUNTIME = 'wslc'`, or use Docker Engine inside WSL), Azure CLI (`az login`), GitHub CLI (`gh auth login`).

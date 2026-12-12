@@ -22,7 +22,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 |---|---|---|
 | Architecture | Modular monolith: one API and one Worker, two projects per module, cross-module references fail the build | Yes |
 | | Expected failures as C# 15 unions with exhaustive switches; no Result or mediator library | Yes |
-| | Orders sample module (`--sample-module`) | Yes |
+| | Orders sample module (`--sample-module`) | Yes, including [shared ETag checks for order changes](template/content/boring/src/Modules/Orders/Starter.Orders/Persistence/OrdersDbContext.cs) |
 | | One explicit module catalog (`ModuleCatalog.All`) that every host and the AppHost loop over | Yes |
 | | `boring-module` item template that adds a module with names baked in | Yes |
 | | Template provenance in every generated repo (`.boring.json`: template version, commit, name and switches) and every added module (`.boring-module.json`) | Yes |
@@ -36,7 +36,9 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | Data and messaging | Azure SQL through EF Core, one schema per module; migrations run as a job before new revisions go live | Yes |
 | | Azure Service Bus with a transactional outbox and inbox, one topic per module, opt-in ordering through sessions | Yes |
 | | Delayed redelivery of failing messages before they dead-letter, outbox rows checked when written, relay backoff | Yes |
-| | HybridCache in memory (a Redis L2 is a documented add-on) | Yes |
+| | HybridCache in memory for the API, Worker and module jobs (a Redis L2 is a documented add-on) | Yes |
+| | Module-declared HTTP dependencies, per-client resilience, expected 503s and loopback system test stubs | Yes |
+| | Key Vault references and read access for declared third-party secret consumers | Yes |
 | | Long-running workflows on Durable Task Scheduler (`--workflows`) | Yes |
 | | Scheduled and manual jobs: outbox and idempotency cleanup, dead-letter replay, audit retention and erasure | Yes |
 | | KEDA scaling of the Worker on Service Bus | Yes |

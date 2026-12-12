@@ -121,11 +121,11 @@ Starter.Orders.Contracts/
 ## Expected failures: C# 15 unions
 
 Conventions:
-- **Shared error cases** live in `Starter.SharedKernel` as sealed records: `NotFoundError`, `ConflictError`, `RuleBrokenError`, `ForbiddenError`, `PreconditionFailedError`. Module-specific error records are allowed inside the module.
+- **Shared error cases** live in `Starter.SharedKernel` as sealed records: `NotFoundError`, `ConflictError`, `RuleBrokenError`, `ForbiddenError`, `PreconditionFailedError`, `UnavailableError`. Module-specific error records are allowed inside the module.
 - **Domain methods** that can fail return a small union of the success fact and the error(s), e.g. `union CancelOutcome(OrderCancelled, ConflictError)`.
 - **Each handler declares its own result union** listing every outcome, e.g. `union CancelOrderResult(CancelledOrder, NotFoundError, ConflictError, PreconditionFailedError)`. The signature is the documentation.
 - **Endpoints switch exhaustively** on the result — no `_` / `var` catch-all arms. With warnings-as-errors, adding a case breaks the build at every unhandled switch.
-- **Error → HTTP mapping** is one `ToProblem()` extension per shared error type in `Starter.Modularity` (403, 404, 409, 412, 422 ProblemDetails), so status codes are consistent across modules.
+- **Error → HTTP mapping** is one `ToProblem()` extension per shared error type in `Starter.Modularity` (403, 404, 409, 412, 422, 503 ProblemDetails), so status codes are consistent across modules.
 - **Exceptions** remain for the truly unexpected (infrastructure failures, bugs); `IExceptionHandler` turns them into 500 ProblemDetails.
 - Never return `default` for a union: a default union holds `null` and a switch on it throws `SwitchExpressionException`.
 
@@ -177,6 +177,7 @@ See `design-messaging.md`. In short: domain events stay inside a module and tran
 ## Hosts
 - **Api**: one versioned route group `/v{version}`; each module maps its endpoints into it (`/v1/orders`). Registration is explicit — one line per module in `ModuleCatalog.All`, no assembly scanning. Writes outbox rows only; no Service Bus access. See `design-api-pipeline.md`.
 - **Worker**: default mode is long-running (Service Bus processors, outbox relay, Durable Task worker, feature-flag refresh). Started as `job <name>` it runs one job and exits (scheduled jobs, `dlq-replay`, `smoke-test`, `audit-retention`, `audit-erase`).
+- **External HTTP services** (phase 7i). `IModule.ExternalServices` names each dependency and its API, Worker and secret requirements. `JobDescription.For` accepts names from its module independently of `JobAccess`. Only the AppHost creates Aspire resources. Module job hosts register the application cache. Typed clients and outage policy belong to the module.
 - **Jobs**: the AppHost declares one Container Apps Job per job, all from the Worker project — `PublishAsScheduledAzureContainerAppJob` for cron jobs (cron in UTC), `PublishAsAzureContainerAppJob` (manual trigger) for `dlq-replay` and `audit-erase`. `smoke-test` is one scheduled job that the deploy workflow also starts on demand (S16). Each module declares its jobs through `IModule.Jobs`, using `JobDescription.For<TJob>` to bind the name, schedule, and access to the implementation and its startup dependencies. AppHost and Worker compose the same catalog, including platform jobs, and reject duplicate names before provisioning or running a job. Worker registers only the selected job. The MigrationService deploy gate uses its own job.
 
 ## AppHost

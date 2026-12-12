@@ -10,6 +10,22 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Phase 7i — Ridgeline trial follow-ups
+
+- **Breaking for projects relying on implicit vault grants.** API and Worker lose unconditional Key Vault read access.
+  **Migration** — declare each provider with `RequiresSecrets: true` and its callers before updating AppHost.
+  Include the service name in each consuming job. Check published role assignments, remove obsolete grants,
+  rerun bootstrap for new roles and populate the vault over the private network before enabling required keys.
+  Give ServiceDefaults a unique user-secrets ID per solution. Keep the API's signing ID separate.
+- Copy the HTTP helper and job cache wiring. Replace named `-standard` option overrides with
+  `ConfigureStandardBudget`. A default handler installed globally can share one pipeline across clients.
+  Update central references and regenerate package locks. Review the smoke job's now-effective longer deadline.
+- Add Contracts topic constants with existing values, preserving deployed topics and schemas. Bring over the
+  fixture overloads, startup tests, loopback stubs and optional 503 mapping. Supply synthetic settings for tests.
+  No shipped migrations change. See the [generated guide](template/content/boring/docs/external-services.md).
+- The Orders sample shares `OrdersDbContext.LoadForChangeAsync` between Cancel and Expedite.
+  Existing projects can adopt the pattern locally. No API or database changes are required.
+
 ### Scripts on .NET
 
 - The generated repository's Bash scripts are now .NET file-based apps, like `scripts/bootstrap.cs`.
