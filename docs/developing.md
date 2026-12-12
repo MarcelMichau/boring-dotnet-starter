@@ -42,7 +42,7 @@ Run the [InspectCode command in the template README](../template/content/boring/
 
 Keep source free of prose comments. Record durable rationale in [ADRs](adr/) and track implementation fixes in issues. The repository's [delete-comment skill](../.agents/skills/delete-comment/SKILL.md) describes the review.
 
-Run `dotnet eng/comment-lint/check.cs` from anywhere in the repository; it needs only the .NET SDK. The check scans source, scripts, configuration, workflows, and checked-in snapshots. It skips `spikes/`, which holds throwaway code. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `dotnet eng/comment-lint/check.cs -- --prune` to remove their entries.
+Run `dotnet eng/comment-lint/check.cs` from anywhere in the repository; it needs only the .NET SDK. The check scans source, scripts, configuration, workflows, and checked-in snapshots. It skips `spikes/`, which holds throwaway code, and `.codegraph/`, which the CodeGraph tool writes. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `dotnet eng/comment-lint/check.cs -- --prune` to remove their entries.
 
 ## Design changes
 

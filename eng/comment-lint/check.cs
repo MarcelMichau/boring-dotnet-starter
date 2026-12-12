@@ -163,7 +163,8 @@ static class Sources
         }
 
         var paths = listed.StandardOutput.Split('\0')
-            .Where(path => path.Length > 0 && !path.StartsWith("spikes/", StringComparison.Ordinal) && File.Exists(path))
+            .Where(path => path.Length > 0 && !path.StartsWith("spikes/", StringComparison.Ordinal)
+                && !path.StartsWith(".codegraph/", StringComparison.Ordinal) && File.Exists(path))
             .Distinct()
             .Where(path => Kind(path) is not null)
             .Order(StringComparer.Ordinal);
