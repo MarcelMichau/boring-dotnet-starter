@@ -14,8 +14,8 @@ Agents working in this repository follow [AGENTS.md](../AGENTS.md); the rules th
 | `docs/build/` | One note per build phase: what landed, choices made inside the design, and deferred work. |
 | `docs/spikes/` | The spike plan and one result file per spike. |
 | `spikes/` | Throwaway code for each spike. |
-| `eng/` | Verification scripts. |
-| `.github/workflows/template-ci.yml` | Template CI runs snapshot tests, ReSharper InspectCode, and `eng/verify-template.sh` for each case with PSRule and actionlint. |
+| `eng/` | Verification tools, written as .NET [file-based apps](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps). Code they share is in `eng/shared/`. |
+| `.github/workflows/template-ci.yml` | Template CI runs snapshot tests, ReSharper InspectCode, and `eng/verify-template.cs` for each case with PSRule and actionlint. |
 
 ## Working on the template
 
@@ -25,14 +25,14 @@ The module template under `templates/module/` isn't in the solution. Its `Module
 
 Before committing, run:
 
-- `eng/verify-template.sh [case ...]`. It packs and installs the template, then creates every switch combination. Each one must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
-  - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed catalog line with `eng/register-module.py`. They then run everything again and check that a missing catalog line fails the architecture tests.
+- `dotnet eng/verify-template.cs -- [case ...]`. It packs and installs the template, then creates every switch combination. Each one must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+  - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed catalog line the way a person would. They then run everything again and check that a missing catalog line fails the architecture tests.
   - The `orders-modules` case adds a Billing subscription and handler for `OrderPlacedV1` using the Orders Contracts project. Its system test checks delivery through the Service Bus emulator and verifies that replay creates only one Billing item.
   - It works in `~/.cache/boring-verify`, or `VERIFY_DIR` if set (outside the repository, on disk rather than a tmpfs). Each run deletes that folder first, so only the latest run stays on disk; a full run takes about 14 GB. Keep using the default rather than a fresh folder per run.
   - `VERIFY_INFRA=1` adds `aspire publish` for dev and prod, PSRule for Azure, and actionlint. These need pwsh with the PSRule modules, and actionlint or Docker.
   - Template CI runs one case per job.
 - `dotnet test --project template/tests/Boring.Templates.Tests`. It compares the generated file tree, and the files the switches shape, with `Snapshots/`. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.
-- `eng/negative-checks.sh template/content/boring Starter`. It breaks each guard rail in turn (architecture rules, analyzers, settings rules), checks that the build or tests fail, and then restores the tree. Run it against a generated solution by passing that solution's directory and name.
+- `dotnet eng/negative-checks.cs -- template/content/boring Starter`. It breaks each guard rail in turn (architecture rules, analyzers, settings rules), checks that the build or tests fail, and then restores the tree, even when it's interrupted. Run it against a generated solution by passing that solution's directory and name.
 
 ## Code quality
 
@@ -42,7 +42,7 @@ Run the [InspectCode command in the template README](../template/content/boring/
 
 Keep source free of prose comments. Record durable rationale in [ADRs](adr/) and track implementation fixes in issues. The repository's [delete-comment skill](../.agents/skills/delete-comment/SKILL.md) describes the review.
 
-Install the lint dependencies with `python -m pip install -r eng/comment-lint/requirements.txt` and run `python eng/comment-lint/check.py` at the repository root. The check scans source, scripts, configuration, workflows, and checked-in snapshots. It skips `spikes/`, which holds throwaway code. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `python eng/comment-lint/check.py --prune` to remove their entries.
+Run `dotnet eng/comment-lint/check.cs` from anywhere in the repository; it needs only the .NET SDK. The check scans source, scripts, configuration, workflows, and checked-in snapshots. It skips `spikes/`, which holds throwaway code, and `.codegraph/`, which the CodeGraph tool writes. Template directives, shebangs, generated-code markers and PSRule synopsis metadata have executable or tooling roles and are exempt. The baseline tracks individual comment text per file. After removing comments, run `dotnet eng/comment-lint/check.cs -- --prune` to remove their entries.
 
 ## Design changes
 

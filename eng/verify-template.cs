@@ -1,0 +1,484 @@
+#!/usr/bin/env -S dotnet --
+#:package System.CommandLine@3.0.1
+#:include shared/Shell.cs
+#:include shared/Files.cs
+
+using System.CommandLine;
+using System.IO.Compression;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+var cases = new Argument<string[]>("case")
+{
+    Description = $"Cases to verify. Default: all of them ({string.Join(", ", Verify.Cases.Keys)}).",
+    Arity = ArgumentArity.ZeroOrMore,
+};
+cases.AcceptOnlyFromAmong([.. Verify.Cases.Keys]);
+var command = new RootCommand("""
+    Packs, installs and instantiates the boring template for each case, then builds it with warnings as errors, tests it
+    and runs its scripts with --what-if. Works in VERIFY_DIR (default ~/.cache/boring-verify), replacing the last run.
+    VERIFY_INFRA=1 adds aspire publish, container images, PSRule and actionlint.
+    """) { cases };
+command.SetAction(parse => Verify.Run(parse.GetValue(cases) is { Length: > 0 } selected ? selected : [.. Verify.Cases.Keys]));
+return command.Parse(args).Invoke();
+
+sealed class CaseFailure(string message) : Exception(message);
+
+static class Verify
+{
+    const string Name = "Acme.Shop";
+
+    public static readonly Dictionary<string, string[]> Cases = new()
+    {
+        ["default"] = [],
+        ["no-sample"] = ["--sample-module", "false"],
+        ["no-workflows"] = ["--workflows", "false"],
+        ["no-ci"] = ["--ci", "none"],
+        ["minimal"] = ["--sample-module", "false", "--workflows", "false", "--ci", "none"],
+        ["skip-restore"] = ["--skip-restore"],
+        ["modules"] = ["--sample-module", "false"],
+        ["orders-modules"] = ["--workflows", "false"],
+    };
+
+    static readonly Dictionary<string, string[]> AddedModules = new()
+    {
+        ["modules"] = ["Billing:example", "Inventory"],
+        ["orders-modules"] = ["Billing:example"],
+    };
+
+    static readonly string Repository =
+        Path.GetFullPath(Path.Combine((string)AppContext.GetData("EntryPointFileDirectoryPath")!, ".."));
+
+    static string work = "";
+    static string version = "";
+
+    public static int Run(string[] selected)
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        work = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.GetEnvironmentVariable("VERIFY_DIR")
+            ?? Path.Combine(Environment.GetEnvironmentVariable("XDG_CACHE_HOME") ?? Path.Combine(home, ".cache"), "boring-verify")));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        bool Within(string path, string directory) =>
+            path.Equals(directory, comparison) || path.StartsWith(directory + Path.DirectorySeparatorChar, comparison);
+        if (work == Path.GetPathRoot(work)
+            || work.Equals(Path.TrimEndingDirectorySeparator(home), comparison) || Within(work, Repository))
+        {
+            Console.WriteLine($"VERIFY_DIR must be a dedicated directory outside the repository (got '{work}')");
+            return 2;
+        }
+
+        if (Within(Repository, work))
+        {
+            Console.WriteLine($"VERIFY_DIR must not contain the repository (got '{work}')");
+            return 2;
+        }
+
+        Environment.SetEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "1");
+        Environment.SetEnvironmentVariable("DOTNET_NOLOGO", "1");
+        Console.WriteLine($"=== work dir {work} (replacing any previous run)");
+        Files.DeleteDirectory(work);
+        Directory.CreateDirectory(work);
+
+        Console.WriteLine("=== pack");
+        version = $"0.1.0-verify.{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        var packages = Path.Combine(work, "pkg");
+        if (Shell.Run("dotnet", ["pack", Path.Combine(Repository, "template", "Boring.Templates.csproj"), "-o", packages, $"-p:PackageVersion={version}", "-v", "q"]) != 0)
+        {
+            return 1;
+        }
+
+        var package = Path.Combine(packages, $"Boring.Templates.{version}.nupkg");
+        Console.WriteLine("templates in the package:");
+        using (var archive = ZipFile.OpenRead(package))
+        {
+            Text.Print(archive.Entries.Select(entry => entry.FullName).Where(name => Regex.IsMatch(name, @"template\.config/(template|dotnetcli\.host)\.json")));
+        }
+
+        Console.WriteLine("=== install");
+        Shell.Quiet("dotnet", ["new", "uninstall", "Boring.Templates"]);
+        var (installed, installOutput) = Shell.Capture("dotnet", ["new", "install", package]);
+        Text.Print(Text.Grep(installOutput, "Success|boring|error"));
+        if (installed != 0)
+        {
+            return 1;
+        }
+
+        var failed = new List<string>();
+        foreach (var name in selected)
+        {
+            try
+            {
+                RunCase(name, Cases[name]);
+            }
+            catch (CaseFailure failure)
+            {
+                Console.WriteLine(failure.Message);
+                failed.Add(name);
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("=== uninstall");
+        Environment.CurrentDirectory = Repository;
+        Text.Print(Text.Grep(Shell.Capture("dotnet", ["new", "uninstall", "Boring.Templates"]).Output, "Success|error"));
+        Console.WriteLine(failed.Count == 0 ? $"ALL CASES PASSED ({string.Join(' ', selected)})" : $"FAILED CASES: {string.Join(' ', failed)}");
+        return failed.Count == 0 ? 0 : 1;
+    }
+
+    static string Must(string log, string fileName, IEnumerable<string> arguments, Func<string, IEnumerable<string>> excerpt,
+        IReadOnlyDictionary<string, string>? environment = null)
+    {
+        var succeeded = Shell.Log(log, fileName, arguments, environment);
+        var output = File.ReadAllText(log);
+        return succeeded ? output : throw new CaseFailure(string.Join('\n', excerpt(output)));
+    }
+
+    static IEnumerable<string> All(string output) => Text.Lines(output);
+
+    static Func<string, IEnumerable<string>> Tail(int count) => output => Text.Lines(output).TakeLast(count);
+
+    static Func<string, IEnumerable<string>> Errors(string pattern) =>
+        output => Text.Grep(output, pattern).Distinct().Order(StringComparer.Ordinal).Take(20);
+
+    static string Summary(IEnumerable<string> lines) =>
+        string.Join(' ', lines.Select(line => Regex.Replace(line, " +", " ")));
+
+    static void RunCase(string name, string[] options)
+    {
+        var modules = AddedModules.GetValueOrDefault(name) ?? [];
+        var directory = Path.Combine(work, name);
+        Console.WriteLine();
+        Console.WriteLine($"=== case '{name}': dotnet new boring -n {Name} {string.Join(' ', options)}"
+            + (modules.Length > 0 ? $", then boring-module {string.Join(' ', modules)}" : ""));
+        Directory.CreateDirectory(directory);
+        Environment.CurrentDirectory = directory;
+        var created = Must("new.log", "dotnet", ["new", "boring", "-n", Name, .. options], All);
+        Text.Print(Text.Grep(created, "created successfully|Restore succeeded|Post action"));
+        Environment.CurrentDirectory = Path.Combine(directory, Name);
+        CheckProvenance(options);
+
+        Shell.Quiet("git", ["init", "-q"]);
+        Shell.Quiet("git", ["add", "-A"]);
+        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "-qm", "generated"]);
+        Console.WriteLine($"--- leftover 'Starter' tokens: {LeftoverTokens(".")}");
+        var tracked = Text.Lines(Shell.Capture("git", ["ls-files"]).Output);
+        Console.WriteLine($"--- files: {tracked.Length}; workflows files: {tracked.Count(file => file.Contains("Workflows", StringComparison.Ordinal))}");
+
+        if (modules.Length > 0)
+        {
+            AddModules(name, modules);
+        }
+
+        var build = Must("build.log", "dotnet", ["build", $"{Name}.slnx", "-warnaserror", "-v", "q"], Errors(" error | warning "));
+        Console.WriteLine(Summary(Text.Grep(build, @"Warning\(s\)|Error\(s\)")));
+        var test = Must("test.log", "dotnet", ["test", "--no-build"], output =>
+        {
+            var lines = Text.Lines(output).Where(line => !Regex.IsMatch(line, @"^\s+at ")).ToList();
+            var startup = lines.FindIndex(line => line.Contains("StartupFailedException", StringComparison.Ordinal));
+            return (startup >= 0 ? lines.Skip(startup).Take(61) : []).Concat(lines.TakeLast(30));
+        });
+        Console.WriteLine(Summary(Text.Grep(test, "total:|succeeded:|failed:").TakeLast(3)));
+
+        if (modules.Length > 0)
+        {
+            CheckMissingRegistration(modules[0].Split(':')[0]);
+        }
+
+        foreach (var script in Directory.GetFiles("scripts", "*.cs").Order(StringComparer.Ordinal))
+        {
+            var path = Path.GetRelativePath(".", script).Replace('\\', '/');
+            Must("script.log", "dotnet", ["build", path, "-v", "q"], All);
+            var traits = new List<string>();
+            if (File.ReadLines(script).FirstOrDefault()?.StartsWith("#!", StringComparison.Ordinal) == true)
+            {
+                traits.Add("shebang");
+            }
+
+            if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(script).HasFlag(UnixFileMode.UserExecute))
+            {
+                traits.Add("executable");
+            }
+
+            Console.Write($"{path} ok ({string.Join(", ", traits)}); ");
+        }
+
+        Console.WriteLine();
+        string[] fake = ["--subscription", "00000000-0000-0000-0000-000000000001", "--tenant", "00000000-0000-0000-0000-000000000002"];
+        Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
+        var bootstrap = Must("bootstrap.log", "dotnet",
+            ["scripts/bootstrap.cs", "--", "--environment", "dev", .. fake, "--location", "westeurope", "--oidc-subject", "repo:acme/shop:environment:dev", "--what-if"], All);
+        Text.Print(Text.Grep(bootstrap, "roles the AppHost grants|What-if").Select(line => line.Length > 90 ? line[..90] : line));
+        Text.Print(Text.Grep(Must("teardown.log", "dotnet", ["scripts/teardown.cs", "--", "--environment", "prod", .. fake, "--what-if"], All), "What-if"));
+        var token = Must("dev-token.log", "dotnet", ["scripts/dev-token.cs", "--", "--role", "Orders.Read.All", "--what-if"], All);
+        Console.WriteLine($"dev-token what-if lines: {Text.Grep(token, "user-jwts create").Count()}");
+
+        if (Environment.GetEnvironmentVariable("VERIFY_INFRA") == "1")
+        {
+            CheckInfrastructure();
+        }
+    }
+
+    static int LeftoverTokens(string root) =>
+        Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
+            .Where(file => !Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or ".git"))
+            .Count(file =>
+            {
+                var bytes = File.ReadAllBytes(file);
+                return !bytes.AsSpan(0, Math.Min(bytes.Length, 8000)).Contains((byte)0)
+                    && bytes.AsSpan().IndexOf("Starter"u8) >= 0;
+            });
+
+    static string CheckRecord(string file, JsonObject expected)
+    {
+        var actual = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        var commit = actual["commit"]?.GetValue<string>() ?? "";
+        actual.Remove("commit");
+        if (!JsonNode.DeepEquals(actual, expected) || commit.Length != 40)
+        {
+            actual["commit"] = commit;
+            throw new CaseFailure($"--- {file} is {actual.ToJsonString()}, expected {expected.ToJsonString()} and a commit SHA");
+        }
+
+        return commit[..7];
+    }
+
+    static void CheckProvenance(string[] options)
+    {
+        string Option(string name, string fallback) =>
+            Array.IndexOf(options, name) is var index and >= 0 ? options[index + 1] : fallback;
+        var switches = new JsonObject
+        {
+            ["sampleModule"] = Option("--sample-module", "true") == "true",
+            ["workflows"] = Option("--workflows", "true") == "true",
+            ["ci"] = Option("--ci", "github"),
+        };
+        var commit = CheckRecord(".boring.json", new JsonObject
+        {
+            ["package"] = "Boring.Templates", ["template"] = "boring", ["version"] = version, ["name"] = Name, ["switches"] = switches.DeepClone(),
+        });
+        Console.WriteLine($"--- .boring.json: {version} at {commit}, switches {switches.ToJsonString()}");
+    }
+
+    static void AddModules(string caseName, string[] modules)
+    {
+        var moduleTemplate = Path.GetFullPath(Path.Combine("templates", "module"));
+        Shell.Quiet("dotnet", ["new", "uninstall", moduleTemplate]);
+        Must("module-install.log", "dotnet", ["new", "install", "./templates/module"], All);
+        foreach (var spec in modules)
+        {
+            var name = spec.Split(':')[0];
+            var example = spec != name;
+            var output = Must($"module-{name}.log", "dotnet",
+                ["new", "boring-module", "-n", name, .. example ? ["--with-example"] : Array.Empty<string>(), "--allow-scripts", "yes"], All);
+            if (output.Contains("added to the solution", StringComparison.Ordinal))
+            {
+                Console.WriteLine($"--- {name}: catalog references added: {Text.Grep(output, "added to the project").Count()}");
+            }
+
+            if (!output.Contains($"new {Name}.{name}.{name}Module(),", StringComparison.Ordinal))
+            {
+                throw new CaseFailure($"--- {name}: the printed instructions lack the catalog line\n{output}");
+            }
+
+            var commit = CheckRecord($"src/Modules/{name}/.boring-module.json", new JsonObject
+            {
+                ["package"] = "Boring.Templates", ["template"] = "boring-module", ["version"] = version, ["name"] = name,
+                ["switches"] = new JsonObject { ["withExample"] = example },
+            });
+            Console.WriteLine($"--- {name}/.boring-module.json: {version} at {commit}, withExample {example.ToString().ToLowerInvariant()}");
+            RegisterModule(name);
+        }
+
+        Shell.Quiet("dotnet", ["new", "uninstall", moduleTemplate]);
+        if (caseName == "orders-modules")
+        {
+            AddBillingConsumer();
+        }
+
+        Must("module-restore.log", "dotnet", ["restore", $"{Name}.slnx", "-p:RestoreLockedMode=false", "-v", "q"], Tail(20));
+        Must("module-build.log", "dotnet", ["build", $"{Name}.slnx", "-v", "q"], Errors(" error "));
+        Must("module-contracts.log", "dotnet", ["test", "--project", $"tests/{Name}.ContractTests", "--no-build"], Tail(30),
+            new Dictionary<string, string> { ["UPDATE_SNAPSHOTS"] = "1" });
+    }
+
+    static void RegisterModule(string module)
+    {
+        var catalog = $"src/Modules/{Name}.Modules/ModuleCatalog.cs";
+        Files.Edit(catalog, text =>
+        {
+            var anchor = Regex.Match(text, @"IReadOnlyList<IModule> All \{ get; \} =\r?\n    \[\r?\n(?:.*\n)*?(?=    \];\r?\n)", RegexOptions.Multiline);
+            return anchor.Success
+                ? text.Insert(anchor.Index + anchor.Length, $"        new {Name}.{module}.{module}Module(),{Files.NewLine(text)}")
+                : throw new CaseFailure($"{catalog}: ModuleCatalog.All not found");
+        });
+        Console.WriteLine($"Listed {module} in ModuleCatalog.All");
+    }
+
+    static void AddBillingConsumer()
+    {
+        var billing = $"src/Modules/Billing/{Name}.Billing";
+        var fixture = Path.Combine(Repository, "eng", "fixtures", "orders-modules");
+        Must("billing-reference.log", "dotnet",
+            ["reference", "add", $"src/Modules/Orders/{Name}.Orders.Contracts/{Name}.Orders.Contracts.csproj", "--project", $"{billing}/{Name}.Billing.csproj"], All);
+        Directory.CreateDirectory($"{billing}/IntegrationEvents");
+        File.Copy(Path.Combine(fixture, "RecordPlacedOrder.cs"), $"{billing}/IntegrationEvents/RecordPlacedOrder.cs", overwrite: true);
+        File.Copy(Path.Combine(fixture, "OrderMessagingTests.Billing.cs"), $"tests/{Name}.SystemTests/OrderMessagingTests.Billing.cs", overwrite: true);
+        var module = $"{billing}/BillingModule.cs";
+        Files.Edit(module, source =>
+        {
+            const string declaration = "Subscriptions: []";
+            if (Regex.Count(source, Regex.Escape(declaration)) != 1)
+            {
+                throw new CaseFailure($"Expected exactly one empty subscription declaration in {module}");
+            }
+
+            var newline = Files.NewLine(source);
+            return string.Join(newline, $"using {Name}.Billing.IntegrationEvents;", $"using {Name}.Orders.Contracts.IntegrationEvents;", "")
+                + source.Replace(declaration, string.Join(newline,
+                    "Subscriptions:",
+                    "        [",
+                    "            new SubscriptionDescription(Topic: \"orders\", Name: \"billing\",",
+                    "                Consumers: [IntegrationEventConsumer.For<OrderPlacedV1, RecordPlacedOrder, BillingDbContext>()]),",
+                    "        ]"));
+        });
+    }
+
+    static void CheckMissingRegistration(string name)
+    {
+        var catalog = $"src/Modules/{Name}.Modules/ModuleCatalog.cs";
+        var module = $"{Name}.{name}.{name}Module";
+        var probe = $"new {module}(),";
+        using (new FileGuard().Keep(catalog))
+        {
+            var lines = File.ReadAllText(catalog).Split('\n');
+            if (lines.Count(line => line.Contains(probe, StringComparison.Ordinal)) != 1)
+            {
+                throw new CaseFailure($"--- expected exactly one '{probe}' in {catalog}");
+            }
+
+            File.WriteAllText(catalog, string.Join('\n', lines.Where(line => !line.Contains(probe, StringComparison.Ordinal))));
+            var failed = !Shell.Log("missing.log", "dotnet",
+                ["test", "--project", $"tests/{Name}.ArchitectureTests", "--", "--filter", "FullyQualifiedName~ModuleCatalog_ListsEveryModule_ExactlyOnce"]);
+            var output = File.ReadAllText("missing.log");
+            if (!failed)
+            {
+                throw new CaseFailure($"--- removing '{probe}' did not fail the module catalog test");
+            }
+
+            var diagnostic = Text.Lines(output).Where(line => line.Contains($"- {module} isn't in ModuleCatalog.All.", StringComparison.Ordinal)).ToList();
+            if (diagnostic.Count == 0)
+            {
+                throw new CaseFailure($"--- expected the missing registration diagnostic for {module}\n{output}");
+            }
+
+            Text.Print(diagnostic);
+        }
+
+        Must("missing-rebuild.log", "dotnet", ["build", $"{Name}.slnx", "-v", "q"], Tail(20));
+    }
+
+    static void CheckSqlOwner(string root)
+    {
+        var owners = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("db_owner", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (owners.Count != 1)
+        {
+            throw new CaseFailure(owners.Count == 0
+                ? $"--- cannot find a db_owner grant under {root}"
+                : $"--- multiple db_owner modules under {root}: {string.Join(' ', owners)}");
+        }
+
+        var path = $"'{Path.GetRelativePath(root, owners[0]).Replace('\\', '/')}'";
+        var (references, migrations, selected) = (0, 0, false);
+        foreach (var fields in File.ReadLines(Path.Combine(root, "main.bicep"))
+            .Select(line => line.TrimEnd('\r').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+        {
+            if (fields is ["module", _, var source, ..])
+            {
+                selected = source == path;
+                references += selected ? 1 : 0;
+            }
+            else if (fields is ["module", ..])
+            {
+                selected = false;
+            }
+
+            if (selected && fields is ["principalId:", "migrations_identity.outputs.principalId", ..])
+            {
+                migrations++;
+            }
+        }
+
+        if (references != 1 || migrations != 1)
+        {
+            throw new CaseFailure($"--- cannot verify that {owners[0]} is bound only to the migrations identity in {root}/main.bicep");
+        }
+    }
+
+    static void CheckInfrastructure()
+    {
+        var client = Directory.Exists("src/Modules/Orders")
+            ? new Dictionary<string, string>
+            {
+                ["Entra__Environments__Prod__PreAuthorizedClients__0__AppId"] = "11111111-2222-3333-4444-555555555555",
+                ["Entra__Environments__Prod__PreAuthorizedClients__0__Scopes__0"] = "Orders.Read",
+            }
+            : [];
+        foreach (var environment in new[] { "dev", "prod" })
+        {
+            Must($"publish-{environment}.log", "dotnet",
+                ["aspire", "publish", "--environment", environment, "--output-path", $"artifacts/publish/{environment}", "--non-interactive"],
+                Tail(20), environment == "prod" ? client : null);
+            CheckSqlOwner($"artifacts/publish/{environment}");
+        }
+
+        if (client.Count > 0)
+        {
+            Console.WriteLine(File.ReadAllText("artifacts/publish/prod/main.bicep")
+                    .Contains("\"appId\":\"11111111-2222-3333-4444-555555555555\",\"scopes\":[\"Orders.Read\"]", StringComparison.Ordinal)
+                ? "--- prod pre-authorizes the configured client for Orders.Read"
+                : throw new CaseFailure("--- prod has no pre-authorized client"));
+        }
+
+        foreach (var host in new[] { "Api", "Worker", "MigrationService" })
+        {
+            Must($"image-{host}.log", "dotnet",
+                ["publish", $"src/Hosts/{Name}.{host}", "--os", "linux", "--arch", "x64", "-c", "Release", "-t:PublishContainer",
+                    $"-p:ContainerArchiveOutputPath={Path.GetFullPath($"artifacts/images/{host}.tar.gz")}"],
+                Errors("error"), new Dictionary<string, string> { ["CI"] = "true" });
+        }
+
+        Console.WriteLine("--- linux-x64 images built in locked mode (Api, Worker, MigrationService)");
+        if (File.Exists(".ps-rule/analyse.ps1"))
+        {
+            foreach (var environment in new[] { "dev", "prod" })
+            {
+                var output = Must($"psrule-{environment}.log", "pwsh",
+                    ["-NoProfile", "-File", ".ps-rule/analyse.ps1", "-Environment", environment, "-PublishPath", $"artifacts/publish/{environment}", "-SarifPath", $"artifacts/ps-rule/{environment}.sarif"],
+                    output => Text.Grep(output, "FAIL|Fail|error").Take(20));
+                Console.Write($"PSRule {environment} passed ({Regex.Match(output, "Analysing [0-9]+ resources").Value}); ");
+            }
+
+            Console.WriteLine();
+        }
+        else
+        {
+            Console.WriteLine("--- aspire publish dev and prod ok (no PSRule config with --ci none)");
+        }
+
+        if (Directory.Exists(".github/workflows"))
+        {
+            if (Shell.OnPath("actionlint"))
+            {
+                Must("actionlint.log", "actionlint", [], All);
+            }
+            else
+            {
+                Must("actionlint.log", "docker", ["run", "--rm", "-v", $"{Environment.CurrentDirectory}:/repo", "-w", "/repo", "rhysd/actionlint:1.7.12"], All);
+            }
+
+            Console.WriteLine("--- actionlint clean");
+        }
+    }
+}

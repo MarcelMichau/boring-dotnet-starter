@@ -15,7 +15,7 @@ The `Boring.Templates` package isn't on NuGet yet. Install it from a clone of th
 dotnet new install ./template/content/boring
 ```
 
-Or pack it and install the package, as `eng/verify-template.sh` does:
+Or pack it and install the package, as `eng/verify-template.cs` does:
 
 ```
 dotnet pack template/Boring.Templates.csproj -o artifacts

@@ -10,6 +10,16 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Scripts on .NET
+
+- The generated repository's Bash scripts are now .NET file-based apps, like `scripts/bootstrap.cs`.
+  `.config/restore-tools.sh` is `scripts/restore-tools.cs`, and `.github/scripts/test.sh` is `scripts/test.cs`, which
+  expands project patterns such as `'tests/Modules/*/*.Tests'` itself. `.github/scripts/coverage-summary.sh` is gone:
+  each CI job calls `dotnet reportgenerator` with a `-reports` glob when coverage files exist. **Migration:** copy
+  `scripts/restore-tools.cs` and `scripts/test.cs`, update `ci.yml` and `deploy-environment.yml` from the template
+  (`bash .config/restore-tools.sh` becomes `dotnet scripts/restore-tools.cs`), then delete the three Bash scripts.
+  `.ps-rule/analyse.ps1` is unchanged.
+
 ### Phase 7h: Template simplifications
 
 - **Breaking for customised AppHosts:** `EntraRegistrations` was removed. `AddIdentity` and `AppDependencies.Entra`

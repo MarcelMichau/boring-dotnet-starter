@@ -16,7 +16,9 @@
     <File Path="scripts/bootstrap.cs" />
     <File Path="scripts/dev-token.cs" />
     <File Path="scripts/Directory.Build.props" />
+    <File Path="scripts/restore-tools.cs" />
     <File Path="scripts/teardown.cs" />
+    <File Path="scripts/test.cs" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
