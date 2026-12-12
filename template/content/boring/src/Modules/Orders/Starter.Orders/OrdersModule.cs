@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Starter.Messaging;
 using Starter.Modularity;
 using Starter.Modularity.Configuration;
@@ -109,8 +108,8 @@ public sealed class OrdersModule : IModule
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.Services.AddOptions<OrdersOptions>().BindConfiguration(OrdersOptions.SectionName).ValidateOnStart();
-        builder.Services.AddSingleton<IValidateOptions<OrdersOptions>, OrdersOptionsValidator>();
+        builder.Services.AddOptionsWithValidateOnStart<OrdersOptions, OrdersOptionsValidator>()
+            .BindConfiguration(OrdersOptions.SectionName);
         builder.AddModuleDbContext<OrdersDbContext>(OrdersDbContext.Schema);
         builder.Services.AddDomainEventHandler<OrderPlaced, OrderPlacedPublisher>();
         builder.Services.AddScoped<IOrdersModule, OrdersQueries>();

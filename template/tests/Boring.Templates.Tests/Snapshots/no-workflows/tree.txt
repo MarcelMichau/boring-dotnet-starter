@@ -30,6 +30,10 @@ ps-rule.yaml
 scripts/Directory.Build.props
 scripts/bootstrap.cs
 scripts/dev-token.cs
+scripts/shared/Out.cs
+scripts/shared/Repository.cs
+scripts/shared/Shell.cs
+scripts/shared/Tenant.cs
 scripts/teardown.cs
 src/BuildingBlocks/Acme.Shop.Messaging/Acme.Shop.Messaging.csproj
 src/BuildingBlocks/Acme.Shop.Messaging/DeadLetterReplay.cs
@@ -265,6 +269,7 @@ tests/Acme.Shop.Testing/AppHostSettings.cs
 tests/Acme.Shop.Testing/AuthorizationMatrix.cs
 tests/Acme.Shop.Testing/HttpAssert.cs
 tests/Acme.Shop.Testing/MetricTagRecorder.cs
+tests/Acme.Shop.Testing/ModuleApiFixture.cs
 tests/Acme.Shop.Testing/SqlServerFixture.cs
 tests/Acme.Shop.Testing/StartupDiagnostics.cs
 tests/Acme.Shop.Testing/TestCaller.cs

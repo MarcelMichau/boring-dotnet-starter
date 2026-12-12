@@ -88,9 +88,9 @@ Overlays are named after the app environment (`Development`, `Testing`, `Dev`, `
 
 ## Options pattern (host and shared settings)
 - Each module owns an options class bound to its section: `OrdersOptions` ← `Orders`. Binding is the same whether the section comes from a host's files or from the shared settings.
-- Data annotations + the **source-generated validator** (`[OptionsValidator]`) + `.ValidateOnStart()`. A bad value fails startup → the new revision never becomes healthy → the previous one keeps serving.
+- Data annotations + the **source-generated validator** (`[OptionsValidator]`) + `AddOptionsWithValidateOnStart<TOptions, TValidator>()`. A bad value fails startup → the new revision never becomes healthy → the previous one keeps serving.
 - Code takes `IOptions<T>`; settings are fixed per revision.
-- Architecture test: every `*Options` class has a validator registered with `ValidateOnStart`.
+- Architecture test: every `*Options` class has a validator registered for startup validation.
 
 ## Feature flags — built on Microsoft.FeatureManagement
 **Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware.

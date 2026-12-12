@@ -70,11 +70,12 @@ scripts/
   bootstrap.cs               # one-time Azure + GitHub setup per environment
   teardown.cs                # removes what bootstrap created (after `aspire destroy`)
   dev-token.cs               # mints a local dev token with chosen module permissions, user roles and claims (wraps dotnet user-jwts)
+  shared/                    # Repository.cs, Out.cs, Shell.cs and Tenant.cs are #:include files, excluded from script execution
 ```
 - Run as `dotnet scripts/bootstrap.cs -- --environment dev …` on any OS; on Unix also `./scripts/bootstrap.cs` via shebang (`#!/usr/bin/env -S dotnet --`).
 - Packages via `#:package` **without versions** — versions come from the repo's `Directory.Packages.props` (central package management), so scripts and app share one version set.
 - `scripts/Directory.Build.props` keeps file-based apps from inheriting app-only settings — implicit build files in parent folders apply to every file-based app beneath them.
-- `.gitattributes`: `scripts/*.cs text eol=lf`; `.editorconfig` `[scripts/*.cs]`: `end_of_line = lf`, `charset = utf-8`. Shebang execution requires LF and no BOM; a BOM breaks it outright, and some editors add one (S18).
+- `.gitattributes`: `scripts/**/*.cs text eol=lf`; `.editorconfig` `[scripts/**.cs]`: `end_of_line = lf`, `charset = utf-8`. Shebang execution requires LF and no BOM; a BOM breaks it outright, and some editors add one (S18).
 - Lock files, one per script: `scripts/Directory.Build.props` sets `RestorePackagesWithLockFile` and `NuGetLockFilePath=$(MSBuildProjectName).packages.lock.json`, so each script commits its own `<name>.cs.packages.lock.json`. The default path, `scripts/packages.lock.json`, would be shared and overwritten by every script. CI restores in locked mode (S18).
 - `scripts/Directory.Build.props` isolates only from the root `Directory.Build.props`. If the solution ever adds a root `Directory.Build.targets`, `scripts/` needs its own too.
 - CI (fast job) builds every script (`dotnet build scripts/<name>.cs`) so they can't rot.

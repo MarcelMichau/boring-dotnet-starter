@@ -99,11 +99,7 @@ internal static class Jobs
         job.Configuration.ReplicaRetryLimit = 0;
         if (database is not null)
         {
-            job.Template.Containers.Single().Value!.Env.Add(new ContainerAppEnvironmentVariable
-            {
-                Name = $"ConnectionStrings__{database.Resource.Name}",
-                Value = database.Resource.ConnectionStringExpression.AsProvisioningParameter(infra, "appDatabase"),
-            });
+            job.Template.Containers.Single().Value!.Env.Add(Data.RuntimeDatabaseVariable(infra, database));
         }
     }
 }

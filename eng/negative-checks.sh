@@ -96,7 +96,9 @@ PROBE
 
   echo "### 9. An options class without ValidateOnStart (rule 15)"
   cp "$o/OrdersModule.cs" /tmp/ordersmodule.cs.bak
-  sed -i 's#BindConfiguration(OrdersOptions.SectionName).ValidateOnStart();#BindConfiguration(OrdersOptions.SectionName);#' "$o/OrdersModule.cs"
+  sed -i '/AddOptionsWithValidateOnStart<OrdersOptions, OrdersOptionsValidator>()/c\
+        builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<OrdersOptions>, OrdersOptionsValidator>();\
+        builder.Services.AddOptions<OrdersOptions>()' "$o/OrdersModule.cs"
   arch_test | grep -E "failed OptionsClasses|not validated on start|failed:" | head -3
   cp /tmp/ordersmodule.cs.bak "$o/OrdersModule.cs"; rm -f /tmp/ordersmodule.cs.bak
 

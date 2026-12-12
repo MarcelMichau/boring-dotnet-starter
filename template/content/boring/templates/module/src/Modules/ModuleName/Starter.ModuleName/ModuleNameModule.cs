@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Starter.Messaging;
 using Starter.Modularity;
 using Starter.Modularity.Persistence;
@@ -73,8 +72,8 @@ public sealed class ModuleNameModule : IModule
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.Services.AddOptions<ModuleNameOptions>().BindConfiguration(ModuleNameOptions.SectionName).ValidateOnStart();
-        builder.Services.AddSingleton<IValidateOptions<ModuleNameOptions>, ModuleNameOptionsValidator>();
+        builder.Services.AddOptionsWithValidateOnStart<ModuleNameOptions, ModuleNameOptionsValidator>()
+            .BindConfiguration(ModuleNameOptions.SectionName);
         builder.AddModuleDbContext<ModuleNameDbContext>(ModuleNameDbContext.Schema);
     }
 }

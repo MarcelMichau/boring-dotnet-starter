@@ -10,6 +10,22 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Phase 7h: Template simplifications
+
+- **Breaking for customised AppHosts:** `EntraRegistrations` was removed. `AddIdentity` and `AppDependencies.Entra`
+  now expose the primary `IResourceBuilder<AzureBicepResource>?` directly. **Migration:** remove the extra
+  `.Entra` access. If you used `.PreAuthorization`, retain the optional builder inside `AddIdentity` for that
+  customization. Update `Data.cs`, `Compute.cs` and `Jobs.cs` together. Apps and jobs now call
+  `Data.RuntimeDatabaseVariable` to set the SQL connection without adding runtime owner grants.
+- New module integration tests use `Starter.Testing.ModuleApiFixture`. **Migration:** when updating an existing
+  solution's `templates/module`, copy the shared fixture into its testing project at the same time. Existing
+  module tests can keep their own assembly hooks until you choose to adopt the fixture.
+- The three file-based scripts use `#:include`. **Migration:** copy `scripts/shared/` alongside the entry points
+  when updating scripts or packaging them for a runner. The commands and arguments are unchanged.
+- Startup validation uses `AddOptionsWithValidateOnStart<TOptions, TValidator>`. If you registered a custom
+  validator before the messaging or migration setup, the built-in validator now runs alongside it. Check any
+  customizations that relied on replacing the default validator.
+
 ### Phase 7g: FSG refresh follow-ups
 
 - **Breaking:** `AuthorizationMatrix.PathFor(endpoint)` is now `PathFor(endpoint, services)`. Each route parameter

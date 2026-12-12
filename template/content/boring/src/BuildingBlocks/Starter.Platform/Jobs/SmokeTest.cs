@@ -73,8 +73,8 @@ internal static class SmokeTestRegistration
 {
     public static void Configure(IHostApplicationBuilder builder)
     {
-        builder.Services.AddOptions<SmokeTestOptions>().BindConfiguration(SmokeTestOptions.SectionName).ValidateOnStart();
-        builder.Services.AddSingleton<IValidateOptions<SmokeTestOptions>, SmokeTestOptionsValidator>();
+        builder.Services.AddOptionsWithValidateOnStart<SmokeTestOptions, SmokeTestOptionsValidator>()
+            .BindConfiguration(SmokeTestOptions.SectionName);
         builder.Services.AddHttpClient<SmokeTest>((provider, client) =>
             client.BaseAddress = provider.GetRequiredService<IOptions<SmokeTestOptions>>().Value.ApiBaseAddress);
         builder.Services.Configure<HttpStandardResilienceOptions>($"{nameof(SmokeTest)}-standard", resilience =>

@@ -115,6 +115,27 @@ check_missing_registration() {
   dotnet build Acme.Shop.slnx -v q > missing-rebuild.log 2>&1 || { tail -20 missing-rebuild.log; return 1; }
 }
 
+check_sql_owner() {
+  local root=$1 owner
+  owner=$(grep -ril --include='*.bicep' 'db_owner' "$root") || {
+    echo "--- cannot find a db_owner grant under $root"
+    return 1
+  }
+  if [[ "$owner" == *$'\n'* ]]; then
+    echo "--- multiple db_owner modules under $root: $owner"
+    return 1
+  fi
+  awk -v path="'${owner#"$root"/}'" '
+    { sub(/\r$/, "") }
+    $1 == "module" { selected = ($3 == path); references += selected }
+    selected && $1 == "principalId:" && $2 == "migrations_identity.outputs.principalId" { migrations++ }
+    END { exit (references != 1 || migrations != 1) }
+  ' "$root/main.bicep" || {
+    echo "--- cannot verify that $owner is bound only to the migrations identity in $root/main.bicep"
+    return 1
+  }
+}
+
 check_infra() {
   local env
   local client=()
@@ -123,6 +144,7 @@ check_infra() {
     local extra=()
     [ "$env" = prod ] && extra=("${client[@]}")
     env "${extra[@]}" dotnet aspire publish --environment "$env" --output-path "artifacts/publish/$env" --non-interactive > "publish-$env.log" 2>&1 || { tail -20 "publish-$env.log"; return 1; }
+    check_sql_owner "artifacts/publish/$env" || return 1
   done
   if [ ${#client[@]} -gt 0 ]; then
     grep -q '"appId":"11111111-2222-3333-4444-555555555555","scopes":\["Orders.Read"\]' artifacts/publish/prod/main.bicep \
