@@ -1,7 +1,4 @@
 {
-  "eng/verify-template.sh": {
-    "4d6202fbae6ae6ef4006fedf251426a18e43eb40b8ade8915f47eb8284038f2f": 1
-  },
   "template/content/boring/src/BuildingBlocks/Starter.Messaging/DeadLetterReplay.cs": {
     "7369e9b7a7501383d344ce3d2500c456784d5a2bc7dcbbac857c1a203519422f": 1
   },
