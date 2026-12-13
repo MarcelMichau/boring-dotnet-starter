@@ -57,20 +57,22 @@ For a configurable budget, register the module settings in each calling host, in
 The service provider is the root provider. Use startup settings here and avoid scoped services.
 
 ```csharp
-builder.Services.AddOptions<RateOptions>().BindConfiguration("Rates")
-    .Validate(settings => settings.Retries is 1 or 2, "Rates:Retries must be 1 or 2.")
-    .ValidateOnStart();
+builder.Services.AddOptions<RateBudget>().BindConfiguration("Rates")
+    .Validate(settings => settings.Retries is 1 or 2, "Rates:Retries must be 1 or 2.");
 builder.Services.AddHttpClient<IRates, Rates>("rates",
     http => http.BaseAddress = new Uri("https+http://rates"))
     .ConfigureStandardBudget((services, options) =>
     {
-        var settings = services.GetRequiredService<IOptions<RateOptions>>().Value;
+        var settings = services.GetRequiredService<IOptions<RateBudget>>().Value;
         options.Retry.MaxRetryAttempts = settings.Retries;
     });
 ```
 
-Use this registration in place of the fixed budget above. Give `RateOptions` a public `int Retries`
-property with a valid default, or provide the setting in every environment.
+Use this registration in place of the fixed budget above. Give `RateBudget` a public `int Retries`
+property with a valid default, or provide the setting in every environment. The standard handler
+validates its pipeline at startup and always reads `RateBudget` in this callback. Adding
+`ValidateOnStart()` to the same budget would report an invalid value twice. Keep credentials and
+other independently used settings in separate options with their own `ValidateOnStart()`.
 
 Use `HybridCache.GetOrCreateAsync` for successful lookups. Include all inputs that change the answer in the key.
 Translate transient failures **outside** the cache factory to avoid caching an outage. A new job has a cold cache.
@@ -81,10 +83,12 @@ the claim on 5xx. Use safe details and keep tokens, raw queries and personal dat
 
 ## First paid provider
 
-When `ExternalSecrets:Enabled` is true, the dedicated provider store is authoritative for any keys it
-contains. The API, Worker and jobs load it after environment variables and command-line arguments.
-In Development, ServiceDefaults user secrets win a collision. In Azure, Key Vault wins. This keeps a
-stale launch setting from overriding a rotated credential. Reserve the store for provider keys only.
+Keep provider keys outside `Runtime:`. In Azure, App Configuration loads after Key Vault and wins
+collisions under `Runtime:*`. Use a dedicated key such as `Rates:ApiKey`.
+
+When `ExternalSecrets:Enabled` is true, the API, Worker and jobs load the dedicated provider store
+after environment variables and command-line arguments. ServiceDefaults user secrets in Development
+and Key Vault in Azure override those sources. Reserve the store for provider keys only.
 Remove duplicate entries and rotate the value in that store. Never pass credentials on the command line
 or through environment variables.
 

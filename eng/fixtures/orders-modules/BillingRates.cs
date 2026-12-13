@@ -33,8 +33,7 @@ public sealed partial class BillingModule
             .Validate(options => !authenticated || !string.IsNullOrWhiteSpace(options.ApiKey), "Rates:ApiKey is required.")
             .ValidateOnStart();
         builder.Services.AddOptions<RateBudget>().BindConfiguration(RateOptions.SectionName)
-            .Validate(options => options.Retries is 1 or 2, "Rates:Retries must be 1 or 2.")
-            .ValidateOnStart();
+            .Validate(options => options.Retries is 1 or 2, "Rates:Retries must be 1 or 2.");
         builder.Services.AddHttpClient<IRates, Rates>("rates", (services, http) =>
         {
             http.BaseAddress = new Uri("https+http://rates");

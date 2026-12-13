@@ -78,5 +78,8 @@ Read it next. Its source is [template/content/boring/README.md](../template/cont
 For a reproducible package, pack a clean checkout. The SDK records its [source revision](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#sourcerevisionid)
 in both records. Uncommitted edits can have the same recorded commit as their base. Folder installs
 and exports without Git metadata can have an empty commit. For an exact export of a known commit,
-supply `-p:SourceRevisionId=<full commit SHA>` when packing. For a trial with unpublished edits, retain
-the package and record the tree hash separately. A tree hash cannot identify the commit to check out.
+supply `-p:SourceRevisionId=<full commit SHA>` when packing. Packing requires 40 hexadecimal characters
+for a nonempty revision. When the SDK detects a Git checkout, the value must match its current commit.
+For an export without Git metadata, verify the commit before exporting because packing can check only
+the format. For a trial with unpublished edits, retain the package and record the tree hash separately.
+A tree hash cannot identify the commit to check out.

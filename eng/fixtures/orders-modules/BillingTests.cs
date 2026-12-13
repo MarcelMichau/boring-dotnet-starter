@@ -89,6 +89,19 @@ public sealed class BillingTests
     }
 
     [TestMethod]
+    public async Task Rates_InvalidBudget_FailsJobStartupOnce()
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = ApiFactory.TestingEnvironment });
+        builder.Configuration["ExternalSecrets:Enabled"] = "false";
+        builder.Configuration["Rates:Retries"] = "5";
+        new BillingModule().Jobs.Single().Register(builder);
+        using var host = builder.Build();
+
+        var error = await Assert.ThrowsExactlyAsync<OptionsValidationException>(() => host.StartAsync(TestContext.CancellationToken));
+        Assert.AreEqual("Rates:Retries must be 1 or 2.", error.Failures.Single());
+    }
+
+    [TestMethod]
     public async Task Rates_FailureIsNotCached_SuccessIsShared()
     {
         var ct = TestContext.CancellationToken;

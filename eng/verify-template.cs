@@ -152,6 +152,11 @@ static class Verify
             + (modules.Length > 0 ? $", then boring-module {string.Join(' ', modules)}" : ""));
         Directory.CreateDirectory(directory);
         Environment.CurrentDirectory = directory;
+        if (name == "default")
+        {
+            CheckRejectedRevisions();
+        }
+
         var created = Must("new.log", "dotnet", ["new", "boring", "-n", Name, .. options], All);
         Text.Print(Text.Grep(created, "created successfully|Restore succeeded|Post action"));
         Environment.CurrentDirectory = Path.Combine(directory, Name);
@@ -232,6 +237,31 @@ static class Verify
                 return !bytes.AsSpan(0, Math.Min(bytes.Length, 8000)).Contains((byte)0)
                     && bytes.AsSpan().IndexOf("Starter"u8) >= 0;
             });
+
+    static void CheckRejectedRevisions()
+    {
+        Reject("abc1234", "SourceRevisionId must be a full");
+        if (Path.Exists(Path.Combine(Repository, ".git")))
+        {
+            var tree = Shell.Capture("git", ["-C", Repository, "rev-parse", "HEAD^{tree}"]);
+            if (tree.ExitCode != 0)
+            {
+                throw new CaseFailure(tree.Output);
+            }
+
+            Reject(tree.Output.Trim(), "SourceRevisionId must match");
+        }
+
+        static void Reject(string revision, string expected)
+        {
+            var result = Shell.Capture("dotnet", ["pack", Path.Combine(Repository, "template", "Boring.Templates.csproj"),
+                "--no-restore", "-o", Path.Combine(work, "rejected"), $"-p:SourceRevisionId={revision}", "-v", "q"]);
+            if (result.ExitCode == 0 || !result.Output.Contains(expected, StringComparison.Ordinal))
+            {
+                throw new CaseFailure($"Expected pack to reject SourceRevisionId={revision}. {result.Output}");
+            }
+        }
+    }
 
     static string CheckRecord(string file, JsonObject expected)
     {

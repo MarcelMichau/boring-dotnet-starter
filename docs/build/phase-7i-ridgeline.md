@@ -100,3 +100,26 @@ On Windows with WSLc, `dotnet eng/verify-template.cs -- no-ci orders-modules` pa
 generated project, a simulated failed stop response exercised three paths. The fixture accepted
 a later confirmed exit, propagated cancellation and failed after 30 seconds when the Worker
 stayed running, reporting both the state and the original failure.
+
+## Retrofit verification follow-up
+
+- Billing reproduced two identical validation errors for `Rates:Retries=5`. Its standard HTTP
+  handler always resolves the dedicated `RateBudget` during startup. Keeping the validator and
+  removing the second startup registration gives one failure. Credentials retain independent
+  startup validation. Both the generated client test and the Billing job test call `StartAsync`
+  and require one `OptionsValidationException` containing exactly one failure.
+- Packing checks the revision format and compares it to the top-level Git
+  [SourceRoot](https://github.com/dotnet/sourcelink/blob/main/docs/README.md#sourceroot)
+  revision supplied by the SDK. This rejects a tree hash and a different commit without invoking
+  Git during packing. The default verification case tries a short revision and the actual Git tree ID.
+  A source export lacks that independent comparison. A missing revision still produces a warning.
+- Keep the endpoint-name map in the shared test project. Both authorization suites need the same
+  constrained path, and the policy suite does not reference module integration tests. Group entries
+  by module and leave scenario overrides in each matrix. This avoids adding test data to API metadata.
+- The provider guide reserves `Runtime:` for Azure App Configuration because the hosts register it
+  after external secrets. No provider order changed.
+
+On Windows with WSLc, `dotnet eng/verify-template.cs -- orders-modules default` passed 298 and
+275 tests respectively, the packaging checks and the script checks. All five snapshots passed.
+Packing a separate export without Git metadata warned on an absent revision, rejected 40 non-hex
+characters and stamped both records when supplied with the known commit.

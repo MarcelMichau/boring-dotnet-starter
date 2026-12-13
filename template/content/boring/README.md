@@ -195,8 +195,9 @@ the command instead. Run it from the repository root: it adds the project refere
 <!--#endif -->
 - For routes with constraints, name the endpoint with `.WithName("GetCalendar")`. Add a case before
   `_ => null` in [AuthorizationRouteSamples.cs](tests/Starter.Testing/AuthorizationRouteSamples.cs).
-  Both the policy test and each module's authorization matrix use these samples. A matrix's optional
-  `routeValues` callback overrides individual values for that run.
+  This file is shared across modules so the solution-wide policy test and each module's authorization
+  matrix use the same values. Group cases by module and add only the values needed to satisfy constraints.
+  Keep scenario-specific overrides in the module's optional `routeValues` callback.
   ```csharp
   "GetCalendar" => new Dictionary<string, string> { ["countryCode"] = "ZA", ["year"] = "2030" },
   ```

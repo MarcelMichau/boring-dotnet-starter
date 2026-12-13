@@ -111,10 +111,9 @@ public sealed class ExternalHttpTests
             options.Retry.MaxRetryAttempts = services.GetRequiredService<IOptions<Budget>>().Value.Retries);
 
         using var host = builder.Build();
-        var validator = host.Services.GetRequiredService<IAsyncStartupValidator>();
-        var error = await Assert.ThrowsExactlyAsync<OptionsValidationException>(async () =>
-            await validator.ValidateAsync(TestContext.CancellationToken));
+        var error = await Assert.ThrowsExactlyAsync<OptionsValidationException>(() => host.StartAsync(TestContext.CancellationToken));
         Assert.AreEqual(typeof(Budget), error.OptionsType);
+        Assert.AreEqual("Retries must be 1 or 2.", error.Failures.Single());
     }
 
     [TestMethod]

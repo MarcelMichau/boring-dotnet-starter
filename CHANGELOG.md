@@ -10,6 +10,17 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Phase 7i — Provider and packaging follow-up
+
+- For a dedicated budget that a single standard HTTP handler always reads at startup, keep
+  `Validate(...)` and remove the extra `ValidateOnStart()` to report invalid settings once.
+  Keep separate startup validation for credentials. Store provider keys outside `Runtime:`
+  because Azure App Configuration can override Key Vault there.
+- Packing rejects a nonempty `SourceRevisionId` unless it has 40 hexadecimal characters and
+  matches the checkout commit when Git metadata is available. Omit the override in a checkout.
+- The generated README explains which route samples belong in the shared authorization file
+  and which overrides belong in module tests.
+
 ### Phase 7i — Worker shutdown in system tests
 
 - If Orders tests intermittently fail with "Failed to stop resource", update `AppFixture.cs`,
