@@ -1,1 +1,0 @@
-M:System.Console.WriteLine(System.String);Apps log through ILogger

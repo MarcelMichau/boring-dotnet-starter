@@ -2,7 +2,7 @@
 
 Changes to the `boring` and `boring-module` templates that a generated project may need to act on. The layout follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until the first release, entries go under *Unreleased*,
-grouped by build phase (`docs/build/`), newest first.
+grouped under a heading that names the change, newest first.
 
 Each entry says what changed. **Breaking** marks a change that stops a project's code or tests from compiling or
 passing, or changes the API contract. **Migration** says what a project generated before the change has to do. The
@@ -10,7 +10,7 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
-### Phase 7i — Provider and packaging follow-up
+### Provider validation and packed source revision
 
 - For a dedicated budget that a single standard HTTP handler always reads at startup, keep
   `Validate(...)` and remove the extra `ValidateOnStart()` to report invalid settings once.
@@ -21,13 +21,13 @@ template never edits a migration it has shipped; a schema change comes with a re
 - The generated README explains which route samples belong in the shared authorization file
   and which overrides belong in module tests.
 
-### Phase 7i — Worker shutdown in system tests
+### Worker shutdown in system tests
 
 - If Orders tests intermittently fail with "Failed to stop resource", update `AppFixture.cs`,
   `OrderMessagingTests.cs` and `OrderRedeliveryTests.cs` together. The tests now wait for Aspire
   to confirm that the Worker stopped even when its stop command reports failure.
 
-### Phase 7i — Retrofit fixes
+### Authorization route samples and HTTP resilience options
 
 - Add `AuthorizationRouteSamples.cs` alongside the updated `AuthorizationMatrix.cs`. Move constrained
   route values needed by both authorization suites into the shared map, keyed by endpoint name.
@@ -37,7 +37,7 @@ template never edits a migration it has shipped; a schema change comes with a re
 - The no-sample quickstart now uses a placeholder scope. The [upgrade recipe](docs/getting-started.md#upgrade-an-existing-project)
   preserves local secret-store IDs. Packing warns if the SDK cannot determine the source commit.
 
-### Phase 7i — Ridgeline trial follow-ups
+### External HTTP services and job-scoped access
 
 - **Breaking for projects relying on implicit vault grants.** API and Worker lose unconditional Key Vault read access.
   **Migration** — declare each provider with `RequiresSecrets: true` and its callers before updating AppHost.
@@ -63,7 +63,7 @@ template never edits a migration it has shipped; a schema change comes with a re
   (`bash .config/restore-tools.sh` becomes `dotnet scripts/restore-tools.cs`), then delete the three Bash scripts.
   `.ps-rule/analyse.ps1` is unchanged.
 
-### Phase 7h: Template simplifications
+### Template simplifications
 
 - **Breaking for customised AppHosts:** `EntraRegistrations` was removed. `AddIdentity` and `AppDependencies.Entra`
   now expose the primary `IResourceBuilder<AzureBicepResource>?` directly. **Migration:** remove the extra
@@ -79,7 +79,7 @@ template never edits a migration it has shipped; a schema change comes with a re
   validator before the messaging or migration setup, the built-in validator now runs alongside it. Check any
   customizations that relied on replacing the default validator.
 
-### Phase 7g: FSG refresh follow-ups
+### Route parameters, delegated-only endpoints and module records
 
 - **Breaking:** `AuthorizationMatrix.PathFor(endpoint)` is now `PathFor(endpoint, services)`. Each route parameter
   gets the first sample value its constraints accept, so `{id:int}` routes reach authorization instead of answering 404.
@@ -98,7 +98,7 @@ template never edits a migration it has shipped; a schema change comes with a re
 - `SqlServerFixture` and the system tests' `AppFixture` retry a failed start once, then throw
   `StartupFailedException` with every resource's state and log tail (`StartupDiagnostics`).
 
-### Phase 7f: small defaults and hooks
+### Small defaults and hooks
 
 - **Breaking (API contract):** the API reads and writes JSON numbers strictly (`JsonNumberHandling.Strict`). A number
   sent as a string gets a 400, and OpenAPI types numbers as `integer`/`number`, not `integer | string`.
@@ -114,12 +114,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 - `deploy-environment.yml` passes every `Parameters__*` variable the GitHub Environment has, not only
   `Parameters__dev_allowed_ips`.
 
-### Phase 7e: template provenance
+### Template provenance
 
 - `.boring.json` at the repository root records the template version, commit, name and switches. **Migration
   (optional):** add it by hand to a project generated earlier.
 
-### Phase 7d: authorization extension points
+### Authorization extension points
 
 - `RequirePermission` attaches one explicit policy per endpoint, so replacing the default policy no longer drops the
   scope check.
@@ -132,7 +132,7 @@ template never edits a migration it has shipped; a schema change comes with a re
 - `TestCaller`, `TestTokens.Create(caller)` and `ApiFactory.CreateClient(caller)` describe any test caller;
   `dev-token.cs` gains `--user-role` and `--claim`.
 
-### Phase 7c: messaging robustness
+### Messaging robustness
 
 - **Breaking:** `Outbox.Add` is `Outbox.AddAsync`. It throws `ArgumentException` for an ordering key that's empty or
   over 128 characters, or a payload over 192 KB. **Migration:** `await outbox.AddAsync(...)` and return the task from

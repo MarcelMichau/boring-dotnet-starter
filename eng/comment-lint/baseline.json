@@ -20,9 +20,6 @@
   "template/content/boring/src/BuildingBlocks/Starter.SharedKernel/Errors.cs": {
     "c5f3c4731068ad065cfceed738970fc6902e6bcf9c8bf11956d0f0e7204c5a8d": 1
   },
-  "template/content/boring/src/Hosts/Starter.AppHost/EnvironmentProfile.cs": {
-    "abb8eec3c05ba377d1871f668d9b4833d4018c26bdab9d34c6a6fe8927e1459f": 1
-  },
   "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Bicep/entra-preauth.bicep": {
     "d2c6d4a9913193fc35252aef80dd2e21b313df8680ef3d56c84d8815045d4ae4": 1
   },
@@ -135,7 +132,6 @@
     "a4855af57156f323577b7281d6bfc0dbe28c66245ac3f21482e8cfe871aea1ac": 1
   },
   "template/content/boring/tests/Starter.Testing/SqlServerFixture.cs": {
-    "3d971cb78e8828ee0fda18642d53408994c29560013f072b4e21bc2e85740818": 1,
     "cb150bb9161b2df930dcdd1568c52c0449b3d520c1345fcb6b2aecc762b5b582": 1
   },
   "template/content/boring/tests/Starter.Testing/TestTokens.cs": {

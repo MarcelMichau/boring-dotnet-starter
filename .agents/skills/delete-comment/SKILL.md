@@ -5,7 +5,7 @@ description: Review and remove source comments in Boring .NET Starter, preserve 
 
 # Delete comments
 
-Use the requested paths or the whole repository when no paths are supplied. Run `dotnet eng/comment-lint/check.cs -- --inventory`. Each entry gives the path, starting line, character offsets, and comment text. Inspect each comment alongside the code and the relevant design, build or spike record. Consecutive lines that express one idea can be reviewed together.
+Use the requested paths or the whole repository when no paths are supplied. Run `dotnet eng/comment-lint/check.cs -- --inventory`. Each entry gives the path, starting line, character offsets, and comment text. Inspect each comment alongside the code, the relevant architecture doc and its ADRs. Consecutive lines that express one idea can be reviewed together.
 
 | Category | Action |
 | --- | --- |
@@ -16,6 +16,6 @@ Use the requested paths or the whole repository when no paths are supplied. Run 
 
 Preserve functional syntax such as template directives, shebangs, generated-code markers and PSRule synopsis metadata. When a comment mixes rationale and a workaround, record the rationale in the ADR and track the workaround in its issue. Preserve the author's meaning and follow the approval rule in `AGENTS.md` for changes to settled design.
 
-Remove comment-only lines and trim inline comments while keeping the surrounding code intact. If template output changes, regenerate and verify the affected snapshots using [the template verification commands](../../../docs/developing.md). Run the checks for the files touched.
+Remove comment-only lines and trim inline comments while keeping the surrounding code intact. If template output changes, regenerate and verify the affected snapshots using [the template verification commands](../../../docs/contributing.md#verifying-a-change). Run the checks for the files touched.
 
 Run `dotnet eng/comment-lint/check.cs -- --prune` and then `dotnet eng/comment-lint/check.cs`. The baseline may only shrink. Report the review scope, removals by category, issue and ADR links, outstanding comments and estimated additional lines removable. Count comment-only lines separately from inline comments, which shorten existing lines.

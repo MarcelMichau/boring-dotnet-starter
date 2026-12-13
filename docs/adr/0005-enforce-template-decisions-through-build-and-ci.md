@@ -1,15 +1,44 @@
-# Enforce template decisions through build and CI
+# 0005. Enforce template decisions through build and CI
 
-The NuGet template ships project dotfiles. Its PowerShell analysis script is template content, so the package suppresses install-script and missing-library warnings. Package-source mapping clears inherited feeds for reproducible restores. Adding a private feed requires mapping its owned prefixes explicitly.
+- **Status:** Accepted
+- **Date:** 2026-12-07
+- **Related:** [Template](../architecture/template.md), [Testing](../architecture/testing.md), [ADR 0023](0023-check-infrastructure-with-psrule.md), [ADR 0026](0026-add-modules-with-a-generated-item-template.md), [ADR 0027](0027-write-scripts-as-file-based-apps.md)
 
-File-based scripts share central package versions and isolate application build settings. Each script has its own lock file because by default all scripts in that directory share one. Unix shebangs require LF and UTF-8 without a BOM. SDK-published runtime containers use chiseled -extra images for ICU and time-zone data and run as the unprivileged app user.
+## Context
 
-The early template development exception approved on December 2, 2026 allowed Scalar to track the current release at the time of S09. Review that exception before the first template release.
+A rule that only lives in a document drifts. Wherever a decision can be checked by the build, a test or CI, the template checks it, both in generated projects and in this repository's own verification.
 
-Assembly metadata identifies the architecture layer without a naming heuristic. Hosts compose through the explicit module catalog. AppHost reads that catalog to construct infrastructure and excludes module assemblies from the Aspire resource model. Migration snapshots are ordered. Resolve parallel migration conflicts by re-scaffolding the later migration on the other branch’s model.
+## Decision
 
-CI verifies generated variants. SQL-backed tests share a migrated container per assembly and create their own data. Coverage is reported without a merge threshold. SARIF upload is optional where code scanning is unavailable, and PSRule failures still gate infrastructure. TemplateVerifier uses a custom comparison backed by MSTest assertions so Verify can stay at its last MIT release.
+**Packaging and restore.**
+- The NuGet template ships project dotfiles. Its PowerShell analysis script is template content, so the package suppresses the install-script and missing-library warnings.
+- Package-source mapping clears inherited feeds for reproducible restores. Adding a private feed means explicitly mapping the package prefixes it owns.
 
-PSRule for Azure 1.47.0 reads NSG rules from the parent resource's inline properties, so analysis folds Aspire's expanded child rules into that view. Its ARM evaluator also reads Entra's empty JSON permission list as an array containing an empty array. Analysis substitutes literal empty arrays in the compiled ARM copy for an empty module catalog. Aspire publishes the regular Bicep for both cases.
+**Scripts and images.**
+- File-based scripts share central package versions and isolate themselves from application build settings. Each script has its own lock file, because by default every script in a directory shares one.
+- Unix shebangs require LF and UTF-8 without a BOM.
+- SDK-published runtime containers use chiseled `-extra` images, for ICU and time-zone data, and run as the unprivileged app user.
 
-See [template design](../design/design-template.md), [testing design](../design/design-testing.md), [S17](../spikes/results/S17-post-actions.md), and [S18](../spikes/results/S18-file-based-scripts.md).
+**Package currency.** An early-development exception approved on 2026-12-02 lets Scalar, and since 2026-12-10 every package and tool, track the current release instead of waiting two weeks. Review it before the first template release.
+
+**Architecture.**
+- Assembly metadata identifies each project's architecture layer without a naming heuristic.
+- Hosts compose through the explicit module catalog. The AppHost reads that catalog to build infrastructure and excludes module assemblies from the Aspire resource model.
+- Migration snapshots are ordered. Resolve parallel migration conflicts by re-scaffolding the later migration on the other branch's model.
+
+**CI.**
+- CI verifies generated variants.
+- SQL-backed tests share a migrated container per assembly and create their own data.
+- Coverage is reported without a merge threshold.
+- SARIF upload is optional where code scanning is unavailable, and PSRule failures still gate infrastructure.
+- TemplateVerifier uses a custom comparison backed by MSTest assertions, so Verify can stay at its last MIT release.
+
+**PSRule workarounds.**
+- PSRule for Azure 1.47.0 reads NSG rules from the parent resource's inline properties, so analysis folds Aspire's expanded child rules into that view.
+- Its ARM evaluator reads Entra's empty JSON permission list as an array holding an empty array. For an empty module catalog, analysis substitutes literal empty arrays in the compiled ARM copy.
+- Aspire publishes the regular Bicep in both cases.
+
+## Consequences
+
+- Breaking a guard rail fails the build or the tests. `eng/negative-checks.cs` proves each one does.
+- The package-currency exception is temporary and must be resolved before release.
