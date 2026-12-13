@@ -80,3 +80,23 @@ tests and completed the script checks on Windows with WSLc. The default, no-CI a
 each passed 275 tests, no-workflows passed 271, and minimal and no-sample passed 167 each.
 After refreshing the local tool cache, the two module cases passed on rerun with 196 tests for
 `modules` and 297 for `orders-modules`. The no-sample token command also passed a separate dry run.
+
+## Worker shutdown in Orders system tests
+
+The [no-ci redelivery test](https://github.com/MarcelMichau/boring-dotnet-starter/actions/runs/49088001946/job/150997867522)
+and an earlier [orders-modules messaging test](https://github.com/MarcelMichau/boring-dotnet-starter/actions/runs/48794367155/job/150015499783)
+both failed on Aspire's stop result before checking the Worker's state. The [no-ci rerun](https://github.com/MarcelMichau/boring-dotnet-starter/actions/runs/49088001946/job/151003017838)
+passed all 275 tests on the same commit. Aspire 17.0.1 [reports this failure](https://github.com/microsoft/aspire/blob/81f56a6b6c58135826723e0e84426b2c42efcfe6/src/Aspire.Hosting/Dcp/DcpExecutor.cs#L1179-L1248)
+when its [polling attempts](https://github.com/microsoft/aspire/blob/81f56a6b6c58135826723e0e84426b2c42efcfe6/src/Aspire.Hosting/Dcp/DcpPipelineBuilder.cs#L16-L35)
+run out. The failed runs did not record whether the process subsequently exited.
+
+Both test classes now use `AppFixture` to stop and restart the Worker. Even after an unsuccessful
+stop command, the fixture waits up to 30 seconds for `Exited`, `Finished` or `NotStarted` before
+letting a test take over the subscription. A timeout reports the last state and the command result.
+Both classes now require a successful restart command and the `Running` state before continuing.
+
+On Windows with WSLc, `dotnet eng/verify-template.cs -- no-ci orders-modules` passed 275 and
+297 tests respectively, plus the script checks. All five snapshots passed. In a disposable
+generated project, a simulated failed stop response exercised three paths. The fixture accepted
+a later confirmed exit, propagated cancellation and failed after 30 seconds when the Worker
+stayed running, reporting both the state and the original failure.

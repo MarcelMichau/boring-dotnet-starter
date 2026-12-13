@@ -1,9 +1,7 @@
 using System.Net;
-using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.DependencyInjection;
 using Starter.Messaging;
 using Starter.Orders.Contracts;
 using Starter.Orders.Contracts.IntegrationEvents;
@@ -53,7 +51,7 @@ public sealed partial class OrderMessagingTests
         var copy = Replay(payload, orderId, messageId, subscription);
 
         await using var receiver = client.CreateReceiver("orders", subscription);
-        await StopWorkerAsync();
+        await AppFixture.StopWorkerAsync(Ct);
         try
         {
             await sender.SendMessageAsync(copy, Ct);
@@ -61,7 +59,7 @@ public sealed partial class OrderMessagingTests
         }
         finally
         {
-            await RunWorkerCommandAsync(KnownResourceCommands.StartCommand);
+            await AppFixture.StartWorkerAsync(Ct);
         }
 
         await AppFixture.EventuallyAsync(async () => !await ContainsAsync(receiver, copy.MessageId), "the Worker to settle the replay", Ct);
@@ -77,10 +75,10 @@ public sealed partial class OrderMessagingTests
     public async Task DeadLetteredMessage_ReplayedByTheJob_IsHandledOnceByItsSubscription()
     {
         // The Worker stays stopped until the replay is queued, so the relay can't send the order's own row first.
-        await StopWorkerAsync();
         Guid orderId;
         string messageId;
         await using var client = new ServiceBusClient(await AppFixture.App.GetConnectionStringAsync("messaging", Ct));
+        await AppFixture.StopWorkerAsync(Ct);
         try
         {
             orderId = await PlaceOrderAsync();
@@ -96,7 +94,7 @@ public sealed partial class OrderMessagingTests
         }
         finally
         {
-            await RunWorkerCommandAsync(KnownResourceCommands.StartCommand);
+            await AppFixture.StartWorkerAsync(Ct);
         }
 
         await AppFixture.EventuallyAsync(async () => await InboxCountAsync(messageId) == 1, "the Worker to handle the replay", Ct);
@@ -104,15 +102,6 @@ public sealed partial class OrderMessagingTests
         Assert.IsFalse(await ContainsAsync(deadLetters, messageId), "The replay job completed the dead letter.");
         Assert.AreEqual(1, await ScalarAsync<int>(
             "SELECT COUNT(*) FROM orders.AuditEntries WHERE EntityId = @id AND Action = 'orders.order.confirmed'", ("id", orderId.ToString())));
-    }
-
-    private async Task StopWorkerAsync()
-    {
-        await RunWorkerCommandAsync(KnownResourceCommands.StopCommand);
-        using var stopped = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        stopped.CancelAfter(TimeSpan.FromSeconds(30));
-        await AppFixture.App.ResourceNotifications.WaitForResourceAsync(
-            "worker", [KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.NotStarted], stopped.Token);
     }
 
     private async Task<ServiceBusMessage> OutboxCopyAsync(string messageId)
@@ -148,13 +137,6 @@ public sealed partial class OrderMessagingTests
 
             await receiver.AbandonMessageAsync(message, cancellationToken: Ct);
         }
-    }
-
-    private async Task RunWorkerCommandAsync(string command)
-    {
-        var resource = AppFixture.App.Services.GetRequiredService<ResourceCommandService>();
-        var result = await resource.ExecuteCommandAsync("worker", command, Ct);
-        Assert.IsTrue(result.Success, result.Message);
     }
 
     private async Task<bool> ContainsAsync(ServiceBusReceiver receiver, string messageId) =>

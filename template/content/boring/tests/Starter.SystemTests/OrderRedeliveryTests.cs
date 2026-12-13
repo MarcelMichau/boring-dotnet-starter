@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Data.SqlClient;
@@ -66,14 +65,9 @@ public sealed class OrderRedeliveryTests
 
     private async Task WithScriptedWorkerAsync(string[] intervals, Func<ServiceBusClient, Task> test)
     {
-        await RunWorkerCommandAsync(KnownResourceCommands.StopCommand);
+        await AppFixture.StopWorkerAsync(Ct);
         try
         {
-            using var stopped = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            stopped.CancelAfter(TimeSpan.FromSeconds(30));
-            await AppFixture.App.ResourceNotifications.WaitForResourceAsync(
-                "worker", [KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.NotStarted], stopped.Token);
-
             var messaging = await AppFixture.App.GetConnectionStringAsync("messaging", Ct);
             var settings = new Dictionary<string, string?>
             {
@@ -108,10 +102,7 @@ public sealed class OrderRedeliveryTests
         }
         finally
         {
-            await RunWorkerCommandAsync(KnownResourceCommands.StartCommand);
-            using var running = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            running.CancelAfter(TimeSpan.FromSeconds(60));
-            await AppFixture.App.ResourceNotifications.WaitForResourceAsync("worker", KnownResourceStates.Running, running.Token);
+            await AppFixture.StartWorkerAsync(Ct);
         }
     }
 
@@ -137,12 +128,6 @@ public sealed class OrderRedeliveryTests
         return (await deadLetters.PeekMessagesAsync(250, fromSequenceNumber: 0, Ct)).FirstOrDefault(message =>
             message.MessageId == messageId
             || (message.ApplicationProperties.TryGetValue(MessageProperties.OriginalMessageId, out var original) && (string)original == messageId));
-    }
-
-    private async Task RunWorkerCommandAsync(string command)
-    {
-        var result = await AppFixture.App.ResourceCommands.ExecuteCommandAsync("worker", command, Ct);
-        Assert.IsTrue(result.Success, result.Message);
     }
 
     private async Task<int> InboxCountAsync(string messageId)

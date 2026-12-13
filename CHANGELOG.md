@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Phase 7i — Worker shutdown in system tests
+
+- If Orders tests intermittently fail with "Failed to stop resource", update `AppFixture.cs`,
+  `OrderMessagingTests.cs` and `OrderRedeliveryTests.cs` together. The tests now wait for Aspire
+  to confirm that the Worker stopped even when its stop command reports failure.
+
 ### Phase 7i — Retrofit fixes
 
 - Add `AuthorizationRouteSamples.cs` alongside the updated `AuthorizationMatrix.cs`. Move constrained

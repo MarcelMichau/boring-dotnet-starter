@@ -100,6 +100,36 @@ public static partial class AppFixture
         }
     }
 
+    public static async Task StopWorkerAsync(CancellationToken cancellationToken)
+    {
+        var result = await App.ResourceCommands.ExecuteCommandAsync("worker", KnownResourceCommands.StopCommand, cancellationToken);
+        using var stopped = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        stopped.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            var state = await App.ResourceNotifications.WaitForResourceAsync(
+                "worker", [KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.NotStarted], stopped.Token);
+            if (!result.Success)
+            {
+                Console.WriteLine($"Aspire reported '{result.Message}' but the Worker reached {state}.");
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            var state = App.ResourceNotifications.TryGetCurrentState("worker", out var current) ? current.Snapshot.State?.Text : null;
+            Assert.Fail($"Worker did not stop within 30 seconds of the command. Last state: {state ?? "unknown"}. Command success: {result.Success}. {result.Message}");
+        }
+    }
+
+    public static async Task StartWorkerAsync(CancellationToken cancellationToken)
+    {
+        var result = await App.ResourceCommands.ExecuteCommandAsync("worker", KnownResourceCommands.StartCommand, cancellationToken);
+        Assert.IsTrue(result.Success, result.Message);
+        using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        running.CancelAfter(TimeSpan.FromSeconds(60));
+        await App.ResourceNotifications.WaitForResourceAsync("worker", KnownResourceStates.Running, running.Token);
+    }
+
     public static async Task<int?> RunJobAsync(string job, CancellationToken cancellationToken)
     {
         var started = await App.ResourceCommands.ExecuteCommandAsync(job, KnownResourceCommands.StartCommand, cancellationToken);
