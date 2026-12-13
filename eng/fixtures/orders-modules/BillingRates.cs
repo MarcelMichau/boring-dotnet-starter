@@ -32,6 +32,9 @@ public sealed partial class BillingModule
         builder.Services.AddOptions<RateOptions>().BindConfiguration(RateOptions.SectionName)
             .Validate(options => !authenticated || !string.IsNullOrWhiteSpace(options.ApiKey), "Rates:ApiKey is required.")
             .ValidateOnStart();
+        builder.Services.AddOptions<RateBudget>().BindConfiguration(RateOptions.SectionName)
+            .Validate(options => options.Retries is 1 or 2, "Rates:Retries must be 1 or 2.")
+            .ValidateOnStart();
         builder.Services.AddHttpClient<IRates, Rates>("rates", (services, http) =>
         {
             http.BaseAddress = new Uri("https+http://rates");
@@ -39,16 +42,21 @@ public sealed partial class BillingModule
             {
                 http.DefaultRequestHeaders.Add("X-Api-Key", key);
             }
-        }).ConfigureStandardBudget(options =>
+        }).ConfigureStandardBudget((services, options) =>
         {
             options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(5);
             options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(2);
-            options.Retry.MaxRetryAttempts = 1;
+            options.Retry.MaxRetryAttempts = services.GetRequiredService<IOptions<RateBudget>>().Value.Retries;
             options.Retry.Delay = TimeSpan.FromMilliseconds(200);
         });
     }
 
-    private static void MapRates(RouteGroupBuilder module) =>
+    private static void MapRates(RouteGroupBuilder module)
+    {
+        module.MapGet("/rates/{countryCode:length(2)}/{year:int:range(2000,2100)}/{station:length(3)}",
+            (string countryCode, int year, string station) => TypedResults.Ok($"{countryCode}-{year}-{station}"))
+            .WithName("GetBillingRate").RequirePermission(BillingPermissions.Read);
+
         module.MapPost("/rates", async Task<IResult> (IRates rates, BillingDbContext db, TimeProvider clock, HttpContext http, CancellationToken ct) =>
         {
             if (await rates.TodayAsync(ct) is not { } rate)
@@ -61,12 +69,18 @@ public sealed partial class BillingModule
             await db.SaveChangesAsync(ct);
             return TypedResults.Ok(item.Name);
         }).RequirePermission(BillingPermissions.Write).RequireIdempotencyKey().Produces<string>().ProducesProblem(503);
+    }
 }
 
 internal sealed class RateOptions
 {
     public const string SectionName = "Rates";
     public string? ApiKey { get; set; }
+}
+
+internal sealed class RateBudget
+{
+    public int Retries { get; set; } = 1;
 }
 
 internal interface IRates

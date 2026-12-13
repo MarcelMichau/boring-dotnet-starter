@@ -78,6 +78,46 @@ public sealed class ExternalHttpTests
     }
 
     [TestMethod]
+    [DataRow(1, 2, HttpStatusCode.ServiceUnavailable)]
+    [DataRow(2, 3, HttpStatusCode.OK)]
+    public async Task StandardBudget_UsesValidatedModuleSettings(int retries, int attempts, HttpStatusCode expected)
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
+        builder.AddServiceDefaults();
+        builder.Services.AddOptions<Budget>().Configure(b => b.Retries = retries).Validate(b => b.Retries is 1 or 2);
+        var provider = new TransientFailures();
+        builder.Services.AddHttpClient("rates").ConfigurePrimaryHttpMessageHandler(() => provider)
+            .ConfigureStandardBudget((services, options) =>
+            {
+                options.Retry.MaxRetryAttempts = services.GetRequiredService<IOptions<Budget>>().Value.Retries;
+                options.Retry.Delay = TimeSpan.Zero;
+            });
+
+        using var host = builder.Build();
+        using var client = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("rates");
+        using var response = await client.GetAsync(new Uri("https://example.invalid/rates"), TestContext.CancellationToken);
+        Assert.AreEqual(expected, response.StatusCode);
+        Assert.AreEqual(attempts, provider.Count);
+    }
+
+    [TestMethod]
+    public async Task StandardBudget_InvalidModuleSettings_FailPipelineStartup()
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
+        builder.AddServiceDefaults();
+        builder.Services.AddOptions<Budget>().Configure(b => b.Retries = 3)
+            .Validate(b => b.Retries is 1 or 2, "Retries must be 1 or 2.");
+        builder.Services.AddHttpClient("rates").ConfigureStandardBudget((services, options) =>
+            options.Retry.MaxRetryAttempts = services.GetRequiredService<IOptions<Budget>>().Value.Retries);
+
+        using var host = builder.Build();
+        var validator = host.Services.GetRequiredService<IAsyncStartupValidator>();
+        var error = await Assert.ThrowsExactlyAsync<OptionsValidationException>(async () =>
+            await validator.ValidateAsync(TestContext.CancellationToken));
+        Assert.AreEqual(typeof(Budget), error.OptionsType);
+    }
+
+    [TestMethod]
     public async Task StandardBudget_InvalidTimeoutCombination_FailsStartupValidation()
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
@@ -111,6 +151,11 @@ public sealed class ExternalHttpTests
         var url = new Uri("https://example.invalid/rates");
         await Assert.ThrowsExactlyAsync<TimeoutRejectedException>(() => client.GetAsync(url, TestContext.CancellationToken));
         await Assert.ThrowsAsync<OperationCanceledException>(() => client.GetAsync(url, new CancellationToken(canceled: true)));
+    }
+
+    private sealed class Budget
+    {
+        public int Retries { get; set; }
     }
 
     private sealed class SlowProvider : HttpMessageHandler

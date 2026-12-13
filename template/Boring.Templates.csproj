@@ -33,7 +33,12 @@
                         PackagePath="content/content/boring/templates/module/src/Modules/ModuleName/.boring-module.json" />
   </ItemGroup>
 
-  <Target Name="StampTemplateProvenance" DependsOnTargets="InitializeSourceControlInformation" Outputs="%(TemplateProvenance.Identity)">
+  <Target Name="CheckTemplateRevision" DependsOnTargets="InitializeSourceControlInformation">
+    <Warning Condition="'$(SourceRevisionId)' == ''"
+             Text="No source commit is available for .boring.json and .boring-module.json. Pack from a Git checkout or supply -p:SourceRevisionId=&lt;full commit SHA&gt; for an exact source export." />
+  </Target>
+
+  <Target Name="StampTemplateProvenance" DependsOnTargets="CheckTemplateRevision" Outputs="%(TemplateProvenance.Identity)">
     <PropertyGroup>
       <_ProvenanceSource>%(TemplateProvenance.Identity)</_ProvenanceSource>
       <_ProvenancePackagePath>%(TemplateProvenance.PackagePath)</_ProvenancePackagePath>

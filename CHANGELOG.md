@@ -10,6 +10,16 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Phase 7i — Retrofit fixes
+
+- Add `AuthorizationRouteSamples.cs` alongside the updated `AuthorizationMatrix.cs`. Move constrained
+  route values needed by both authorization suites into the shared map, keyed by endpoint name.
+  Existing matrix callbacks still override individual parameters. Remove local policy-test workarounds.
+- `ConfigureStandardBudget((services, options) => ...)` can read validated module settings. Existing
+  single-argument callbacks still work. The external service guide explains provider-key precedence.
+- The no-sample quickstart now uses a placeholder scope. The [upgrade recipe](docs/getting-started.md#upgrade-an-existing-project)
+  preserves local secret-store IDs. Packing warns if the SDK cannot determine the source commit.
+
 ### Phase 7i — Ridgeline trial follow-ups
 
 - **Breaking for projects relying on implicit vault grants.** API and Worker lose unconditional Key Vault read access.

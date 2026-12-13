@@ -273,6 +273,7 @@ tests/Acme.Shop.Testing/Acme.Shop.Testing.csproj
 tests/Acme.Shop.Testing/ApiFactory.cs
 tests/Acme.Shop.Testing/AppHostSettings.cs
 tests/Acme.Shop.Testing/AuthorizationMatrix.cs
+tests/Acme.Shop.Testing/AuthorizationRouteSamples.cs
 tests/Acme.Shop.Testing/HttpAssert.cs
 tests/Acme.Shop.Testing/MetricTagRecorder.cs
 tests/Acme.Shop.Testing/ModuleApiFixture.cs

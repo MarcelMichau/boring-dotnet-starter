@@ -52,6 +52,26 @@ deadline and `IdempotencyEndpoints.Lease`. Propagate caller cancellation. The de
 across clients. `ConfigureStandardBudget` replaces it for one named client and confines the library's experimental
 removal API to one call. Configuring a guessed `client-standard` option name has no effect on the shared handler.
 
+For a configurable budget, register the module settings in each calling host, including jobs. Resolve
+`IOptions<T>.Value` inside the callback so the module validator runs before the pipeline uses those settings.
+The service provider is the root provider. Use startup settings here and avoid scoped services.
+
+```csharp
+builder.Services.AddOptions<RateOptions>().BindConfiguration("Rates")
+    .Validate(settings => settings.Retries is 1 or 2, "Rates:Retries must be 1 or 2.")
+    .ValidateOnStart();
+builder.Services.AddHttpClient<IRates, Rates>("rates",
+    http => http.BaseAddress = new Uri("https+http://rates"))
+    .ConfigureStandardBudget((services, options) =>
+    {
+        var settings = services.GetRequiredService<IOptions<RateOptions>>().Value;
+        options.Retry.MaxRetryAttempts = settings.Retries;
+    });
+```
+
+Use this registration in place of the fixed budget above. Give `RateOptions` a public `int Retries`
+property with a valid default, or provide the setting in every environment.
+
 Use `HybridCache.GetOrCreateAsync` for successful lookups. Include all inputs that change the answer in the key.
 Translate transient failures **outside** the cache factory to avoid caching an outage. A new job has a cold cache.
 Choose the outage policy in the handler. For optional data store an explicit unchecked outcome. When the operation
@@ -60,6 +80,13 @@ declare `.ProducesProblem(503)`. Pass a positive optional delay for `Retry-After
 the claim on 5xx. Use safe details and keep tokens, raw queries and personal data out of telemetry.
 
 ## First paid provider
+
+When `ExternalSecrets:Enabled` is true, the dedicated provider store is authoritative for any keys it
+contains. The API, Worker and jobs load it after environment variables and command-line arguments.
+In Development, ServiceDefaults user secrets win a collision. In Azure, Key Vault wins. This keeps a
+stale launch setting from overriding a rotated credential. Reserve the store for provider keys only.
+Remove duplicate entries and rotate the value in that store. Never pass credentials on the command line
+or through environment variables.
 
 1. Set `RequiresSecrets: true` in the service declaration. Bind `Rates:ApiKey` to a module option with a required
    validator and `ValidateOnStart` only where the client is registered. Supply the key via the provider's

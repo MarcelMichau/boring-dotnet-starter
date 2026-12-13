@@ -97,11 +97,19 @@ public static class AuthorizationMatrix
         ArgumentNullException.ThrowIfNull(services);
         var constraints = services.GetRequiredService<IInlineConstraintResolver>();
         var values = new RouteValueDictionary();
+        if (AuthorizationRouteSamples.For(endpoint) is { } shared)
+        {
+            foreach (var (name, value) in shared)
+            {
+                values.Add(name, value);
+            }
+        }
+
         if (samples is not null)
         {
             foreach (var (name, value) in samples)
             {
-                values.Add(name, value);
+                values[name] = value;
             }
         }
 
@@ -134,6 +142,6 @@ public static class AuthorizationMatrix
         }
 
         throw new InvalidOperationException(
-            $"No sample value satisfies '{parameter.Name}' in '{route}'. Pass routeValues to AuthorizationMatrix.RunAsync.");
+            $"No sample value satisfies '{parameter.Name}' in '{route}'. Check the endpoint's .WithName(...) and its entry in AuthorizationRouteSamples.cs, or an explicit routeValues override.");
     }
 }

@@ -28,12 +28,16 @@ retries once on that error. CI uses the script.
 
 Mint a development token before first startup to create the signing key. If a running API reports a missing
 signature key after your first mint, restart the API once.
+<!--#if (!sampleModule) -->
+This project starts without modules. The placeholder scope `Example.Read` initializes the signing key
+and grants no permissions here. After adding a module, mint a new token with its declared scopes.
+<!--#endif -->
 
 ```
 <!--#if (sampleModule) -->
 dotnet scripts/dev-token.cs -- --scope Orders.Read --scope Orders.Write
 <!--#else -->
-dotnet scripts/dev-token.cs -- --scope Billing.Read
+dotnet scripts/dev-token.cs -- --scope Example.Read
 <!--#endif -->
 dotnet aspire run
 ```
@@ -176,8 +180,8 @@ the command instead. Run it from the repository root: it adds the project refere
 
 ## Endpoint conventions
 
-- `POST /quotes` creates a resource. Require an `Idempotency-Key`.
-- `POST /quotes/{id}/lines` changes the quote. Require its ETag in `If-Match` (428 missing, 412 stale). The architecture
+- `POST /items` creates a resource. Require an `Idempotency-Key`.
+- `POST /items/{id}/notes` changes an item. Require its ETag in `If-Match` (428 missing, 412 stale). The architecture
   test treats `id` and names ending in `Id` as existing resources on non-GET routes. A replay key may be useful too.
 - For repeated changes, keep a module-local `LoadForChangeAsync(id, ifMatch, ct)` returning a union of the tracked
   aggregate, `NotFoundError` and `PreconditionFailedError`. Apply access filters and includes there. Check
@@ -189,10 +193,14 @@ the command instead. Run it from the repository root: it adds the project refere
   [Expedite](src/Modules/Orders/Starter.Orders/Features/ExpediteOrder/ExpediteOrderHandler.cs) check the ETag
   before applying business rules so a stale request returns 412 even if the order is already cancelled.
 <!--#endif -->
-- For constrained authorization tests pass `routeValues` to `AuthorizationMatrix.RunAsync` alongside
-  `arrangeAuthorizedCaller: null` and the cancellation token. Return a dictionary for the matching endpoint
-  (e.g. `countryCode` = `ZA`, `year` = `2030`), or null to use the defaults.
-- Subscribe using the publishing module's Contracts constant, e.g. `BillingTopic.Name`. In an integration test,
+- For routes with constraints, name the endpoint with `.WithName("GetCalendar")`. Add a case before
+  `_ => null` in [AuthorizationRouteSamples.cs](tests/Starter.Testing/AuthorizationRouteSamples.cs).
+  Both the policy test and each module's authorization matrix use these samples. A matrix's optional
+  `routeValues` callback overrides individual values for that run.
+  ```csharp
+  "GetCalendar" => new Dictionary<string, string> { ["countryCode"] = "ZA", ["year"] = "2030" },
+  ```
+- Subscribe using the publishing module's Contracts constant, e.g. `<Module>Topic.Name`. In an integration test,
   `builder.Services.AddIntegrationEventDispatch(fixture.RegistryFor(module.Messaging))` brings in upstream publications
   without registering other modules' handlers. Then call `module.AddWorker(builder)` with the fixture's SQL settings.
 
@@ -212,7 +220,8 @@ The apps run as `Development` locally, `Testing` in tests, and `Dev` and `Prod` 
 
 Use `ConfigureStandardBudget` on a named client to replace the default policy for that client. To make its settings
 configurable, bind a small options class of your own (timeouts, retry
-count) and copy its values into `HttpStandardResilienceOptions` in code. Binding `HttpStandardResilienceOptions` itself
+count) and [resolve the validated options](docs/external-services.md#timeouts-and-failures) in the
+`(services, options)` overload. Binding `HttpStandardResilienceOptions` itself
 fails the build with `EXTEXP0001`, because the configuration binding generator reaches its experimental retry budget.
 
 ## Caching

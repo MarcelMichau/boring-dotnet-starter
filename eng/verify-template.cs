@@ -238,7 +238,7 @@ static class Verify
         var actual = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
         var commit = actual["commit"]?.GetValue<string>() ?? "";
         actual.Remove("commit");
-        if (!JsonNode.DeepEquals(actual, expected) || commit.Length != 40)
+        if (!JsonNode.DeepEquals(actual, expected) || !Regex.IsMatch(commit, "^[0-9a-fA-F]{40}$"))
         {
             actual["commit"] = commit;
             throw new CaseFailure($"--- {file} is {actual.ToJsonString()}, expected {expected.ToJsonString()} and a commit SHA");
@@ -353,6 +353,12 @@ static class Verify
         File.Copy(Path.Combine(fixture, "RecordPlacedOrder.cs"), $"{billing}/IntegrationEvents/RecordPlacedOrder.cs", overwrite: true);
         File.Copy(Path.Combine(fixture, "OrderMessagingTests.Billing.cs"), $"tests/{Name}.SystemTests/OrderMessagingTests.Billing.cs", overwrite: true);
         File.Copy(Path.Combine(fixture, "BillingRates.cs"), $"{billing}/BillingRates.cs");
+        Files.Edit($"tests/{Name}.Testing/AuthorizationRouteSamples.cs", source => Files.Replace(source,
+            "            _ => null,",
+            """
+                        "GetBillingRate" => new Dictionary<string, string> { ["countryCode"] = "ZA", ["year"] = "2030", ["station"] = "CPT" },
+                        _ => null,
+            """.ReplaceLineEndings(Files.NewLine(source))));
         var tests = $"tests/Modules/Billing/{Name}.Billing.IntegrationTests";
         File.Copy(Path.Combine(fixture, "BillingTests.cs"), $"{tests}/BillingTests.cs");
         Files.Edit($"{tests}/BillingApi.cs", source => Files.Replace(

@@ -52,3 +52,31 @@ The packed `orders-modules`, `modules` and `minimal` cases passed 286, 190 and 1
 After tightening secret-source selection, the updated Billing suite passed 18 tests, the cross-process
 lookup, job and replay scenario passed again, and local dev and prod publish outputs had exactly the
 API and refresh job vault grants. The nested POST probe failed rule 10 as intended.
+
+## Retrofit follow-up · 13 December 2026
+
+- **R1.** Both authorization suites build paths through `AuthorizationMatrix.PathFor`. A test-only
+  [sample map](../../template/content/boring/tests/Starter.Testing/AuthorizationRouteSamples.cs) supplies
+  values by endpoint name. Per-run overrides win for the parameters they supply. The `orders-modules`
+  verification case exercises a named Billing endpoint with two length constraints and a bounded year.
+  Removing its map entry made the policy test fail with the route, parameter and file to edit.
+  Restoring the entry made it pass.
+- **R2.** Sample-free output uses an explicitly labelled placeholder scope to initialize the local signing
+  key. Endpoint examples use generic resources. Snapshot tests check both branches and the sample map link.
+- **R3.** [The standard pipeline builder](https://learn.microsoft.com/dotnet/api/microsoft.extensions.http.resilience.httpstandardresiliencepipelinebuilderextensions.configure)
+  passes options first and the service provider second. The client helper adapts that callback to
+  `(services, options)` and retains the original overload. Tests count sends and reject invalid module
+  settings at startup. Billing separates budget and credential validation so a missing key is reported once.
+- **R4.** The [provider guide](../../template/content/boring/docs/external-services.md#first-paid-provider)
+  documents the intentional last-provider priority of the dedicated credential store over environment
+  variables and command-line settings. No host ordering or vault access changed.
+- **R5.** The [upgrade recipe](../getting-started.md#upgrade-an-existing-project) preserves all three
+  secret-store IDs. Applying the patch to a disposable old project reproduced the target files after
+  normalizing those IDs. Packing an export without Git metadata raised the new warning. Passing the
+  known commit through `SourceRevisionId` stamped both records. Keep tree hashes separate from commits.
+
+All five snapshot cases passed. All eight generated cases built with warnings as errors, passed their
+tests and completed the script checks on Windows with WSLc. The default, no-CI and skip-restore cases
+each passed 275 tests, no-workflows passed 271, and minimal and no-sample passed 167 each.
+After refreshing the local tool cache, the two module cases passed on rerun with 196 tests for
+`modules` and 297 for `orders-modules`. The no-sample token command also passed a separate dry run.

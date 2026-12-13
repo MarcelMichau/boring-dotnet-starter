@@ -50,6 +50,7 @@ public sealed class AuthorizationMatrixPathTests
         values["year"] = "1900";
         var error = Assert.ThrowsExactly<InvalidOperationException>(() => AuthorizationMatrix.PathFor(endpoint, app.Services, values));
         StringAssert.Contains(error.Message, "'year'");
+        StringAssert.Contains(error.Message, "AuthorizationRouteSamples.cs");
         StringAssert.Contains(error.Message, "routeValues");
     }
 
@@ -62,6 +63,7 @@ public sealed class AuthorizationMatrixPathTests
         var error = Assert.ThrowsExactly<InvalidOperationException>(() => AuthorizationMatrix.PathFor(endpoint, app.Services));
 
         StringAssert.Contains(error.Message, "'code'");
+        StringAssert.Contains(error.Message, "AuthorizationRouteSamples.cs");
     }
 
     private async Task<WebApplication> StartAsync(string pattern)

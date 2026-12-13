@@ -100,6 +100,13 @@ internal static partial class SnapshotDirectory
         StringAssert.Contains(readme, "ASPIRE_CONTAINER_RUNTIME");
         const string ordersContext = "src/Modules/Orders/Acme.Shop.Orders/Persistence/OrdersDbContext.cs";
         Assert.AreEqual(actual.ContainsKey(ordersContext), readme.Contains($"({ordersContext})", StringComparison.Ordinal));
+        const string samples = "tests/Acme.Shop.Testing/AuthorizationRouteSamples.cs";
+        Assert.IsTrue(actual.ContainsKey(samples));
+        StringAssert.Contains(readme, $"({samples})");
+        var scope = actual.ContainsKey(ordersContext) ? "Orders.Read" : "Example.Read";
+        StringAssert.Contains(readme, $"dotnet scripts/dev-token.cs -- --scope {scope}");
+        Assert.AreEqual(!actual.ContainsKey(ordersContext), readme.Contains("placeholder scope", StringComparison.Ordinal));
+        Assert.DoesNotContain("--scope Billing.Read", readme);
         StringAssert.Contains(actual["docs/external-services.md"], "ConfigureStandardBudget");
         var mint = readme.IndexOf("dotnet scripts/dev-token.cs", StringComparison.Ordinal);
         Assert.IsTrue(mint >= 0 && mint < readme.IndexOf("dotnet aspire run", StringComparison.Ordinal));
