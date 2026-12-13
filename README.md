@@ -7,7 +7,7 @@ A `dotnet new` template for a "boring" modern .NET solution. Its components are 
 - **Azure only, through Aspire.** One AppHost runs the solution locally and describes its Azure infrastructure. `aspire deploy` ships it to Azure Container Apps.
 - **Production shape from day one.** Private networking, managed identity everywhere, no secrets, alerts and an audit trail. Dev mirrors prod and saves money only on SKUs.
 
-> **Status: feature complete, pre-release.** The template builds and its tests pass for every switch combination, and a generated solution has been deployed end to end to Azure, in dev and in reviewer-gated prod. It isn't published to NuGet yet. Open items are listed in [Known gaps](docs/known-gaps.md).
+> **Status: feature complete, pre-release.** The template builds and its tests pass with its default switches, with each switch turned off on its own and with all of them off, and a generated solution has been deployed end to end to Azure, in dev and in reviewer-gated prod. It isn't published to NuGet yet. Open items are listed in [Known gaps](docs/known-gaps.md).
 
 ```
 dotnet new install ./template/content/boring
@@ -59,7 +59,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 | | Dependabot, CodeQL and code coverage |
 | Engineering | Central Package Management, lock files, package source mapping, warnings as errors, pinned .NET tools |
 | | MSTest 4 with a real SQL engine (the Azure SQL Database container) and the Service Bus emulator through Aspire, plus architecture tests |
-| | Template verification across every switch combination: snapshots, builds and tests, added modules, PSRule and actionlint |
+| | Template verification of the default, each switch off and all switches off: snapshots, builds and tests, added modules, PSRule and actionlint |
 
 ## Documentation
 

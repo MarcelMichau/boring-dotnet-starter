@@ -38,13 +38,13 @@ Take the first answer that applies:
 - **Operator-owned values in files.** Changing a team mailbox shouldn't need a release.
 
 ## Shared settings: how they reach the apps
-**Where they live.** The AppHost's `appsettings.json`:
+**Where they live.** The AppHost's `appsettings.json`. The template ships only the Dev sampling overlay; the `Orders` base value below shows where a module's shared default would go (`OrdersOptions.ExpireUnpaidAfter` defaults to one day in code):
 
 ```jsonc
 "SharedSettings": {
-  "Orders": { "ExpireUnpaidAfter": "1.00:00:00" },          // base: every environment
+  "Orders": { "ExpireUnpaidAfter": "1.00:00:00" },          // base: every environment (illustrative)
   "Environments": {
-    "Dev": { "AzureMonitor": { "SamplingRatio": 1.0 } }     // overlay: app environment Dev only
+    "Dev": { "AzureMonitor": { "SamplingRatio": 1.0 } }     // overlay: app environment Dev only (shipped)
   }
 }
 ```
@@ -77,14 +77,14 @@ Overlays are named after the app environment (`Development`, `Testing`, `Dev`, `
 5. Runtime settings: in Azure, App Configuration key-values under `Runtime:` (`Select("Runtime:*")`, refreshed). Locally and in tests, the `Runtime:` section of `appsettings.Development.json` / test configuration.
 6. Azure App Configuration feature flags (`UseFeatureFlags()`, refreshed). Dev and prod only.
 
-- **A key is either a host setting or a shared setting, never both.** An architecture test fails when a key appears in the AppHost's `SharedSettings` (base or any overlay) and in any host's `appsettings*.json`. Environment variables override the files silently, so a key in both places would hide the file's value.
+- **A key is either a host setting or a shared setting, never both.** An architecture test (rule 22) fails when a key appears in the AppHost's `SharedSettings` (base or any overlay) and in any host's `appsettings*.json`. Environment variables override the files silently, so a key in both places would hide the file's value.
 - **An overlay is named after an app environment.** An architecture test fails on any other name, which would never apply.
 
 ## Options pattern (host and shared settings)
 - Each module owns an options class bound to its section: `OrdersOptions` ← `Orders`. Binding is the same whether the section comes from a host's files or from the shared settings.
 - Data annotations + the **source-generated validator** (`[OptionsValidator]`) + `AddOptionsWithValidateOnStart<TOptions, TValidator>()`. A bad value fails startup → the new revision never becomes healthy → the previous one keeps serving.
 - Code takes `IOptions<T>`; settings are fixed per revision.
-- Architecture test: every `*Options` class has a validator registered for startup validation.
+- Architecture test (rule 15): every `*Options` class has a validator registered for startup validation.
 
 ## Feature flags — built on Microsoft.FeatureManagement
 **Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware.
@@ -145,7 +145,7 @@ builder.Services
   ```
 - **A missing flag is off.** Code must be correct with the flag off; deploys never depend on a flag existing. (Verified by a test, since the reference doesn't state this behaviour.)
 - Flags are **not created or changed by deployments**, so a deploy can't silently revert a runtime toggle.
-- **Architecture test fails the build** when a flag's `RemoveBy` date has passed, or when a flag constant lacks `Owner` / `RemoveBy`.
+- **Architecture test (rule 16) fails the build** when a flag's `RemoveBy` date has passed, or when a flag constant lacks `Owner` / `RemoveBy`.
 - Removal order: delete the code path → deploy → delete the flag from App Configuration.
 
 **Gaps we fill (library has no equivalent)**
@@ -187,9 +187,9 @@ builder.Services
 **Local and tests:** values come from the host's `appsettings.Development.json` or test configuration under the same `Runtime:` section, and tests can change them at runtime through the configuration to exercise `IRuntimeOptions<T>` and its fallback.
 
 **Rules (tests and analyzers)**
-- Architecture test: every `*RuntimeOptions` class is registered through `AddRuntimeOptions<T>`, and no constructor or endpoint parameter takes `IOptions<T>`, `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` of one.
+- Architecture test (rule 22): every `*RuntimeOptions` class is registered through `AddRuntimeOptions<T>`, and no constructor or endpoint parameter takes `IOptions<T>`, `IOptionsMonitor<T>` or `IOptionsSnapshot<T>` of one.
 - Unit test: an invalid refreshed value is rejected, the previous value stays, and the warning and counter are emitted.
-- Architecture test: `Runtime:` keys appear only in `appsettings.Development.json` and `appsettings.Testing.json`, never in `appsettings.Dev/Prod.json` or the AppHost's shared settings. In Azure the store is their only source.
+- Architecture test (rule 22): `Runtime:` keys appear only in `appsettings.Development.json` and `appsettings.Testing.json`, never in `appsettings.Dev/Prod.json` or the AppHost's shared settings. In Azure the store is their only source.
 
 **Gap we fill:** `AddRuntimeOptions<T>` / `IRuntimeOptions<T>`, which keep the last valid value on refresh. The options library validates on access and has no keep-last-good behaviour. Binding, validators and App Configuration refresh remain the library's.
 
@@ -197,13 +197,17 @@ builder.Services
 
 ## External services
 
-AppHost owns `ExternalServices:<name>:Url` in its appsettings file. It is an HTTPS origin for Aspire discovery. Business settings continue to follow the host/shared split. API, Worker and job references are independent. The public service name and origin contain no credentials. To configure HTTP resilience, bind a small validated options class for the module rather than the experimental `HttpStandardResilienceOptions` type.
+A module declares each third-party HTTP service it calls in `IModule.ExternalServices` (see [Solution layout](solution-layout.md#hosts)). Its address is wiring, not a module setting:
+- The AppHost's `appsettings.json` holds `ExternalServices:<name>:Url`, an HTTPS origin with no credentials, and the AppHost passes it to the API, the Worker and the jobs that declare the service, through Aspire service discovery. An architecture test (rule 23) checks every declared service has a valid origin.
+- The module's other settings for that service (timeouts, retry counts) follow the host/shared split above. Bind them to a small validated options class of the module's own; binding the experimental `HttpStandardResilienceOptions` type directly fails the build (`EXTEXP0001`).
+
+The generated `docs/external-services.md` covers the client, outage handling, local development and test doubles.
 
 ## Secrets (when needed)
-- For `RequiresSecrets`, only the consuming resources receive the vault reference and Secrets User role. The configuration provider reads at startup. A revision restart is required on rotation. Vault-wide permission covers all secrets, so use separate vaults for isolation.
-- Development permits a dedicated unencrypted user-secrets store on ServiceDefaults for local provider keys. This keeps them separate from the API's token signing material. Tests use synthetic settings and disable this source.
-- None in the template — Azure dependencies use managed identity; Entra apps have no client secrets.
+- None in the template: Azure dependencies use managed identity, and Entra apps have no client secrets.
 - When a third-party secret appears: Key Vault, loaded with Aspire's `AddAzureKeyVaultSecrets`, bound to options. Never in `appsettings*.json` (the AppHost's shared settings included), App Configuration plain values, or GitHub secrets for runtime use.
+- An external service declared with `RequiresSecrets` gives only the resources that call it the vault reference and the Key Vault Secrets User role. The configuration provider reads secrets at startup, so a rotation needs a revision restart. The role covers every secret in the vault; use separate vaults to isolate them.
+- In `Development`, provider keys may live in a dedicated user-secrets store on ServiceDefaults, separate from the API's token signing key. Tests use synthetic settings and disable this source.
 
 ## Local emulator
 - The App Configuration emulator is available via Aspire's `RunAsEmulator()` for anyone who wants to exercise the provider locally; not on by default (flags come from `appsettings.Development.json`, shared settings from the AppHost).
@@ -211,7 +215,7 @@ AppHost owns `ExternalServices:<name>:Url` in its appsettings file. It is an HTT
 ## Tests
 - Integration/system tests set flags through test configuration (`feature_management:feature_flags`), and run with a flag on and off where it matters.
 - A test asserts that an undefined flag evaluates to off.
-- Architecture tests: options validated on start; flag constants have `Owner` + `RemoveBy` and none are past due; no `IsDevelopment()` outside Hosts (analyzer); no key in both the AppHost's shared settings and a host's `appsettings*.json`; overlays named after an app environment.
+- Architecture tests (rules 15, 16 and 22): options validated on start; flag constants have `Owner` + `RemoveBy` and none are past due; no key in both the AppHost's shared settings and a host's `appsettings*.json`; overlays named after an app environment. The analyzer bans `IsDevelopment()` outside Hosts.
 - Startup test per host: the app starts with `appsettings.Dev.json` plus the Dev shared settings, and with `appsettings.Prod.json` plus the Prod shared settings, plus fake wiring values.
 - Unit tests (`Starter.BuildingBlocks.Tests`): `SharedSettings.For` applies the overlay over the base, flattens like configuration, ignores other environments' overlays, and its keys round-trip through environment variables.
 

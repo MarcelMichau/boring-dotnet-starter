@@ -23,11 +23,18 @@ The module template under `templates/module/` isn't in the solution. Its `Module
 
 To try the packaged template by hand, install it into a custom hive: `dotnet new install <package> --debug:custom-hive <dir>`, passing the option and its value as separate arguments. Installing a folder into the global hive shadows the packaged template.
 
+### Packing a reproducible package
+
+`.boring.json` and `.boring-module.json` record the commit the package was packed from, taken from the SDK's [source revision](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#sourcerevisionid). Pack from a clean checkout:
+- Uncommitted edits record the same commit as their base.
+- Folder installs, and exports without Git metadata, record an empty commit. For an export of a known commit, pass `-p:SourceRevisionId=<full commit SHA>`. Packing accepts only 40 hexadecimal characters, and when it detects a Git checkout the value must match the current commit. Without Git metadata it can check only the format, so verify the commit before exporting.
+- For a trial with unpublished edits, keep the package and record the tree hash separately. A tree hash can't identify a commit to check out.
+
 ## Verifying a change
 
 Run these before committing.
 
-**Every switch combination: `dotnet eng/verify-template.cs -- [case ...]`.** It packs and installs the template, then creates every switch combination. Each must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+**Generated solutions: `dotnet eng/verify-template.cs -- [case ...]`.** It packs and installs the template, then creates one solution per case: the defaults (`default`), each switch turned off on its own (`no-sample`, `no-workflows`, `no-ci`), all of them off (`minimal`) and `skip-restore`, plus the two module cases below. It doesn't run every combination of switches ([Known gaps](known-gaps.md)). Each must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
 - The `modules` and `orders-modules` cases also add modules with the generated `boring-module` template and apply the printed catalog line the way a person would. They then run everything again and check that a missing catalog line fails the architecture tests.
 - The `modules` case removes an unapplied example migration with EF 11, checks the snapshot and tests a replacement table against fresh SQL.
 - The `orders-modules` case adds an HTTP lookup, secret validation, a cached job and loopback system tests. Infrastructure checks verify the actual callers and vault grants. It also adds a Billing subscription and handler for `OrderPlacedV1` using the Orders Contracts project. Its system test checks delivery through the Service Bus emulator and verifies that replay creates only one Billing item.

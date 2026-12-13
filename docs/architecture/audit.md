@@ -48,10 +48,10 @@ Table per module schema, e.g. `orders.AuditEntries`:
 - **Across the outbox**: the outbox row stores the current actor's `oid` (`InitiatedBy` column); the relay sends it as the `initiated-by` application property (see [Messaging](messaging.md)). So "Thabo cancelled order 123 → Billing issued a refund" names Thabo in both modules' audit trails. The same value feeds `enduser.id` on the consumer's telemetry.
 
 ## Enforcing insert-only
-- The migration for each module's audit table also grants permissions:
-  - API, Worker and job identities' database users: `INSERT, SELECT` on `<module>.AuditEntries`; `DENY UPDATE, DELETE`.
-  - The `audit-retention` job's identity: `SELECT, DELETE` only, and only on audit tables.
-  - The `audit-erase` job's identity: `UPDATE` on the actor columns only.
+- The migration for each module's audit table grants permissions to database roles (`AppRuntimeRole`); the MigrationService then makes each app identity a member of exactly one role, because a `DENY` in one role would override another role's grants:
+  - The app role (API, Worker and jobs with database access): read and write on the module's schema, with `DENY UPDATE, DELETE` on `<module>.AuditEntries`.
+  - The `audit-retention` role: `SELECT, DELETE` on audit tables only.
+  - The `audit-erase` role: `SELECT` on `Id` and the actor columns, and `UPDATE` on the actor columns (`ActorId`, `OnBehalfOfId`) only.
 - Database integration test: each app identity's role cannot `UPDATE` or `DELETE` audit rows.
 
 ## Retention
@@ -76,7 +76,7 @@ Table per module schema, e.g. `orders.AuditEntries`:
 - Integration tests: each state-changing endpoint produces exactly the expected audit entry (action, changes, actor) in the same transaction; a rolled-back request produces none; classified properties never have values in `Changes`.
 - Consumer tests: `OnBehalfOfId` carries the original requester across the outbox.
 - Database tests: app identities can't update/delete audit rows; retention job deletes only expired rows; erase job only pseudonymises actor columns.
-- Architecture tests: every aggregate root implements `IAuditable` or is marked `[NotAudited]` with justification; every module exposes an audit read endpoint protected by an audit permission.
+- Architecture tests: every aggregate root implements `IAuditable` or is marked `[NotAudited]` with justification (rule 17); every module exposes an audit read endpoint protected by an audit permission and a user role (rule 12).
 
 ## Related decisions
 

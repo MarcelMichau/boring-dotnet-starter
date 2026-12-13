@@ -28,7 +28,7 @@ public sealed class ConfigurationRuleTests
                 "(the AppHost's SharedSettings when more than one host reads it, otherwise the host's appsettings)", StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        DependencyRuleTests.AssertNoViolations(violations, "A key is a host setting or a shared setting, never both.");
+        DependencyRuleTests.AssertNoViolations(violations, "A key is a host setting or a shared setting, never both (rule 22).");
     }
 
     [TestMethod]
@@ -40,7 +40,7 @@ public sealed class ConfigurationRuleTests
                                $"({string.Join(", ", SharedSettings.EnvironmentNames)})")
             .ToList();
 
-        DependencyRuleTests.AssertNoViolations(violations, "Shared-settings overlays are named after an app environment.");
+        DependencyRuleTests.AssertNoViolations(violations, "Shared-settings overlays are named after an app environment (rule 22).");
     }
 
     [TestMethod]
@@ -56,7 +56,7 @@ public sealed class ConfigurationRuleTests
                                "files may only set them in appsettings.Development.json or appsettings.Testing.json")
             .ToList();
 
-        DependencyRuleTests.AssertNoViolations(violations, "Runtime settings come only from App Configuration in Azure.");
+        DependencyRuleTests.AssertNoViolations(violations, "Runtime settings come only from App Configuration in Azure (rule 22).");
     }
 
     [TestMethod]
@@ -77,7 +77,7 @@ public sealed class ConfigurationRuleTests
                     .Select(use => $"{use.Member} takes {use.Parameter}: read a runtime setting through IRuntimeOptions<{use.Options.Name}>.CurrentValue"))
                 .ToList();
 
-            DependencyRuleTests.AssertNoViolations(violations, "Runtime settings are registered with AddRuntimeOptions and read through IRuntimeOptions<T>.");
+            DependencyRuleTests.AssertNoViolations(violations, "Runtime settings are registered with AddRuntimeOptions and read through IRuntimeOptions<T> (rule 22).");
         }
         finally
         {
