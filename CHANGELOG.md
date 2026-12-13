@@ -10,6 +10,10 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Architecture rule numbers and banned-API messages
+
+The architecture tests now share one rule numbering, listed in the template's testing documentation. Failure messages that cited rule 9 (the API and Service Bus), 10 (the module catalog) and 11 (`Starter.Platform`) now cite rules 7, 19 and 20, and the service-defaults, module-catalog, entity-configuration and settings tests cite rules 20, 21 and 22. The banned-API messages in `BannedSymbols.txt` and `BannedSymbols.EnvironmentChecks.txt`, and the PSRule suppression synopses, no longer name design documents that generated projects don't have. Nothing to migrate; copy the new messages if you keep the old files.
+
 ### Provider validation and packed source revision
 
 - For a dedicated budget that a single standard HTTP handler always reads at startup, keep

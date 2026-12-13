@@ -1,13 +1,13 @@
 # Architecture overview
 
-This page summarises every settled decision and default in the template on one page. Each area has its own detailed document (listed [at the end](#architecture-documents)), and the reasoning behind individual decisions, with the evidence that tested them, is in the [architecture decision records](../adr/README.md).
+This page summarises every settled decision and default in the template on one page. Each area has its own detailed document (listed in the [documentation index](../README.md#how-it-works)), and the reasoning behind individual decisions, with the evidence that tested them, is in the [architecture decision records](../adr/README.md).
 
 Decisions here are settled. To change one, follow [Changing a decision](../contributing.md#changing-a-decision).
 
 ## Guiding rules
 
 - Microsoft libraries and tools first. Free OSS is allowed where Microsoft has no equivalent. No commercially licensed packages (MediatR, AutoMapper, FluentAssertions, MassTransit).
-- Use a Microsoft library's documented capabilities before writing our own (for example Microsoft.FeatureManagement). Custom code only fills documented gaps, and each design doc lists the gaps it fills.
+- Use a Microsoft library's documented capabilities before writing our own (for example Microsoft.FeatureManagement). Custom code only fills documented gaps, and each architecture document lists the gaps it fills.
 - Azure is the only deployment target. Follow Microsoft Learn guidance (Architecture Center, ASP.NET Core docs, the eShop reference app).
 - Aspire wherever possible.
 - Dev mirrors prod's topology. Dev saves money on SKUs, not on structure. Every dev/prod difference is listed and justified in [Environments](environments.md).
@@ -19,7 +19,7 @@ Decisions here are settled. To change one, follow [Changing a decision](../contr
 | Area | Decision |
 |---|---|
 | Runtime | .NET 11 (STS, GA Nov 2026; support to about Nov 2028) |
-| Architecture | Modular monolith: one API and one Worker, bounded-context modules with enforced boundaries |
+| Architecture | Modular monolith: one API and one Worker, bounded-context modules; architecture tests fail the build on cross-module references. Orders is the sample module |
 | Projects per module | Two: the implementation (feature folders) and `.Contracts` |
 | Expected failures | Values as C# 15 unions, exhaustive switches, no catch-all arms, no Result library ([ADR 0015](../adr/0015-model-expected-failures-as-unions.md)) |
 | Hosting | Azure Container Apps, workload profiles environment, VNet-integrated in dev and prod |
@@ -61,22 +61,19 @@ Decisions here are settled. To change one, follow [Changing a decision](../contr
 | Deploy | `aspire deploy --environment <dev\|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; one retry for Entra replication lag; build and test on PRs ([ADR 0010](../adr/0010-deploy-from-ci-without-cached-state.md)) |
 | Deploy identity | A user-assigned managed identity per environment with a federated credential matching GitHub's exact environment OIDC subject. Contributor plus conditioned Role Based Access Control Administrator on its resource group, and Graph `Application.ReadWrite.OwnedBy` ([ADR 0012](../adr/0012-deploy-as-a-managed-identity-with-oidc.md)) |
 | Prod gate | Manual approval (GitHub Environment required reviewers) |
-| Subscriptions | One subscription, one resource group per environment |
+| Environments and subscriptions | dev and prod: one subscription, one resource group per environment |
 | Network | Identical VNet, subnets, NSGs and private DNS in dev and prod (non-overlapping address spaces). Private endpoints for SQL, Key Vault, App Configuration and Durable Task Scheduler in both; Service Bus private endpoint in prod only (needs Premium) ([ADR 0011](../adr/0011-declare-the-network-in-the-apphost.md)) |
 | Resilience | Prod: single region, availability zones on. Dev: no zone redundancy ([ADR 0020](../adr/0020-zone-redundancy-in-prod.md)) |
 | Worker | Service Bus consumers (KEDA-scaled, min 1 replica), the outbox relay, long workflows on Durable Task Scheduler ([ADR 0019](../adr/0019-scale-the-worker-with-keda-and-managed-identity.md), [ADR 0022](../adr/0022-run-workflows-on-durable-task-scheduler.md)) |
 | Schedules | Container Apps Jobs using the Worker image (`PublishAsScheduledAzureContainerAppJob`) |
-| Extras | Feature flags, HybridCache (in memory; a Redis L2 only when a module needs it), API versioning (Asp.Versioning) |
+| Caching | HybridCache in memory; a Redis L2 only when a module needs it |
 | Frontend | None: API only |
 | Packaging | The `Boring.Templates` NuGet package with `dotnet new boring`; `boring-module` generated into each repo with names baked in |
 | Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github\|none`; nothing else |
-| Module registration | Explicit, in one place. Each module's entry point implements `IModule`, and `ModuleCatalog.All` (`src/Modules/Starter.Modules`) lists it once. The hosts and the AppHost reference only the catalog and loop over it. `boring-module` adds the projects with a run-script post action and the catalog reference with the add-reference post action, then prints the catalog line. Architecture tests fail until every module is in the catalog exactly once, and when a host references a module directly ([ADR 0008](../adr/0008-compose-modules-and-jobs-from-explicit-declarations.md), [ADR 0026](../adr/0026-add-modules-with-a-generated-item-template.md)) |
+| Module registration | Explicit: each module's `IModule` entry point is listed once in `ModuleCatalog.All`, which the hosts and the AppHost loop over; `boring-module` prints the line to add, and architecture tests fail until it's there ([ADR 0008](../adr/0008-compose-modules-and-jobs-from-explicit-declarations.md), [ADR 0026](../adr/0026-add-modules-with-a-generated-item-template.md)) |
 | Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure and Graph SDKs, `gh` for GitHub; idempotent, `--what-if`. Versionless `#:package` through central package management, an isolating `scripts/Directory.Build.props`, one lock file per script, LF and no BOM ([ADR 0027](../adr/0027-write-scripts-as-file-based-apps.md)) |
 | API docs UI | Scalar on Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config). OpenAPI 3.2, one document per API Explorer version group, and the exact dev SPA callback `/scalar/` ([ADR 0018](../adr/0018-generate-versioned-openapi-with-aspnet-core.md)) |
-| Module boundaries | Architecture tests fail the build on cross-module references |
-| Environments | dev and prod |
 | API versioning style | URL segment (`/v1/...`), Asp.Versioning 10.x, at most two live versions |
-| Sample module | Orders |
 
 ## Defaults
 
@@ -100,12 +97,12 @@ These were taken without being asked, as the conventional choice.
 - Managed identity everywhere; no connection-string secrets, no client secrets; Key Vault only when a third-party secret appears.
 - Central Package Management (shared with scripts), NuGet lock files, `.slnx`, `Directory.Build.props`, nullable on, warnings as errors, built-in analyzers.
 - `NuGet.config` with package source mapping: nuget.org only, every package mapped to it. NuGet auditing stays on the SDK default (all packages, `low` and up; warnings as errors fail the build).
-- A pinned `.config/dotnet-tools.json` for `dotnet-ef` and the Aspire CLI; `dotnet tool restore` first.
+- A pinned `.config/dotnet-tools.json` for `dotnet-ef`, the Aspire CLI, ReportGenerator and ReSharper's command-line tools (InspectCode, advisory); `dotnet tool restore` first.
 - Dependabot for NuGet, GitHub Actions and the .NET SDK with a 14-day `cooldown`, matching the two-week rule (`--ci github`).
 - Container images from SDK container publishing on Ubuntu 26.04 (`resolute-chiseled-extra`), non-root.
 - CodeQL for C# on PRs, on `main` and weekly, with results in code scanning; not merge-blocking (`--ci github`).
 - Code coverage reported on PRs, not gated.
-- The template is tested per switch combination plus Microsoft TemplateVerifier snapshots, with an in-repo directory verifier (MSTest `Assert`). Verify is pinned at 28.12.0 (MIT), because Verify 33 and later are under a maintenance-fee EULA.
+- The template is tested with its defaults, each switch off and all switches off, plus Microsoft TemplateVerifier snapshots, with an in-repo directory verifier (MSTest `Assert`). Verify is pinned at 28.12.0 (MIT), because Verify 33 and later are under a maintenance-fee EULA.
 - Template provenance: every generated repository records `.boring.json`, and every added module records `.boring-module.json`. Shipped migrations are never edited; a building-block schema change is a new migration plus a recipe in `CHANGELOG.md`.
 
 ## Platform facts the design relies on
@@ -149,17 +146,3 @@ These were researched in December 2026 and verified where noted. Re-check them a
 - Microsoft.FeatureManagement reads flags from any `IConfiguration` source with a 30 s default refresh. Its default ASP.NET Core targeting accessor uses `Identity.Name` and role claims; the template supplies an Entra `oid` and groups accessor. Evaluations emit `FeatureFlag` events on the `Microsoft.FeatureManagement` ActivitySource. It has no documented minimal API gate or flag lifecycle features.
 - The Azure Monitor Distro uses rate-limited sampling by default (5 traces/s) and supports Entra auth through `Credential`. Its trace-based log sampler drops logs inside spans on .NET 11 ([ADR 0021](../adr/0021-entra-only-telemetry-ingestion-with-unsampled-logs.md)).
 - EF Core's guidance recommends testing against the production database system rather than the in-memory provider.
-
-## Architecture documents
-
-| Document | Covers |
-|---|---|
-| [Solution layout](solution-layout.md) | Projects, module anatomy, dependency rules, failure handling, hosts and the AppHost |
-| [Messaging](messaging.md) | Outbox → Service Bus → inbox, topology, ordering, failures, replay, actor propagation, long workflows |
-| [API pipeline](api-pipeline.md) | Auth, Entra as Bicep, versioning, OpenAPI, validation, errors, idempotency, concurrency |
-| [Configuration](configuration.md) | Settings placement, environment names, feature flags, runtime settings, external services, secrets |
-| [Environments](environments.md) | dev and prod, network topology, identity and access, sizing, CI/CD, migrations |
-| [Observability](observability.md) | Traces, metrics, logs, alerts, dashboards, cost controls |
-| [Audit](audit.md) | The business audit trail, retention and erasure |
-| [Testing](testing.md) | Test layers, tooling, architecture and contract tests, PSRule, CI |
-| [Template](template.md) | Packaging, switches, the module template, setup scripts, template testing |

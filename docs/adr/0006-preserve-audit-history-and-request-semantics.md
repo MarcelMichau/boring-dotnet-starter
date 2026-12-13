@@ -22,7 +22,7 @@ The audit trail must record every business change in the same transaction, witho
 **Idempotency.**
 - The idempotency filter buffers the response for exact replay.
 - It fingerprints the reserialized request body, so formatting can't change a request's identity.
-- A lease lets a retry proceed after an abandoned attempt. The failure window is recorded in the API pipeline design.
+- A lease lets a retry proceed after an abandoned attempt. The failure window is recorded in [API pipeline](../architecture/api-pipeline.md#idempotency-create-style-post).
 
 **Runtime settings.** The sample records free delivery when the order is placed, so a new runtime threshold can't change past decisions.
 

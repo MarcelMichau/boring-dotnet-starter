@@ -15,7 +15,7 @@ The template is feature complete. Work now is polish and fixes; keep each change
 - `eng/`: repository tooling as .NET [file-based apps](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps), with shared code in `eng/shared/`. Write new tooling the same way, not in Bash or Python.
 
 ## Verifying a change
-- `dotnet eng/verify-template.cs -- [case ...]` works in `~/.cache/boring-verify` (override with `VERIFY_DIR`; each run replaces the last, so don't pick a new folder per run). It packs, installs and instantiates every switch combination, plus two cases that add modules with `boring-module`, then builds (warnings as errors), tests and builds the scripts. `VERIFY_INFRA=1` adds `aspire publish`, PSRule and actionlint.
+- `dotnet eng/verify-template.cs -- [case ...]` works in `~/.cache/boring-verify` (override with `VERIFY_DIR`; each run replaces the last, so don't pick a new folder per run). It packs, installs and instantiates the default, each switch turned off on its own, all switches off and `--skip-restore`, plus two cases that add modules with `boring-module`, then builds (warnings as errors), tests and builds the scripts. `VERIFY_INFRA=1` adds `aspire publish`, PSRule and actionlint.
 - `template/tests/` holds the TemplateVerifier snapshot tests (`UPDATE_SNAPSHOTS=1` to accept).
 - `dotnet eng/negative-checks.cs -- <solution dir> <root namespace>` proves the guard rails fail when violated.
 - `dotnet eng/comment-lint/check.cs` checks the comment baseline, which may only shrink.

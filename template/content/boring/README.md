@@ -340,6 +340,7 @@ Grafana). Every alert links to its section in `docs/runbooks.md`. Optional setti
 <!--#endif -->
 - `Parameters__sql_vcores`, `Parameters__api_max_replicas`, `Parameters__worker_max_replicas`,
   `Parameters__log_retention_days`, `Parameters__ingestion_alert_mb`, `Parameters__messages_per_replica`.
+- `Parameters__nat_gateway` (`true`): a NAT gateway on the Container Apps subnet, for a static egress IP.
 
 These are plain settings the AppHost reads (GitHub variable names allow only letters, digits and underscores). An Aspire
 parameter you add needs a name of letters, digits and hyphens; read a `Parameters__snake_case` variable into it with

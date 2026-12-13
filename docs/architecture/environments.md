@@ -55,6 +55,8 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
   | `aca` | Allow 443 and 80 from Internet (dev, external); from VirtualNetwork in prod |
   | `private-endpoints` | Allow 443 (Key Vault, App Configuration, Service Bus), 1433 (SQL), 5671-5672 (Service Bus AMQP) from VirtualNetwork; deny Internet |
   | `deployment-scripts` | Deny Internet |
+
+  Every subnet also denies outbound SSH (22) and RDP (3389) to the VirtualNetwork, and the `private-endpoints` subnet has default outbound access turned off.
 - **SQL deployment script extras**: with a private endpoint on SQL, Aspire adds a storage account for the script's file share. It has its own `file` private endpoint and `privatelink.file.core.windows.net` zone, a script identity with Storage File Data Privileged Contributor, and `allowSharedKeyAccess: true`, which deployment scripts require. Public access stays disabled ([ADR 0011](../adr/0011-declare-the-network-in-the-apphost.md)).
 - Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod). The internal prod environment also gets a private zone for its default domain (`WithInternalLoadBalancer`).
 - No NAT gateway by default; a parameter turns one on for a static egress IP.
@@ -71,60 +73,76 @@ Everything else — VNet, subnets, NSGs, private endpoints, private DNS, identit
 ## One AppHost, one profile object
 ```
 Starter.AppHost/
-  AppHost.cs                 # short: resolve profile, call the Add* methods, wire projects
-  EnvironmentProfile.cs      # Local | Dev | Prod → all the knobs below
+  AppHost.cs                 # short: resolve the profile, call the Add* methods
+  EnvironmentProfile.cs      # Local | Dev | Prod → all the knobs below, plus the Parameters__* overrides
+  appsettings.json           # SharedSettings, Entra pre-authorized clients, ExternalServices
   Infrastructure/
-    Networking.cs            # VNet, subnets, NSGs, private DNS zones (Azure envs)
+    Networking.cs            # VNet, subnets, NSGs (Azure envs)
     Identity.cs              # Entra app registrations via AddBicepTemplate (Azure envs only)
     Data.cs                  # Azure SQL (+ container locally), private endpoint
-    Migrations.cs            # MigrationService: manual Container Apps Job + `run-migrations` pipeline step
+    SqlContainerImage.cs     # the pinned Azure SQL Database container image (also linked into the test AppHost)
+    Migrations.cs            # MigrationService as a manual Container Apps Job + `run-migrations` pipeline step
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
     Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
+    ExternalReferences.cs    # declared external HTTP services: Aspire resources, Key Vault grants
     Workflows.cs             # Durable Task Scheduler (only with --workflows): Aspire's emulator locally; in Azure a Bicep
                              # template (scheduler, task hub, role, private endpoint), because Aspire's DTS integration doesn't publish ([ADR 0022](../adr/0022-run-workflows-on-durable-task-scheduler.md))
-    Observability.cs         # Log Analytics, Application Insights, alerts, Grafana dashboard
-    Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, jobs,
+    Observability.cs         # Log Analytics, Application Insights; AddMonitoring: alerts, action group, dashboard
+    AuditLogs.cs             # resource audit diagnostic settings
+    Compute.cs               # ACA environment (internal/external per profile), api (+ IP rules), worker, smoke test,
                              # scale rules, identities, ASPNETCORE_ENVIRONMENT per profile
-    Bicep/                   # entra.bicep + entra-preauth.bicep, single files (Microsoft Graph extension)
+    Jobs.cs                  # one Container Apps Job per declared job, with its identity and roles
+    Bicep/                   # entra, entra-preauth, monitoring, dashboard, workflows (single files)
     Dashboards/              # Grafana JSON models
 ```
 
 ```csharp
-// AppHost.cs (illustrative)
+// AppHost.cs (template conditionals for --workflows left out)
 var builder = DistributedApplication.CreateBuilder(args);
-var profile = EnvironmentProfile.From(builder.Environment);
+var profile = EnvironmentProfile.From(builder.Environment, builder.Configuration);
 
-var network = builder.AddNetworking(profile);          // VNet in dev and prod; none locally
-var entra   = builder.AddIdentity(profile);            // app registrations in dev and prod; none locally (user-jwts)
-var db      = builder.AddData(profile, network);
-var bus     = builder.AddMessaging(profile, network);
-var cache   = builder.AddCaching(profile, network);
-var config  = builder.AddConfiguration(profile, network);
-var obs     = builder.AddObservability(profile);
+var network = builder.AddNetworking(profile);                    // VNet in dev and prod; none locally
+var telemetry = builder.AddObservability(profile);
+var containerApps = builder.AddContainerAppsEnvironment(profile, network, telemetry);
+var entra = builder.AddIdentity(profile, containerApps);         // app registrations in dev and prod; none locally (user-jwts)
+var database = builder.AddData(profile, network);
+var serviceBus = builder.AddMessaging(profile, network, ModuleCatalog.Messaging);
+var configuration = builder.AddConfiguration(profile, network);
+var workflows = builder.AddWorkflows(profile, network);
 
-builder.AddCompute(profile, network, entra, db, bus, cache, config, obs);
+builder.AddCompute(profile, new AppDependencies(database, serviceBus, configuration, telemetry, entra) { Workflows = workflows });
+
+if (configuration is { AppConfiguration: { } appConfiguration, KeyVault: { } keyVault })   // Azure only
+{
+    builder.AddMonitoring(profile, telemetry, new MonitoredResources(/* the resources the alerts watch */));
+}
+
 builder.Build().Run();
 ```
 
-## What differs in sizing (defaults; all are AppHost parameters)
+## What differs in sizing
+Defaults come from `EnvironmentProfile`. The values marked *(parameter)* can be overridden per environment with a `Parameters__*` GitHub Environment variable (`Parameters__sql_vcores`, `api_max_replicas`, `worker_max_replicas`, `log_retention_days`, `messages_per_replica`, `dts_capacity_units`, `ingestion_alert_mb`, `nat_gateway`); the rest change in code.
 | Concern | dev (cost-optimised) | prod |
 |---|---|---|
-| Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned (vCores parameter), zone-redundant |
+| Azure SQL | General Purpose serverless, auto-pause after 1h | General Purpose provisioned, 2 vCores *(parameter)*, zone-redundant |
 | Service Bus | Standard, public endpoint | Premium, 1 messaging unit, private endpoint, zone-redundant (Premium's default in a region with zones; nothing to set, [ADR 0020](../adr/0020-zone-redundancy-in-prod.md)) |
 | App Configuration | Developer, private endpoint + public (Entra-only) | Standard, private only, purge protection on |
 | Key Vault | Standard | Standard, purge protection on |
-| Durable Task Scheduler | Consumption | Consumption by default; Dedicated with `Parameters__dts_capacity_units` (1–3). Zone redundancy (3 CUs) depends on the region: `southafricanorth` reported none ([ADR 0020](../adr/0020-zone-redundancy-in-prod.md)) |
+| Durable Task Scheduler | Consumption | Consumption by default; Dedicated with `Parameters__dts_capacity_units` (1–3) *(parameter, both environments)*. Zone redundancy (3 CUs) depends on the region: `southafricanorth` reported none ([ADR 0020](../adr/0020-zone-redundancy-in-prod.md)) |
 | ACA environment | External, no zone redundancy | Internal, zone redundancy on |
 | API ingress | External + IP allow rules (`Parameters__dev_allowed_ips`, one `ipSecurityRestrictions` rule per entry, added with `PublishAsAzureContainerApp` because Aspire has no ingress IP API) | Environment-internal VIP |
-| API replicas | min 0, max 2 | min 2, max parameter |
-| Worker replicas | min 1 (outbox relay), max 2 | min 2, max parameter, KEDA per subscription |
-| Log Analytics retention | 30 days | 90 days |
+| API replicas | min 0, max 2 *(parameter)* | min 2, max 10 *(parameter)* |
+| Worker replicas | min 1 (outbox relay), max 2 *(parameter)* | min 2, max 10 *(parameter)* |
+| Worker scaling | KEDA rule per subscription, 10 messages per replica *(parameter)* | Same |
+| Log Analytics retention | 30 days *(parameter)* | 90 days *(parameter)* |
+| Log Analytics daily cap | 1 GB | None (alert 9 instead) |
+| Ingestion alert threshold | 800 MB/day *(parameter)* | 5000 MB/day *(parameter)* |
 | Audit retention | 90 days | 7 years |
-| Alerts | Email to team | Email + action group parameter |
+| Alerts | Email (`Parameters__alert_emails`) | Email + webhook (`Parameters__alert_webhook`) |
 
 ## Identity & access
 - One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
-- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, [ADR 0022](../adr/0022-run-workflows-on-durable-task-scheduler.md)); `dlq-replay` gets only Service Bus. The API has no Service Bus role. API, Worker and individual module jobs receive Key Vault Secrets User only when a declared external service needs it. The migration job has no App Configuration access.
+- Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, [ADR 0022](../adr/0022-run-workflows-on-durable-task-scheduler.md)); Every job identity gets Monitoring Metrics Publisher. Declared jobs (all but `smoke-test`) also get App Configuration Data Reader, plus Service Bus Data Sender/Receiver or a database role only when their `JobAccess` asks (`dlq-replay`: Service Bus, no database). `smoke-test` gets nothing else: it calls the API over HTTP. Service Bus roles are assigned on the namespace. The API has no Service Bus role. API, Worker and individual module jobs receive Key Vault Secrets User only when a declared external service needs it. The migration job has no App Configuration access.
 - People who toggle flags or change runtime settings get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
 - SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see [Audit](audit.md)).
 - Container registry: admin user off, pulls via managed identity.
@@ -137,10 +155,12 @@ builder.Build().Run();
 
 ## CI/CD (GitHub Actions)
 ```
-ci.yml       (pull_request)
+ci.yml       (pull_request, push to main)
   see [Testing](testing.md): fast tests (incl. building scripts), integration, system, infra (aspire publish + PSRule)
 
-deploy.yml   (push to main)
+codeql.yml   (pull_request, push to main, weekly)
+
+deploy.yml   (push to main, manual) → deploy-environment.yml, once per environment
   deploy-dev  ── GitHub Environment "dev"
      azure/login (OIDC → dev deploy identity)
      aspire deploy --environment dev --non-interactive   (one retry after a short wait on failure)

@@ -22,14 +22,13 @@ Application Insights should accept telemetry only from the apps' managed identit
 
 ## Consequences
 
-- The trace-based log sampler (exporter 1.10.0) drops every log written inside a sampled span on .NET 11. DiagnosticSource 11 sets the W3C random trace ID bit, and the sampler's check doesn't expect it ([Azure/azure-sdk-for-net#65038](https://github.com/Azure/azure-sdk-for-net/issues/65038)). Logs from requests, handlers and jobs would vanish in Azure while appearing locally. Keep the sampler off even after a fixed exporter ships, because the design wants logs unsampled.
+- The trace-based log sampler (seen on exporter 1.10.0; the template's distro 1.6.0 resolves 1.8.3) drops every log written inside a sampled span on .NET 11. DiagnosticSource 11 sets the W3C random trace ID bit, and the sampler's check doesn't expect it ([Azure/azure-sdk-for-net#65038](https://github.com/Azure/azure-sdk-for-net/issues/65038)). Logs from requests, handlers and jobs would vanish in Azure while appearing locally. Keep the sampler off even after a fixed exporter ships, because the design wants logs unsampled.
 - On spans, `enduser.id` becomes `user_AuthenticatedId`. On logs it lands in `customDimensions["enduser.id"]`, so runbook queries use the custom dimension.
 - OpenTelemetry metrics arrive in `customMetrics`: counters in `valueSum`, gauges in `valueMax`. The distro records HttpClient metrics for its own ingestion calls, so dashboards filter on `name startswith "starter."`.
 - Alert signals:
-  - Container Apps Jobs `Executions` with `state = Failed` covers smoke-test and job failures.
-  - `RestartCount` covers app restarts.
-  - Service Bus `DeadletteredMessages` by `EntityName` covers dead letters.
-  - Log alerts over `customMetrics` and `requests` cover the rest.
+  - Service Bus `DeadletteredMessages` by `EntityName` covers dead letters, and SQL `cpu_percent` / `log_write_percent` cover SQL pressure, as metric alerts.
+  - Smoke-test and job failures and app restarts are log alerts over the environment's `ContainerAppSystemLogs_CL`, although Container Apps Jobs' `Executions` metric (`state = Failed`) and `RestartCount` carry the same signals. Container Apps Jobs don't support multi-resource metric alerts, and the alerts deploy before the compute they would scope. The log alerts skip query validation, because a new workspace has no Container Apps tables yet.
+  - Log alerts over `customMetrics`, `requests` and `Usage` cover the rest.
 - `Azure.Identity` logs every MSAL cache lookup at Information, which is noise.
 
 ## Evidence

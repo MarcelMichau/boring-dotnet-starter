@@ -73,7 +73,7 @@ static class Checks
             FirstErrors(Dotnet("build", $"src/BuildingBlocks/{ns}.Modularity"));
         }
 
-        Console.WriteLine("### 4. A module in the solution but not in the module catalog (rule 10), then referenced, then listed");
+        Console.WriteLine("### 4. A module in the solution but not in the module catalog (rule 19), then referenced, then listed");
         var module = $"src/Modules/Probe/{ns}.Probe";
         var catalog = $"src/Modules/{ns}.Modules";
         var api = $"src/Hosts/{ns}.Api/{ns}.Api.csproj";
@@ -125,7 +125,7 @@ static class Checks
             Files.Edit($"{module}/ProbeModule.cs", text => Files.Replace(text, "internal sealed class ProbeService;", "public sealed class ProbeService;"));
             Text.Show(ArchitectureTests(), "failed ModuleTypes|ProbeService|failed:", 4);
 
-            Console.WriteLine("### 5b. A host referencing a module directly (rule 10)");
+            Console.WriteLine("### 5b. A host referencing a module directly (rule 19)");
             Shell.Quiet("dotnet", ["reference", "add", $"{module}/{ns}.Probe.csproj", "--project", api]);
             Text.Show(ArchitectureTests(), "failed Hosts_ReferenceModuleProjects|references src/Modules/Probe|failed:", 3);
         }

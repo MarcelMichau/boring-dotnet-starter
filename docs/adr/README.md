@@ -1,6 +1,10 @@
 # Architecture decision records
 
-Each record explains one decision: the context that forced it, what was decided, the alternatives that lost, the consequences we accept, and the evidence behind it. Records 0010 to 0027 were each tested by a spike: a small throwaway build that proved the decision against real Azure or real tooling before the template relied on it. Their code is in the repository's history up to commit `2129602`.
+Each record explains one decision: the context that forced it, what was decided, the alternatives that lost, the consequences we accept, and the evidence behind it.
+
+- **0001 to 0009** are consolidated records. Each gathers the implementation decisions of one area, made while the template was built, as a list of rules with their reasons. They have no Alternatives or Evidence sections; the area's architecture document and the tests carry the detail.
+- **0010 to 0027** were each tested by a spike: a small throwaway build that proved the decision against real Azure or real tooling before the template relied on it. Their code is in the repository's history up to commit `2129602`.
+- **0028** records a comparison with MassTransit and the messaging changes it led to.
 
 For what the template does today, area by area, read the [architecture overview](../architecture/overview.md). Come here for the *why*.
 
@@ -52,7 +56,7 @@ For what the template does today, area by area, read the [architecture overview]
 
 ## Writing a new record
 
-Copy the shape of an existing record and give it the next number. Use this structure:
+Copy the shape of a record from 0010 onwards and give it the next number. Use this structure:
 
 ```markdown
 # NNNN. Decision as a short imperative sentence

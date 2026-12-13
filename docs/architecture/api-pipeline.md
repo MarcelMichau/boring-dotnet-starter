@@ -12,21 +12,28 @@ Scope: everything between an HTTP request arriving at `Starter.Api` and a module
 `Starter.Api` stays a thin composition root. Cross-cutting setup lives in `Starter.Platform` (hosts only); what endpoints use (permissions, idempotency and `If-Match` filters, problem mappings) lives in `Starter.Modularity`.
 
 ```csharp
+// ApiHost.cs: services (the tests' WebApplicationFactory builds the same host)
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery
+builder.AddExternalSecrets(builder.Environment.IsDevelopment());  // Key Vault references; dev user-secrets store
+builder.AddServiceDefaults();     // OpenTelemetry, health checks, resilience, service discovery, App Configuration
 builder.AddApiPlatform();         // auth, authz, versioning, OpenAPI, ProblemDetails, validation, JSON,
-                                  // idempotency store, rate limits, timeouts
+                                  // feature flags, cache, idempotency store, rate limits, timeouts
+builder.Services.AddOutboxMessaging(ModuleCatalog.Messaging);     // outbox writes only; no Service Bus client
+
 foreach (var module in ModuleCatalog.All)   // the one explicit list of modules
 {
     module.AddApi(builder);
 }
 
-var app = builder.Build();
+// Program.cs: the pipeline
+var app = ApiHost.CreateBuilder(args).Build();
 
 app.UseExceptionHandler();        // unexpected exceptions → 500 ProblemDetails
 app.UseStatusCodePages();         // bare 4xx/5xx → ProblemDetails
+app.UseAppConfigurationRefresh(); // request-driven refresh of flags and runtime settings (Azure only)
 app.UseAuthentication();
+app.UseCallerTelemetry();         // enduser.id, caller type and client app on the span and log scope
 app.UseAuthorization();
 app.UseRateLimiter();             // after auth: partitions by caller identity
 app.UseRequestTimeouts();
@@ -83,7 +90,7 @@ Starter.AppHost/
 - **Entra replication lag on first creation**: creating a service principal right after its new application can fail with `Authorization_RequestDenied` under `Application.ReadWrite.OwnedBy`, because a replica doesn't yet show the deploy identity as owner. The deploy workflow retries `aspire deploy` once (see [Environments](environments.md)); every Entra resource is idempotent by `uniqueName` ([ADR 0012](../adr/0012-deploy-as-a-managed-identity-with-oidc.md), [ADR 0013](../adr/0013-register-entra-applications-as-bicep.md)).
 - **No client secrets anywhere** (the Graph Bicep types don't support password credentials anyway). Services authenticate with managed identities.
 - **Deploying identity** (the per-environment user-assigned managed identity used by GitHub Actions via OIDC — see [Environments](environments.md)) needs the Microsoft Graph application permission `Application.ReadWrite.OwnedBy` with admin consent — a one-time step per tenant, done by `scripts/bootstrap.cs`. It then owns, and can only manage, the apps it creates.
-- **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments, including assigning users to user roles, are a documented admin step (portal or `az rest`, in `getting-started.md`). Consequently the smoke test does not call protected endpoints (see environments doc).
+- **Not automated (on purpose)**: assigning app roles to other services' identities (`appRoleAssignedTo` requires a much broader Graph permission). Callers' role assignments, including assigning users to user roles, are a documented admin step (portal or `az rest`, in the generated solution's README, "Azure"). Consequently the smoke test does not call protected endpoints (see environments doc).
 - Removing an app or permission from the template does not delete it from Entra (deployments are incremental). Resource group deletion and `aspire destroy` leave app registrations behind; `scripts/teardown.cs` deletes and purges them by `uniqueName`.
 
 ## Authorization
@@ -95,7 +102,7 @@ Starter.AppHost/
 - Each module owns its permission and role constants, which also feed the Entra Bicep (above); roles are listed in `IModule.UserRoles`.
 - **Audit endpoints require the module's `Auditor` user role**: tenant-wide admin consent (for the docs client, or any client) grants a delegated scope to every user, so the scope alone doesn't limit who reads the audit trail.
 - The OpenAPI operation description names a required user role and says when an endpoint is for users only; OAuth security requirements can't express app roles.
-- **Architecture tests**: every mapped endpoint except health has a permission requirement; every user role an endpoint requires is declared by its module, is named `<Module>.<Name>` and differs from every scope and `.All` app role; every audit endpoint requires a user role.
+- **Architecture tests** (rules 8, 12 and 12a in [Testing](testing.md#layer-4--architecture-tests-starterarchitecturetests-archunitnet)): every mapped endpoint except health has a permission requirement; every user role an endpoint requires is declared by its module, is named `<Module>.<Name>` and differs from every scope and `.All` app role; every audit endpoint requires a user role.
 - Resource-level checks happen in the handler and return a union case (`ForbiddenError` → 403).
 
 ## Versioning (Asp.Versioning 10.x)
@@ -135,9 +142,7 @@ Starter.AppHost/
 - **Every state change to an existing resource** (`PUT`, `PATCH`, `DELETE`, and action endpoints like `POST /v1/orders/{id}/cancel`) declares `.RequireIfMatch()`:
   - Missing `If-Match` → 428 Precondition Required.
   - The handler applies the client's version as the original concurrency value; `DbUpdateConcurrencyException` → `PreconditionFailedError` union case → 412.
-- Architecture test: every non-GET endpoint with an `{id}` route parameter declares `.RequireIfMatch()`.
-
-Nested commands such as `POST /quotes/{id}/lines` change the existing aggregate. The route rule recognizes `id` case-insensitively and the `Id` suffix. A create replay key cannot replace the parent ETag.
+- Architecture test (rule 10): every non-GET endpoint with a route parameter named `id` (any case) or ending in `Id` declares `.RequireIfMatch()`. So nested commands such as `POST /quotes/{id}/lines`, which change the existing aggregate, need the parent's ETag; an `Idempotency-Key` can't replace it.
 
 ## Errors (ProblemDetails everywhere)
 | Status | Source |
@@ -157,7 +162,7 @@ Nested commands such as `POST /quotes/{id}/lines` change the existing aggregate.
 - Every ProblemDetails carries `traceId` and, for known errors, a stable `code` (e.g. `orders.already-shipped`).
 
 ## JSON
-- System.Text.Json, camelCase, enums as strings, strict number handling (`JsonNumberHandling.Strict`: numbers aren't read from strings, and OpenAPI types them as `integer`/`number` rather than `integer | string`), source-generated contexts per module chained via `TypeInfoResolverChain`.
+- System.Text.Json, camelCase, enums as strings (each module's source-generated context sets `UseStringEnumConverter`), strict number handling (`JsonNumberHandling.Strict`: numbers aren't read from strings, and OpenAPI types them as `integer`/`number` rather than `integer | string`), source-generated contexts per module chained via `TypeInfoResolverChain`.
 - DTO records per feature; domain types never serialised. Unknown request properties ignored.
 
 ## Rate limiting & timeouts

@@ -13,7 +13,7 @@ spec:
     exists: true
 
 ---
-# Synopsis: One region (design-environments.md). Geo-replicas of the registry, the App Configuration store and the workspace would cost money for a region the design doesn't use.
+# Synopsis: One region. Geo-replicas of the registry, the App Configuration store and the workspace would cost money for a region the design doesn't use.
 apiVersion: github.com/microsoft/PSRule/v1
 kind: SuppressionGroup
 metadata:
@@ -72,7 +72,7 @@ spec:
     equals: sqlstore
 
 ---
-# Synopsis: Documented dev differences (design-environments.md #1 and #6): an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.
+# Synopsis: Documented dev differences: an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.
 apiVersion: github.com/microsoft/PSRule/v1
 kind: SuppressionGroup
 metadata:
@@ -89,7 +89,7 @@ spec:
     contains: /resourceGroups/psrule-dev
 
 ---
-# Synopsis: Prod's Container Apps environment is internal (design-environments.md #1). Only the VNet reaches the API, so its ingress needs no IP rules.
+# Synopsis: Prod's Container Apps environment is internal. Only the VNet reaches the API, so its ingress needs no IP rules.
 apiVersion: github.com/microsoft/PSRule/v1
 kind: SuppressionGroup
 metadata:

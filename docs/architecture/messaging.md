@@ -14,7 +14,7 @@ Scope: how a business change in one module becomes an event that other modules (
 - **At-least-once delivery, effectively-once handling.** Events are never lost (transactional outbox) and never handled twice (inbox per consumer).
 - **No ordering by default.** Handlers must tolerate out-of-order events unless their subscription opts into sessions.
 - **Ordered subscriptions see one aggregate's events in commit order**, for events written in a transaction that also changes that aggregate. Events added in one transaction keep the order they were added in. An event written without changing its aggregate (a consumer that publishes about an order it only read) has no ordering guarantee against that aggregate's other events.
-- **The API never talks to Service Bus.** It only writes outbox rows. Only the Worker (and the replay job) hold Service Bus rights.
+- **The API never talks to Service Bus.** It only writes outbox rows. Only the Worker and jobs that declare Service Bus access (such as `dlq-replay`) hold Service Bus rights.
 
 ## End-to-end flow (OrderPlaced → Billing)
 
@@ -76,7 +76,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - **Subscription settings**: `MaxDeliveryCount = 10`, lock duration 1 min, dead-lettering on filter evaluation errors, `RequiresSession` per the module's ordering choice.
 - **Declared in the AppHost** with `AddServiceBusTopic` / `AddServiceBusSubscription(...).WithProperties(...)`, so the same topology is provisioned in Azure by `aspire deploy` and in the local emulator. Apps get data-plane roles only.
 - `ModuleCatalog.All` supplies each module's validated `Messaging` declaration. The publisher lists its contracts and source-generated JSON metadata in `Publications`. The consumer lists its typed handlers on each subscription, with the source topic, subscription name and ordering choice. The AppHost derives filter subjects from those handlers. The API uses the metadata to write its outbox. The Worker uses it to dispatch to the declared handlers.
-- **Composition checks** reject duplicate subjects, a consumer whose event type is missing from its source topic, a subscription without a handler, and multiple handlers for a subject in one module. Rule 13 also checks that every concrete integration-event handler is declared.
+- **Composition checks** reject duplicate subjects, a consumer whose event type is missing from its source topic, a subscription without a handler, and multiple handlers for a subject in one module. Architecture rule 13 ([Testing](testing.md#layer-4--architecture-tests-starterarchitecturetests-archunitnet)) also checks that every concrete integration-event handler is declared.
 
 ## Ordering (opt-in)
 - The publisher always sets `SessionId = OrderingKey` (the aggregate ID), so any consumer can opt in later without the publisher changing.
@@ -85,7 +85,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 
 ## Message format (plain Service Bus properties)
 - Body: JSON of the Contracts record (`OrderPlacedV1`).
-- `MessageId` = outbox Id; `Subject` = `orders.order-placed.v1`; `ContentType` = `application/json`; `SessionId` = ordering key; `CorrelationId` = originating request's correlation ID.
+- `MessageId` = outbox Id; `Subject` = `orders.order-placed.v1`; `ContentType` = `application/json`; `SessionId` = ordering key; `CorrelationId` = the originating request's trace ID (from the stored `traceparent`).
 - Application properties: `traceparent`; `initiated-by` (actor `oid`); on targeted copies only (replays and delayed redeliveries), `DeliverTo` and `OriginalMessageId`; on delayed redeliveries only, `RedeliveryCount`. The PascalCase names are the ones SQL filters refer to.
 
 ## Consuming
@@ -118,7 +118,7 @@ Table per module schema, e.g. `orders.OutboxMessages`:
 - For each dead-lettered message: sends a targeted copy (`TargetedCopy.For`, shared with delayed redelivery) to the topic with a **new** `MessageId`, `DeliverTo = billing`, `OriginalMessageId = <original>`, same body/Subject/SessionId/`initiated-by`, and **no** `RedeliveryCount`, so it gets the full redelivery schedule again; then completes the dead letter. Only the target subscription receives it.
 - `--dry-run` lists what would be replayed without changing anything.
 - Every replay is logged (job execution ID, counts per subject).
-- Permissions: Service Bus Data Receiver on the subscription's DLQ, Data Sender on the topic.
+- Permissions: Service Bus Data Sender and Data Receiver on the namespace, like the Worker (Aspire assigns the roles at namespace scope).
 
 ## Scaling
 - Worker keeps `minReplicas = 1` (the outbox relay must always run).

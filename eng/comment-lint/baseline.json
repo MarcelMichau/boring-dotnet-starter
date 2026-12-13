@@ -59,9 +59,6 @@
   "template/content/boring/src/Modules/Orders/Starter.Orders/Starter.Orders.csproj": {
     "470dc92ad102f86d9d7f01cc04e4ec92ffd2bb080fb129b688234c9516f65501": 1
   },
-  "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/Features/GetModuleNameAudit/GetModuleNameAuditEndpoint.cs": {
-    "bf5f7372164e319ced0781ae3480df5ebbd698c269f938e11714bac7dd199cf5": 1
-  },
   "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/ModuleNameOptions.cs": {
     "22159039e437ad6489f1f62d1270a5e6a7f4770258109d21184ef5a42d2c6b0d": 1
   },
@@ -111,9 +108,6 @@
   "template/content/boring/tests/Starter.ArchitectureTests/RegistrationRuleTests.cs": {
     "768eb5a7f788b8937920e4a7930fe50dc05d46fc1db9cae72f71c07f6af8952c": 1,
     "8827c1c70a43b5f2f77f786f285f4634cbb19c640c484d47e65997550387fadc": 1
-  },
-  "template/content/boring/tests/Starter.ContractTests/IntegrationEventSchemaTests.cs": {
-    "80eb17b74671b27b4fafae70c18f25ba764214db8e15db0b8e683e2fa8fced95": 1
   },
   "template/content/boring/tests/Starter.ContractTests/OpenApiTests.cs": {
     "49e94daa0aa7037221118277a0f272ba04cd259c07706b0d71fb78e64495117d": 1

@@ -21,7 +21,7 @@ Every endpoint declares the permission it needs. The same declaration has to dri
 - Graph pre-authorization runs separately, because a scope can't be pre-authorized while it's being created. The second write repeats the scopes and token version, because Graph replaces the whole API block.
 - Deterministic scope and role IDs keep grants across deploys.
 
-**OpenAPI.** ASP.NET Core generates OpenAPI, and Asp.Versioning supplies the document names for runtime and build-time generation. This avoids coupling the generator to the older OpenAPI.NET model used by Asp.Versioning.OpenApi, which the `AV0030` rule expects.
+**OpenAPI.** ASP.NET Core generates OpenAPI, and Asp.Versioning supplies the document names for runtime and build-time generation. This avoids Asp.Versioning.OpenApi, which is built on the older OpenAPI.NET model. Asp.Versioning's analyzer rule `AV0030` expects that package's `WithDocumentPerVersion()` on `MapOpenApi()`, so `MapApiDocs` suppresses the rule on that one call.
 
 **Local tokens.** The token script uses the API's user-secrets signing key. It passes disposable settings to `dotnet user-jwts`, so minting a token can't rewrite tracked configuration.
 
