@@ -5,11 +5,36 @@ export const slug = (file) => ('docs/' + file).replace(/\.md$/, '').replace(/\/R
 const section = (group, folder, names) =>
   names.map((name) => ({ group, file: folder + '/' + name + '.md' }));
 
+const guideTopics = {
+  Development: [
+    'add-a-module',
+    'add-an-endpoint',
+    'secure-an-endpoint',
+    'create-a-migration',
+    'handle-failures',
+    'external-service',
+  ],
+  'Messaging and background work': [
+    'publish-an-event',
+    'consume-an-event',
+    'create-a-workflow',
+    'create-a-job',
+  ],
+  Configuration: ['add-a-feature-flag', 'add-a-runtime-setting', 'manage-secrets'],
+  Testing: ['run-tests', 'write-an-integration-test', 'verify-boundaries'],
+  Deployment: ['prepare-azure', 'github-actions', 'deploy-to-azure', 'tear-down'],
+  Operations: ['investigate-a-request', 'run-a-job', 'replay-dead-letters', 'erase-audit-identity'],
+  Upgrades: ['upgrade'],
+};
+
 export const pages = [
   { group: 'Documentation', file: 'README.md', label: 'Documentation' },
   { group: 'Getting started', file: 'getting-started/introduction.md', label: 'Introduction' },
   ...section('Getting started', 'getting-started', ['quickstart', 'first-order', 'explore']),
-  ...section('Guides', 'guides', ['add-a-module']),
+  { group: 'Guides', file: 'guides/README.md', label: 'All guides' },
+  ...Object.entries(guideTopics).flatMap(([topic, names]) =>
+    section('Guides', 'guides', names).map((page) => ({ ...page, topic })),
+  ),
   ...section('Concepts', 'concepts', [
     'overview',
     'modules',

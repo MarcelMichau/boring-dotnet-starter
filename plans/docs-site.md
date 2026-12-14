@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Architecture migration complete. Resume at milestone 6. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Practical guides complete. Resume at milestone 7. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -108,8 +108,12 @@ The [documentation hub](../docs/README.md) links 14 Concepts pages and 24 Refere
 
 ### 6. Practical guides
 
-- [ ] Cover every guide group above. Use a short task, prerequisites, numbered steps, expected result, verification, relevant fixes and related links. Explain one model per concept and make reference values easy to scan.
-- [ ] Show complete changes with filenames, necessary context and real identifiers. Compile representative examples. Avoid unexplained placeholders. Distinguish conceptual examples from verified procedures. Keep costly infrastructure checks explicit and separate.
+- [x] Cover every guide group above. Use a short task, prerequisites, numbered steps, expected result, verification, relevant fixes and related links. Explain one model per concept and make reference values easy to scan.
+- [x] Show complete changes with filenames, necessary context and real identifiers. Compile representative examples. Avoid unexplained placeholders. Distinguish conceptual examples from verified procedures. Keep costly infrastructure checks explicit and separate.
+
+The [guide index](../docs/guides/README.md) links 25 tasks across seven topics. The site checks that each appears once and tests navigation filtering by topic and page title.
+
+Verified the examples in a disposable default Acme.Shop solution. The build, 19 Orders unit tests, 83 architecture tests, 9 contract tests, 83 Orders integration tests and 10 system tests passed, including extra checks for the examples. Reviewed the generated index SQL, event schema and OpenAPI changes. Repeated the messaging changes with workflows disabled and ran the architecture and Orders integration suites. Tested patch application on scratch copies from the same template version. Bootstrap and teardown used offline previews only. Live Azure operations, GitHub deployment and upgrades across published releases remain unverified.
 
 ### 7. Inventory tutorial
 

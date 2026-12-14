@@ -4,6 +4,14 @@ import starlight from '@astrojs/starlight';
 import { pages, slug, repo } from './src/publication.mjs';
 import { repositoryMarkdown } from './src/markdown.mjs';
 
+function sidebarItems(entries) {
+  const link = (page) => ({ slug: slug(page.file), label: page.label });
+  return Object.entries(Object.groupBy(entries, (page) => page.topic ?? '')).flatMap(
+    ([label, pages]) =>
+      label ? [{ label, collapsed: true, items: pages.map(link) }] : pages.map(link),
+  );
+}
+
 export default defineConfig({
   site: process.env.SITE_URL || 'https://boringdotnetstarter.marcelmichau.dev',
   trailingSlash: 'always',
@@ -30,7 +38,7 @@ export default defineConfig({
             : {
                 label,
                 collapsed: label === 'Reference' || label === 'Concepts',
-                items: entries.map((page) => ({ slug: slug(page.file), label: page.label })),
+                items: sidebarItems(entries),
               },
       ),
     }),

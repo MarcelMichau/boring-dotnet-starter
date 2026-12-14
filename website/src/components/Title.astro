@@ -7,7 +7,15 @@ const page = published.find((p) => slug(p.file) === Astro.locals.starlightRoute.
 {page && (
   <div class="crumb">
     <a href="/">Home</a> /{' '}
-    {page.group === 'Decisions' ? <a href="/docs/adr/">Decisions</a> : page.group}
+    {page.group === 'Decisions' ? (
+      <a href="/docs/adr/">Decisions</a>
+    ) : 'topic' in page ? (
+      <>
+        <a href="/docs/guides/">Guides</a> / {page.topic}
+      </>
+    ) : (
+      page.group
+    )}
   </div>
 )}
 {Astro.url.pathname !== '/' && <PageTitle />}

@@ -77,6 +77,17 @@ test('decision index links to every published record exactly once', async () => 
   await page.close();
 });
 
+test('guide index links to every guide exactly once', async () => {
+  const page = await browser.newPage();
+  await page.goto(origin + '/docs/guides/');
+  const links = await page
+    .locator('main .sl-markdown-content a[href^="/docs/guides/"]')
+    .evaluateAll((nodes) => nodes.map((a) => a.pathname));
+  const guides = pages.filter((page) => page.topic);
+  assert.deepEqual(links.sort(), guides.map(({ file }) => '/' + slug(file) + '/').sort());
+  await page.close();
+});
+
 test('keyboard search finds the guide', async () => {
   const page = await browser.newPage();
   await page.goto(origin + '/');
@@ -126,7 +137,20 @@ test('filter navigation and persist theme selection', async () => {
   assert.deepEqual(await matches.allTextContents(), ['Reliable messaging']);
   await filter.fill('dead letters');
   assert.deepEqual(await matches.allTextContents(), ['Retries and dead letters']);
+  await filter.fill('a background job');
+  assert.deepEqual(await matches.allTextContents(), ['Create a background job']);
+  await filter.fill('Operations');
+  assert.deepEqual(await matches.allTextContents(), [
+    'Investigate a request',
+    'Run a job manually',
+    'Replay dead-lettered messages',
+    'Erase an audit identity',
+  ]);
   await filter.clear();
+  assert.equal(
+    await page.locator('.sidebar a[href="/docs/guides/create-a-job/"]').isVisible(),
+    false,
+  );
   assert.equal(await page.locator('.sidebar .top-level a').count(), pages.length);
   await page.locator('.tools select').selectOption('dark');
   await page.reload();

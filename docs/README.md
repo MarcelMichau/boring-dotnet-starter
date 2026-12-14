@@ -5,8 +5,8 @@
 ## Using the template
 
 - [Template options](reference/template-options.md) lists the switches and their defaults.
-- [Add a module](guides/add-a-module.md) extends the sample with Inventory.
-- [Upgrade a solution](getting-started.md#upgrade-an-existing-project) explains how to apply [migration notes](../CHANGELOG.md).
+- [Practical guides](guides/README.md) cover everyday development, testing, deployment and operations.
+- [Upgrade a solution](guides/upgrade.md) explains how to apply [migration notes](../CHANGELOG.md).
 - Your generated README contains commands for your selected options. Its local `docs/` directory contains operational runbooks, data handling and external service guidance.
 
 ## How it works

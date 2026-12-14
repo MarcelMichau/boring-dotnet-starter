@@ -38,7 +38,7 @@ The architecture tests now share one rule numbering, listed in the template's te
   Existing matrix callbacks still override individual parameters. Remove local policy-test workarounds.
 - `ConfigureStandardBudget((services, options) => ...)` can read validated module settings. Existing
   single-argument callbacks still work. The external service guide explains provider-key precedence.
-- The no-sample quickstart now uses a placeholder scope. The [upgrade recipe](docs/getting-started.md#upgrade-an-existing-project)
+- The no-sample quickstart now uses a placeholder scope. The [upgrade recipe](docs/guides/upgrade.md)
   preserves local secret-store IDs. Packing warns if the SDK cannot determine the source commit.
 
 ### External HTTP services and job-scoped access

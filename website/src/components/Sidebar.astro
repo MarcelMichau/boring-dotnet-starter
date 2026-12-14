@@ -11,25 +11,31 @@ import Sidebar from '@astrojs/starlight/components/Sidebar.astro';
   const label = document.querySelector<HTMLLabelElement>('.filter')!;
   const field = label.querySelector('input')!;
   const sections = document.querySelectorAll<HTMLLIElement>('.sidebar .top-level > li');
+  const expanded = new Map<HTMLDetailsElement, boolean>();
   label.hidden = false;
   field.addEventListener('input', () => {
     const term = field.value.trim().toLowerCase();
-    for (const section of sections) {
-      const links = section.querySelectorAll('li');
-      if (!links.length) {
-        section.hidden = !section.textContent.toLowerCase().includes(term);
-        continue;
+    function filter(item: HTMLLIElement, parentMatches = false) {
+      const details = item.querySelector<HTMLDetailsElement>(':scope > details');
+      const matches =
+        parentMatches ||
+        !term ||
+        (details?.querySelector('summary') ?? item).textContent.toLowerCase().includes(term);
+      item.hidden = !matches;
+      if (!details) return;
+      for (const child of details.querySelectorAll<HTMLLIElement>(':scope > ul > li')) {
+        filter(child, matches);
+        if (!child.hidden) item.hidden = false;
       }
-      const groupMatches = section
-        .querySelector('summary')
-        ?.textContent.toLowerCase()
-        .includes(term);
-      for (const link of links)
-        link.hidden = !groupMatches && !link.textContent.toLowerCase().includes(term);
-      section.hidden = !section.querySelector('li:not([hidden])');
-      const details = section.querySelector('details');
-      if (term && !section.hidden && details) details.open = true;
+      if (term) {
+        if (!expanded.has(details)) expanded.set(details, details.open);
+        if (!item.hidden) details.open = true;
+      } else {
+        details.open = expanded.get(details) ?? details.open;
+      }
     }
+    for (const section of sections) filter(section);
+    if (!term) expanded.clear();
   });
 </script>
 <style>

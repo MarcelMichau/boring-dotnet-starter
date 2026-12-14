@@ -25,7 +25,7 @@ What the template doesn't yet cover or hasn't yet verified, and candidate improv
 
 - **Azure Resource Management Private Link for App Configuration.** It might let dev's store be private-only, like prod's, and still be managed through ARM and the portal. That would remove dev/prod difference #3 ([Environments](concepts/azure.md)). It has not been tried.
 - **A bounded inbox.** The inbox grows by one small row per handled message. The known way out is in [ADR 0028](adr/0028-build-messaging-on-the-service-bus-sdk.md).
-- **An upgrade script.** [Getting started](getting-started.md#upgrade-an-existing-project) documents a manual regenerate-and-diff recipe, and `.boring.json` and `.boring-module.json` record what a script would need. The script itself isn't written.
+- **An upgrade script.** [Upgrade a generated solution](guides/upgrade.md) documents a manual regenerate-and-diff recipe, and `.boring.json` and `.boring-module.json` record what a script would need. The script itself isn't written.
 - **Pre-authorizing a client registered in the same deployment** (an `entra.bicep` output). This waits for built-in support for a second identity model.
 - **The Azure Monitor exporter fix.** When a stable exporter fixes [Azure/azure-sdk-for-net#65038](https://github.com/Azure/azure-sdk-for-net/issues/65038), recheck it. Keep `EnableTraceBasedLogsSampler = false` either way ([ADR 0021](adr/0021-entra-only-telemetry-ingestion-with-unsampled-logs.md)).
 - **The package-currency exception.** Packages and tools currently track their latest release instead of waiting two weeks. Review this before the first release ([ADR 0005](adr/0005-enforce-template-decisions-through-build-and-ci.md)).
