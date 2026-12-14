@@ -1,17 +1,17 @@
 ---
 const links = [
-  ['Aspire AppHost', 24, 68, 'M151 63H184L236 93', 236, 93],
-  ['API', 76, 152, 'M112 147H167L213 170', 213, 170],
-  ['Worker', 446, 145, 'M436 140H396L362 157', 362, 157],
-  ['Modules', 25, 250, 'M100 245H150L202 219', 202, 219],
-  ['Durable Task', 441, 252, 'M430 247H406L371 230', 371, 230],
-  ['Azure SQL', 49, 363, 'M138 358H168L215 334', 215, 334],
-  ['Service Bus', 437, 357, 'M424 352H403L358 330', 358, 330],
-  ['Telemetry', 242, 450, 'M284 427V388', 284, 388],
+  ['Aspire AppHost', 8, 55, 'M150 50H184L236 77', 236, 77],
+  ['API', 76, 143, 'M112 138H162L213 165', 213, 165],
+  ['Worker', 446, 143, 'M436 138H406L355 165', 355, 165],
+  ['Modules', 25, 236, 'M100 231H171L213 252', 213, 252],
+  ['Durable Task', 439, 236, 'M430 231H397L355 252', 355, 252],
+  ['Azure SQL', 46, 400, 'M135 395H195L214 386', 214, 386],
+  ['Service Bus', 437, 350, 'M424 345H355', 355, 345],
+  ['Telemetry', 242, 487, 'M284 466V434', 284, 434],
 ] as const;
 ---
 
-<svg class="stack" viewBox="0 0 568 480" role="img" aria-labelledby="stack-title stack-desc">
+<svg class="stack" viewBox="0 0 568 508" role="img" aria-labelledby="stack-title stack-desc">
   <title id="stack-title">Inside the generated solution</title>
   <desc id="stack-desc">
     Aspire orchestrates the API and Worker. Business modules use Azure SQL, Service Bus and optional
@@ -26,7 +26,7 @@ const links = [
       <stop offset="1" stop-color="white" stop-opacity="0" />
     </radialGradient>
     <mask id="edge">
-      <rect width="568" height="480" fill="url(#fade)" />
+      <rect width="568" height="508" fill="url(#fade)" />
     </mask>
     <linearGradient id="top" x2="1" y2="1">
       <stop stop-color="#a2f8db" />
@@ -52,25 +52,27 @@ const links = [
       <path d="M-58 0 0 29 58 0" stroke="#d6fff3" fill="none" />
     </g>
   </defs>
-  <rect width="568" height="480" fill="url(#dots)" mask="url(#edge)" />
+  <rect width="568" height="508" fill="url(#dots)" mask="url(#edge)" />
   <g transform="translate(284 0)">
     <path
-      d="M-158 309 0 230 158 309 0 388Z"
+      d="M-158 355 0 276 158 355 0 434Z"
       fill="#10b997"
       fill-opacity=".1"
       stroke="currentColor"
       stroke-dasharray="3 5"
     />
-    <use href="#plate" y="292" />
-    <use href="#plate" y="255" />
-    {[-120, 0, 120].map((x) => (
-      <path d={`M${x} ${x ? 108 : 165}v${x ? 151 : 149}`} stroke="#159e86" stroke-dasharray="4 5" />
+    <use href="#plate" y="345" />
+    <use href="#plate" y="302" />
+    {[-120, 120].map((x) => (
+      <path d={`M${x} 98V301`} stroke="#159e86" stroke-dasharray="4 5" />
     ))}
-    <use href="#block" y="148" />
-    <use href="#block" x="-69" y="183" />
-    <use href="#block" x="69" y="183" />
-    <use href="#block" y="218" />
-    <g stroke="#158f7b" stroke-linejoin="round">
+    {[252, 165].map((y) => (
+      <g transform={`translate(0 ${y})`}>
+        <use href="#block" x="-69" />
+        <use href="#block" x="69" />
+      </g>
+    ))}
+    <g transform="translate(0 -16)" stroke="#158f7b" stroke-linejoin="round">
       <path d="M-131 102v10L0 178l131-66v-10" fill="#0fb896" fill-opacity=".5" />
       <path d="M0 36 131 102 0 168-131 102Z" fill="#b9f9e7" fill-opacity=".86" />
       <path d="M0 45 113 102 0 159-113 102Z" fill="none" stroke-dasharray="3 4" />
@@ -80,13 +82,14 @@ const links = [
   </g>
   {links.map(([label, x, y, path, cx, cy]) => (
     <g>
-      <path d={path} fill="none" stroke="currentColor" stroke-width="1.2" />
+      <path d={path} fill="none" stroke="var(--sl-color-bg)" stroke-width="3" />
+      <path d={path} fill="none" stroke="currentColor" stroke-width="1.3" />
       <circle {cx} {cy} r="3.5" fill="currentColor" stroke="var(--sl-color-bg)" />
       <text
         {x}
         {y}
         fill="currentColor"
-        font-size="14"
+        font-size="15"
         font-weight="550"
         font-family="var(--sl-font-mono)"
       >

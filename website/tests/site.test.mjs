@@ -80,9 +80,11 @@ test('keyboard search finds the guide', async () => {
 
 for (const [width, colorScheme] of [
   [375, 'dark'],
+  [375, 'light'],
+  [1280, 'dark'],
   [1280, 'light'],
 ]) {
-  test('layout and accessibility at ' + width, async () => {
+  test('layout and accessibility at ' + width + ' in ' + colorScheme, async () => {
     const context = await browser.newContext({ colorScheme, viewport: { width, height: 900 } });
     const page = await context.newPage();
     const issues = [];

@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Local prototype ready for milestone 3 design review. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Design approved. Local onboarding in progress. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -86,8 +86,10 @@ The [website guide](../website/README.md) records the loader and link handling. 
 
 ### 3. Design review
 
-- [ ] Review all six examples locally on mobile and desktop in both themes. Test keyboard navigation, zoom, reduced motion, long lines, table overflow, diagram legibility and search. Check WCAG 2.2 AA manually alongside automation.
-- [ ] **Pause for design approval before bulk migration.** Record changes, resolve usability issues and reuse the approved prototype. No public preview required for this checkpoint.
+- [x] Review all six examples locally on mobile and desktop in both themes. Test keyboard navigation, zoom, reduced motion, long lines, table overflow, diagram legibility and search. Check WCAG 2.2 AA manually alongside automation.
+- [x] **Pause for design approval before bulk migration.** Record changes, resolve usability issues and reuse the approved prototype. No public preview required for this checkpoint.
+
+The approved layout stays in place. Each homepage label now targets its own block or layer. The review covered six pages in both themes, including a 320 CSS pixel reflow check.
 
 ### 4. Local onboarding
 
@@ -149,6 +151,6 @@ Enable [branch previews](https://developers.cloudflare.com/workers/ci-cd/builds/
 ## Open checks
 
 - [x] Prove the Markdown integration and record any necessary exceptions to GitHub-compatible authoring.
-- [ ] Review the prototype and agree on final page boundaries, navigation and visual details.
+- [x] Review the prototype and agree on final page boundaries, navigation and visual details.
 - [ ] Verify the tutorial event proposal against the generated module and messaging conventions.
 - [ ] Confirm the proposed subdomain, preview controls and deployment settings before launch.
