@@ -15,7 +15,14 @@ import Sidebar from '@astrojs/starlight/components/Sidebar.astro';
   field.addEventListener('input', () => {
     const term = field.value.trim().toLowerCase();
     for (const section of sections) {
-      section.hidden = !section.textContent.toLowerCase().includes(term);
+      const links = section.querySelectorAll('li');
+      const groupMatches = section
+        .querySelector('summary')
+        ?.textContent.toLowerCase()
+        .includes(term);
+      for (const link of links)
+        link.hidden = !groupMatches && !link.textContent.toLowerCase().includes(term);
+      section.hidden = !section.querySelector('li:not([hidden])');
       const details = section.querySelector('details');
       if (term && !section.hidden && details) details.open = true;
     }

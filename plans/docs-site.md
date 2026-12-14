@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Design approved. Local onboarding in progress. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Design approved and local onboarding verified. Resume at milestone 5. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -93,9 +93,11 @@ The approved layout stays in place. Each homepage label now targets its own bloc
 
 ### 4. Local onboarding
 
-- [ ] Write the concise quickstart and explanatory walkthrough. Share command sources where practical, otherwise test for drift. Start from a public clone while the package is unpublished. Explain when the template fits, its exclusions and alternatives.
-- [ ] Verify installation, default generation, tool restore, token creation **before** startup, Aspire resource health, Scalar authorisation, order creation and retrieval, and tracing in Aspire. Point to the corresponding source files. Verify from a clean environment without cloud credentials.
-- [ ] Validate platform-specific instructions and troubleshooting. Cover the optional Orders sample, workflows, CI and restore behaviour in Reference. Messaging is always present.
+- [x] Write the concise quickstart and explanatory walkthrough. Share command sources where practical, otherwise test for drift. Start from a public clone while the package is unpublished. Explain when the template fits, its exclusions and alternatives.
+- [x] Verify installation, default generation, tool restore, token creation **before** startup, Aspire resource health, Scalar authorisation, order creation and retrieval, and tracing in Aspire. Point to the corresponding source files. Verify from a clean environment without cloud credentials.
+- [x] Validate platform-specific instructions and troubleshooting. Cover the optional Orders sample, workflows, CI and restore behaviour in Reference. Messaging is always present.
+
+Verified the public clone with an isolated home directory on Linux using Docker, the cached NuGet packages and no cloud sign-in. The first tool restore hit the SDK command mismatch and the retry succeeded. The walkthrough uses the generated retry script. Scalar returned 201 for the example, the read returned 200 with the same ID, and both traces appeared in Aspire. Windows and macOS guidance was reviewed without running those platforms.
 
 ### 5. Concepts, reference and ADRs
 

@@ -23,10 +23,12 @@ export default defineConfig({
         Footer: './src/components/Footer.astro',
         MarkdownContent: './src/components/Content.astro',
       },
-      sidebar: pages.map((page) => ({
-        label: page.group,
-        items: [{ slug: slug(page.file), label: page.label }],
-      })),
+      sidebar: Object.entries(Object.groupBy(pages, (page) => page.group)).map(
+        ([label, entries]) => ({
+          label,
+          items: entries.map((page) => ({ slug: slug(page.file), label: page.label })),
+        }),
+      ),
     }),
   ],
 });
