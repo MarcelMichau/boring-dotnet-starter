@@ -107,6 +107,21 @@ test('guide code is highlighted on first load even if the code stylesheet is una
   await page.close();
 });
 
+test('Inventory tutorial links each lesson to the next', async () => {
+  const page = await browser.newPage();
+  const lessons = pages.filter((page) => page.group === 'Tutorials');
+  await page.goto(origin + '/docs/');
+  for (const { file } of lessons) {
+    const path = '/' + slug(file) + '/';
+    await page
+      .locator(`main .sl-markdown-content a[href="${path}"]`)
+      .first()
+      .click({ timeout: 5000 });
+    await page.waitForURL(origin + path, { timeout: 5000 });
+  }
+  await page.close();
+});
+
 test('keyboard search finds the guide', async () => {
   const page = await browser.newPage();
   await page.goto(origin + '/');

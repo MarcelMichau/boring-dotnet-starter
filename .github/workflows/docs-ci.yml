@@ -5,6 +5,10 @@ on:
     paths: &inputs
       - 'docs/**'
       - 'website/**'
+      - 'template/content/boring/**'
+      - 'template/Boring.Templates.csproj'
+      - 'eng/verify-template.cs*'
+      - 'eng/shared/**'
       - '.github/workflows/docs-ci.yml'
       - 'README.md'
       - 'CHANGELOG.md'
@@ -21,6 +25,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: template/content/boring/global.json
+      - name: Verify the Inventory tutorial against a generated solution
+        run: VERIFY_DIR="$RUNNER_TEMP/verify" dotnet eng/verify-template.cs -- inventory
+
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15

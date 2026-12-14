@@ -31,6 +31,13 @@ export const pages = [
   { group: 'Documentation', file: 'README.md', label: 'Documentation' },
   { group: 'Getting started', file: 'getting-started/introduction.md', label: 'Introduction' },
   ...section('Getting started', 'getting-started', ['quickstart', 'first-order', 'explore']),
+  ...section('Tutorials', 'tutorials', [
+    'inventory',
+    'stock-endpoint',
+    'stock-event',
+    'stock-replay',
+    'stock-trace',
+  ]),
   { group: 'Guides', file: 'guides/README.md', label: 'All guides' },
   ...Object.entries(guideTopics).flatMap(([topic, names]) =>
     section('Guides', 'guides', names).map((page) => ({ ...page, topic })),

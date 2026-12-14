@@ -27,4 +27,4 @@ Modules contain the business logic. The hosts discover them through `src/Modules
 
 ## Try your own change
 
-[Add Inventory](../guides/add-a-module.md) to see what a new module contains. If you're starting a real project, you can [generate a solution without Orders](../reference/template-options.md#solution-options) and add your own first module.
+[Build an Inventory module](../tutorials/inventory.md) to see how a second module reacts to an order. For just the scaffolding steps, see [Add a module](../guides/add-a-module.md). If you're starting a real project, you can [generate a solution without Orders](../reference/template-options.md#solution-options) and add your own first module.

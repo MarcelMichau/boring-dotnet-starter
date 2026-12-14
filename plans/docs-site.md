@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Practical guides complete. Resume at milestone 7. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Inventory tutorial complete. Resume at milestone 8. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -117,9 +117,11 @@ Verified the examples in a disposable default Acme.Shop solution. The build, 19 
 
 ### 7. Inventory tutorial
 
-- [ ] Generate Inventory with the solution's own module template. Add stock items, persistence, a migration and a protected endpoint. Follow the template's module boundaries.
-- [ ] Verify the event design before writing the consumer. [OrderPlacedV1](../template/content/boring/src/Modules/Orders/Starter.Orders.Contracts/IntegrationEvents/OrderPlacedV1.cs) lacks SKU and quantity. Proposed exercise — publish a separate stock request from Orders with the required lines, preserving the shipped contract. Keep all tutorial changes in the example solution.
-- [ ] Consume the event, verify stock changes exactly once on redelivery, run integration tests and follow the trace. Reproduce the tutorial from a fresh default solution without relying on earlier guides.
+- [x] Generate Inventory with the solution's own module template. Add stock items, persistence, a migration and a protected endpoint. Follow the template's module boundaries.
+- [x] Verify the event design before writing the consumer. [OrderPlacedV1](../template/content/boring/src/Modules/Orders/Starter.Orders.Contracts/IntegrationEvents/OrderPlacedV1.cs) lacks SKU and quantity. Proposed exercise — publish a separate stock request from Orders with the required lines, preserving the shipped contract. Keep all tutorial changes in the example solution.
+- [x] Consume the event, verify stock changes exactly once on redelivery, run integration tests and follow the trace. Reproduce the tutorial from a fresh default solution without relying on earlier guides.
+
+The [five-part Inventory tutorial](../docs/tutorials/inventory.md) starts from a default solution. A local run returned 401 without a token and 200 with `Inventory.Read`. Ordering two units reduced `SKU-1` from 100 to 98 and left `SKU-2` at 100. The API and both Worker consumers shared a trace ID. The `inventory` verifier used the Markdown examples in a fresh packaged solution and passed 288 tests, including a targeted Service Bus replay. No template output changed.
 
 ### 8. Release and maintenance
 
@@ -147,10 +149,10 @@ Use `.github/workflows/docs-ci.yml` for relevant pull requests and pushes to `ma
 Run existing checks from the repository root for template-dependent examples.
 
 ```sh
-dotnet eng/verify-template.cs -- default modules orders-modules
+dotnet eng/verify-template.cs -- default modules orders-modules inventory
 ```
 
-These cases exercise generation and module scaffolding. Add dedicated local onboarding and Inventory checks using the existing verification infrastructure. The cases alone do not run the tutorial. Keep repository tooling in .NET file-based apps under `eng/`. Run full template verification when generated output changes. Never provision Azure in the ordinary site build.
+The `inventory` case applies the tutorial examples and checks the migration, endpoints and message replay. Verify the live onboarding and trace steps separately. Keep repository tooling in .NET file-based apps under `eng/`. Run full template verification when generated output changes. Never provision Azure in the ordinary site build.
 
 Use [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) with repository-root access to both content and website. Build and validate before deploying only `website/dist/` with pinned Wrangler. Configure relevant watch paths. The Cloudflare build runs independently of GitHub checks, so repeat essential validation there. Keep deployment credentials out of GitHub.
 
@@ -160,5 +162,5 @@ Enable [branch previews](https://developers.cloudflare.com/workers/ci-cd/builds/
 
 - [x] Prove the Markdown integration and record any necessary exceptions to GitHub-compatible authoring.
 - [x] Review the prototype and agree on final page boundaries, navigation and visual details.
-- [ ] Verify the tutorial event proposal against the generated module and messaging conventions.
+- [x] Verify the tutorial event proposal against the generated module and messaging conventions.
 - [ ] Confirm the proposed subdomain, preview controls and deployment settings before launch.

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "check": "astro check && prettier --check src tests astro.config.mjs && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started}/**/*.md\" \"../docs/adr/*.md\" \"../docs/README.md\"",
+    "check": "astro check && prettier --check src tests astro.config.mjs && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started,tutorials}/**/*.md\" \"../docs/adr/*.md\" \"../docs/README.md\"",
     "build": "astro build",
     "test:site": "node --test tests/*.test.mjs",
     "preview": "astro preview"

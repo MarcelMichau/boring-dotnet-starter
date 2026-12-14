@@ -2,6 +2,7 @@
 #:package System.CommandLine@3.0.1
 #:include shared/Shell.cs
 #:include shared/Files.cs
+#:include shared/InventoryTutorial.cs
 
 using System.CommandLine;
 using System.IO.Compression;
@@ -38,12 +39,14 @@ static class Verify
         ["skip-restore"] = ["--skip-restore"],
         ["modules"] = ["--sample-module", "false"],
         ["orders-modules"] = ["--workflows", "false"],
+        ["inventory"] = [],
     };
 
     static readonly Dictionary<string, string[]> AddedModules = new()
     {
         ["modules"] = ["Billing:example", "Inventory"],
         ["orders-modules"] = ["Billing:example"],
+        ["inventory"] = ["Inventory"],
     };
 
     static readonly string Repository =
@@ -329,8 +332,20 @@ static class Verify
         {
             AddBillingConsumer();
         }
+        else if (caseName == "inventory")
+        {
+            Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
+            InventoryTutorial.Apply(Repository);
+        }
 
         Must("module-restore.log", "dotnet", ["restore", $"{Name}.slnx", "-p:RestoreLockedMode=false", "-v", "q"], Tail(20));
+        if (caseName == "inventory")
+        {
+            Must("stock-migration.log", "dotnet", ["ef", "migrations", "add", "AddStockItems",
+                "-p", "src/Modules/Inventory/Acme.Shop.Inventory", "-c", "InventoryDbContext",
+                "-o", "Persistence/Migrations"], Tail(20));
+        }
+
         Must("module-build.log", "dotnet", ["build", $"{Name}.slnx", "-v", "q"], Errors(" error "));
         Must("module-contracts.log", "dotnet", ["test", "--project", $"tests/{Name}.ContractTests", "--no-build"], Tail(30),
             new Dictionary<string, string> { ["UPDATE_SNAPSHOTS"] = "1" });

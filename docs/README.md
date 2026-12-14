@@ -5,6 +5,7 @@
 ## Using the template
 
 - [Template options](reference/template-options.md) lists the switches and their defaults.
+- [Build an Inventory module](tutorials/inventory.md) and trace a stock update from the API to the Worker.
 - [Practical guides](guides/README.md) cover everyday development, testing, deployment and operations.
 - [Upgrade a solution](guides/upgrade.md) explains how to apply [migration notes](../CHANGELOG.md).
 - Your generated README contains commands for your selected options. Its local `docs/` directory contains operational runbooks, data handling and external service guidance.
