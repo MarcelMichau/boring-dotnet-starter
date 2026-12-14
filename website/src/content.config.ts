@@ -4,6 +4,8 @@ import { glob } from 'astro/loaders';
 import { docsSchema } from '@astrojs/starlight/schema';
 import { published, slug, repo } from './publication.mjs';
 
+// Astro caches rendered Markdown here. Changes to Starlight integrations alone do not
+// invalidate it, so use `npm run build -- --force` after changing code rendering.
 export const collections = {
   docs: defineCollection({
     loader: glob({

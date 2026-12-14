@@ -88,6 +88,25 @@ test('guide index links to every guide exactly once', async () => {
   await page.close();
 });
 
+test('guide code is highlighted on first load even if the code stylesheet is unavailable', async () => {
+  const page = await browser.newPage({ colorScheme: 'light' });
+  await page.route('**/_astro/ec.*.css', (route) => route.abort());
+  const guide = origin + '/docs/guides/add-an-endpoint/';
+  const block = page.locator('pre[data-language="csharp"]').first();
+  const colourCount = () =>
+    block
+      .locator('span')
+      .evaluateAll((tokens) => new Set(tokens.map((token) => getComputedStyle(token).color)).size);
+  await page.goto(guide);
+  assert.ok((await colourCount()) > 1, 'first visit in light mode');
+  await page.locator('.tools select').selectOption('dark');
+  assert.ok((await colourCount()) > 1, 'after switching to dark mode');
+  await page.goto(origin + '/docs/guides/');
+  await page.goto(guide);
+  assert.ok((await colourCount()) > 1, 'return visit in dark mode');
+  await page.close();
+});
+
 test('keyboard search finds the guide', async () => {
   const page = await browser.newPage();
   await page.goto(origin + '/');

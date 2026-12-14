@@ -20,6 +20,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Boring .NET Starter',
+      expressiveCode: { emitExternalStylesheet: false },
       disable404Route: true,
       favicon: '/mark.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
