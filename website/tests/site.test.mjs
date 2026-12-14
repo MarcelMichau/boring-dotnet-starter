@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { preview } from 'astro';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
-import { pages, slug } from '../src/publication.mjs';
+import { pages, published, records, slug } from '../src/publication.mjs';
 
-const routes = ['/', ...pages.map(({ file }) => '/' + slug(file) + '/')];
+const routes = ['/', ...published.map(({ file }) => '/' + slug(file) + '/')];
 let browser, server, origin;
 before(async () => {
   server = await preview({ server: { host: '127.0.0.1', port: 4357 }, logLevel: 'error' });
@@ -67,6 +67,16 @@ test('published pages, headings and local assets', async () => {
   await page.close();
 });
 
+test('decision index links to every published record exactly once', async () => {
+  const page = await browser.newPage();
+  await page.goto(origin + '/docs/adr/');
+  const links = await page
+    .locator('main .sl-markdown-content a[href^="/docs/adr/"]')
+    .evaluateAll((nodes) => nodes.map((a) => a.pathname));
+  assert.deepEqual(links.sort(), records.map(({ file }) => '/' + slug(file) + '/').sort());
+  await page.close();
+});
+
 test('keyboard search finds the guide', async () => {
   const page = await browser.newPage();
   await page.goto(origin + '/');
@@ -114,8 +124,10 @@ test('filter navigation and persist theme selection', async () => {
   await filter.fill('reliable');
   const matches = page.locator('.sidebar .top-level a:visible');
   assert.deepEqual(await matches.allTextContents(), ['Reliable messaging']);
+  await filter.fill('dead letters');
+  assert.deepEqual(await matches.allTextContents(), ['Retries and dead letters']);
   await filter.clear();
-  assert.equal(await matches.count(), pages.length);
+  assert.equal(await page.locator('.sidebar .top-level a').count(), pages.length);
   await page.locator('.tools select').selectOption('dark');
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');

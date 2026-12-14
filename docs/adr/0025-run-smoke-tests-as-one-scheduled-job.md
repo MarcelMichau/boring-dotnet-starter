@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Environments: CI/CD](../architecture/environments.md), [Observability: alerts](../architecture/observability.md), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
+- **Related:** [Environments: CI/CD](../reference/deployment.md#cicd-github-actions), [Observability: alerts](../reference/alerts.md), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Design approved and local onboarding verified. Resume at milestone 5. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Architecture migration complete. Resume at milestone 6. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -82,7 +82,7 @@ Cross-check `template/content/boring/README.md` and its `docs/{runbooks,data-han
 - [x] Use Starlight navigation, breadcrumbs, collapsible sidebar, active headings, on-page contents, previous and next links, and mobile navigation. Try sidebar filtering and lower ADR search priority where supported. Provide Ctrl/Cmd+K search, contextual results and heading links.
 - [x] Use Expressive Code for filenames, syntax, copy, highlights, diffs and terminals. Use shell tabs only for genuinely different instructions with readable Markdown fallback. Add edit and issue links, revision, accessible tables and a helpful 404. Omit feedback widgets, reading times and per-page dates.
 
-The [website guide](../website/README.md) records the loader and link handling. The prototype demonstrates the diagram approach with the system overview, module catalogue and delivery flow. Add the remaining diagrams with their corresponding pages during migration. The Decisions link opens the sample record until the full index is published.
+The [website guide](../website/README.md) records the loader and link handling. The prototype demonstrates the diagram approach with the system overview, module catalogue and delivery flow.
 
 ### 3. Design review
 
@@ -101,8 +101,10 @@ Verified the public clone with an isolated home directory on Linux using Docker,
 
 ### 5. Concepts, reference and ADRs
 
-- [ ] Migrate one source area at a time using the map. Update `AGENTS.md`, contributor instructions, indexes and affected links together. Retain the settled-decision rule for the new authoritative locations. Confirm all headings are accounted for and all decisions remain accessible.
-- [ ] Verify defaults against source and generated output. Confirm every ADR is reachable, search includes the new pages and no internal planning material is published.
+- [x] Migrate one source area at a time using the map. Update `AGENTS.md`, contributor instructions, indexes and affected links together. Retain the settled-decision rule for the new authoritative locations. Confirm all headings are accounted for and all decisions remain accessible.
+- [x] Verify defaults against source and generated output. Confirm every ADR is reachable, search includes the new pages and no internal planning material is published.
+
+The [documentation hub](../docs/README.md) links 14 Concepts pages and 24 Reference pages. The [decision index](../docs/adr/README.md) links all 28 records. The ten former architecture files preserve the original 118 section headings and link to their new owners. These compatibility pages and contributor instructions stay outside the published site.
 
 ### 6. Practical guides
 

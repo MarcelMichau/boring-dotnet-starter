@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Solution layout: failure handling](../architecture/solution-layout.md)
+- **Related:** [Solution layout: failure handling](../concepts/failures.md)
 
 ## Context
 

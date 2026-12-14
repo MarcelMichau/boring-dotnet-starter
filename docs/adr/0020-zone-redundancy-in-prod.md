@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Environments: sizing](../architecture/environments.md)
+- **Related:** [Environments: sizing](../reference/environments.md#what-differs-in-sizing)
 
 ## Context
 

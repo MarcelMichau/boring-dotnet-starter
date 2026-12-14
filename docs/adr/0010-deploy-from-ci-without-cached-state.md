@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Environments: CI/CD](../architecture/environments.md), [ADR 0012](0012-deploy-as-a-managed-identity-with-oidc.md)
+- **Related:** [Environments: CI/CD](../reference/deployment.md#cicd-github-actions), [ADR 0012](0012-deploy-as-a-managed-identity-with-oidc.md)
 
 ## Context
 

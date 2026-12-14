@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Related:** [Audit](../architecture/audit.md), [API pipeline](../architecture/api-pipeline.md)
+- **Related:** [Audit](../concepts/audit.md), [API pipeline](../concepts/api-lifecycle.md)
 
 ## Context
 
@@ -11,6 +11,7 @@ The audit trail must record every business change in the same transaction, witho
 ## Decision
 
 **Audit.**
+
 - Module `SaveChanges` dispatches domain events and writes audit entries in the business transaction.
 - Handlers run in sequence, because they can share a `DbContext`.
 - Audit metadata uses EF Core runtime annotations, avoiding reflection on each save and churn in migrations.
@@ -20,9 +21,10 @@ The audit trail must record every business change in the same transaction, witho
 **Concurrency.** Rowversion ETags keep concurrency checks across the read and the save.
 
 **Idempotency.**
+
 - The idempotency filter buffers the response for exact replay.
 - It fingerprints the reserialized request body, so formatting can't change a request's identity.
-- A lease lets a retry proceed after an abandoned attempt. The failure window is recorded in [API pipeline](../architecture/api-pipeline.md#idempotency-create-style-post).
+- A lease lets a retry proceed after an abandoned attempt. The failure window is recorded in [API pipeline](../reference/api.md#idempotency-create-style-post).
 
 **Runtime settings.** The sample records free delivery when the order is placed, so a new runtime threshold can't change past decisions.
 

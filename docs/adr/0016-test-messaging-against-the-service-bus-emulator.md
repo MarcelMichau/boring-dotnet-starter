@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Messaging](../architecture/messaging.md), [Testing](../architecture/testing.md), [ADR 0001](0001-commit-business-changes-and-message-state-together.md)
+- **Related:** [Messaging](../concepts/reliable-messaging.md), [Testing](../concepts/testing.md), [ADR 0001](0001-commit-business-changes-and-message-state-together.md)
 
 ## Context
 

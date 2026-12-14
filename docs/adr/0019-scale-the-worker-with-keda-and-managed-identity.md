@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Messaging](../architecture/messaging.md), [Environments: compute](../architecture/environments.md)
+- **Related:** [Messaging](../concepts/reliable-messaging.md), [Environments: compute](../reference/environments.md#what-differs-in-sizing)
 
 ## Context
 

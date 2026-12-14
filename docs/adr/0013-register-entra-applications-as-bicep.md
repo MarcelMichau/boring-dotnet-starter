@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [API pipeline: Entra app registrations](../architecture/api-pipeline.md), [ADR 0004](0004-compose-api-authorization-and-documentation-from-modules.md)
+- **Related:** [API pipeline: Entra app registrations](../reference/entra.md), [ADR 0004](0004-compose-api-authorization-and-documentation-from-modules.md)
 
 ## Context
 

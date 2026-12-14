@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Environments: database migrations](../architecture/environments.md), [Solution layout](../architecture/solution-layout.md), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
+- **Related:** [Environments: database migrations](../reference/deployment.md#database-migrations-in-azure), [Solution layout](../reference/solution-structure.md), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
 
 ## Context
 

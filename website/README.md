@@ -22,7 +22,7 @@ On Linux, Playwright may also need system dependencies. CI installs them with `-
 ## Add a page
 
 1. Write GitHub-compatible Markdown under [docs](../docs/README.md) with one H1. Add a short YAML description for search. Use relative links and images.
-2. Add the source path to [the publication list](src/publication.mjs). The sidebar and site tests use this same list. Pages in the same group share a sidebar section.
+2. Add the source path to [the publication list](src/publication.mjs). The sidebar and site tests share this list. Numbered decision records are discovered automatically. Link each one once from the [decision index](../docs/adr/README.md).
 3. Check the built page, links and navigation in both themes. Use a Mermaid fence for a flowchart and add a plain text description after the language name.
 
 Starlight's default loader expects content inside the site. Astro's glob loader reads the selected repository files directly and supplies their H1s as Starlight titles. The Markdown transform removes the repeated H1, maps links to published routes or GitHub and renders Mermaid to static SVG. Astro processes relative images. Keep the template's conditional files out of the publication list.

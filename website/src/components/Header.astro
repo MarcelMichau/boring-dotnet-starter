@@ -2,7 +2,6 @@
 import Search from '@astrojs/starlight/components/Search.astro';
 import Theme from '@astrojs/starlight/components/ThemeSelect.astro';
 import Social from '@astrojs/starlight/components/SocialIcons.astro';
-import { pages, slug } from '../publication.mjs';
 ---
 
 <div class="topbar">
@@ -11,8 +10,8 @@ import { pages, slug } from '../publication.mjs';
     Boring .NET Starter
   </a>
   <nav aria-label="Main">
-    <a href="/docs/getting-started/introduction/">Documentation</a>
-    <a href={'/' + slug(pages.find((p) => p.file.startsWith('adr/'))!.file) + '/'}>Decisions</a>
+    <a href="/docs/">Documentation</a>
+    <a href="/docs/adr/">Decisions</a>
   </nav>
   <Search />
   <div class="tools">

@@ -24,10 +24,14 @@ export default defineConfig({
         MarkdownContent: './src/components/Content.astro',
       },
       sidebar: Object.entries(Object.groupBy(pages, (page) => page.group)).map(
-        ([label, entries]) => ({
-          label,
-          items: entries.map((page) => ({ slug: slug(page.file), label: page.label })),
-        }),
+        ([label, entries]) =>
+          ['Documentation', 'Decisions'].includes(label)
+            ? { slug: slug(entries[0].file), label: entries[0].label }
+            : {
+                label,
+                collapsed: label === 'Reference' || label === 'Concepts',
+                items: entries.map((page) => ({ slug: slug(page.file), label: page.label })),
+              },
       ),
     }),
   ],

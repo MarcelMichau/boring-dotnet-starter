@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Environments: network](../architecture/environments.md), [ADR 0007](0007-model-platform-constraints-in-the-apphost.md)
+- **Related:** [Environments: network](../concepts/azure.md#network-topology-same-in-dev-and-prod), [ADR 0007](0007-model-platform-constraints-in-the-apphost.md)
 
 ## Context
 

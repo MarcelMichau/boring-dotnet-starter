@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Observability](../architecture/observability.md), [ADR 0007](0007-model-platform-constraints-in-the-apphost.md)
+- **Related:** [Observability](../concepts/observability.md), [ADR 0007](0007-model-platform-constraints-in-the-apphost.md)
 
 ## Context
 

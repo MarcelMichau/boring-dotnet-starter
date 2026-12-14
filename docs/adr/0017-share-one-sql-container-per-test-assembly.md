@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Testing](../architecture/testing.md), [ADR 0009](0009-test-real-composition-and-contracts.md)
+- **Related:** [Testing](../concepts/testing.md), [ADR 0009](0009-test-real-composition-and-contracts.md)
 
 ## Context
 

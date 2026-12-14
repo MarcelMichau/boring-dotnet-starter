@@ -6,8 +6,8 @@ The template is feature complete. Work now is polish and fixes; keep each change
 
 ## Where things are
 - `docs/README.md`: the documentation index. Read it first.
-- `docs/architecture/overview.md`: every settled decision and default on one page. `docs/architecture/*.md` holds one detailed document per area (solution layout, messaging, API pipeline, configuration, environments, observability, audit, testing, template).
-- `docs/adr/`: one architecture decision record per decision, with its evidence. `docs/adr/README.md` indexes them and gives the format for a new one.
+- `docs/concepts/overview.md` explains the architecture. `docs/concepts/` and `docs/reference/` are authoritative for settled decisions and defaults. See `docs/reference/defaults.md` for the summary. `docs/architecture/` contains compatibility links only.
+- `docs/adr/`: one architecture decision record per decision, with its evidence. `docs/adr/README.md` indexes them. See "Writing a new record" in `docs/contributing.md` for the format.
 - `docs/known-gaps.md`: unverified items, test gaps, open questions and simplification candidates. Remove an item when you close it.
 - `docs/getting-started.md` (using the template) and `docs/contributing.md` (working on it) hold the detail; keep `README.md` lean.
 - `CHANGELOG.md`: every change a generated project may need to act on (breaking changes, migration recipes). Add an entry with each such change, under a heading that names the change.
@@ -22,7 +22,7 @@ The template is feature complete. Work now is polish and fixes; keep each change
 - `.github/workflows/template-ci.yml` runs them on GitHub.
 
 ## Rules
-- **Decisions in `docs/architecture/` are settled.** Don't change them silently. If new information contradicts a decision, stop, explain the evidence, propose the change, and wait for approval. Then record it as a new ADR and update the architecture docs to describe the current state (`docs/contributing.md`, "Changing a decision").
+- **Decisions in `docs/concepts/` and `docs/reference/` are settled.** Don't change them silently. If new information contradicts a decision, stop, explain the evidence, propose the change, and wait for approval. Then record it as a new ADR and update the architecture docs to describe the current state (`docs/contributing.md`, "Changing a decision").
 - **Docs describe the system, not the project history.** Don't add build phases, dated amendment logs or work-item references to the architecture docs or ADRs. History lives in git.
 - **Microsoft first.** Microsoft libraries and tools first; free OSS only where Microsoft has no equivalent; **no commercial-licence packages** (MediatR, AutoMapper, FluentAssertions, MassTransit, …).
 - **Use a library's documented capabilities before writing our own**; list any gap we fill.
@@ -32,7 +32,7 @@ The template is feature complete. Work now is polish and fixes; keep each change
 - **Never edit a migration the template has shipped**; a schema change is a new migration plus a `CHANGELOG.md` recipe.
 - Don't push or create remote resources (repos, environments, issues) without asking.
 
-## Stack (summary; details in `docs/architecture/overview.md`)
+## Stack (summary; details in `docs/concepts/overview.md`)
 - .NET 11, C# 15 (unions for expected failures), minimal APIs, EF Core + Azure SQL (schema per module), Azure Service Bus (outbox/inbox), Durable Task Scheduler, Azure Container Apps (workload profiles, custom VNet), Entra ID (Microsoft.Identity.Web), Microsoft.FeatureManagement + App Configuration (flags and runtime settings), Azure Monitor OpenTelemetry Distro, Asp.Versioning 10, Scalar, MSTest 4 + Microsoft.Testing.Platform + Aspire.Hosting.Testing, ArchUnitNET, PSRule for Azure, GitHub Actions + `aspire deploy`.
 
 ## Prerequisites on this workstation

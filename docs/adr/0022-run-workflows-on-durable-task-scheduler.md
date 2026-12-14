@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Messaging: long workflows](../architecture/messaging.md), [Environments](../architecture/environments.md), [ADR 0020](0020-zone-redundancy-in-prod.md)
+- **Related:** [Messaging: long workflows](../concepts/workflows.md), [Environments](../concepts/azure.md), [ADR 0020](0020-zone-redundancy-in-prod.md)
 
 ## Context
 

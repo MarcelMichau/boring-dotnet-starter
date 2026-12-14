@@ -18,12 +18,12 @@ What the template doesn't yet cover or hasn't yet verified, and candidate improv
 
 - Idempotency "same key, still in progress → 409 with `Retry-After: 1`" and "handler returns 5xx → record deleted" have no test. Both need a way to hold or fail a request mid-flight.
 - A real `DbUpdateConcurrencyException` rollback isn't reached through the API, because handlers compare the ETag before saving, so a stale request returns 412 earlier.
-- `If-Match: *` and weak ETags are treated as non-matching (412). The [API pipeline](architecture/api-pipeline.md) doesn't say what they should do.
+- `If-Match: *` and weak ETags are treated as non-matching (412). The [API pipeline](reference/api.md) doesn't say what they should do.
 - No emulator test covers an ordered (session) subscription, because the sample topology declares none.
 
 ## Open questions
 
-- **Azure Resource Management Private Link for App Configuration.** It might let dev's store be private-only, like prod's, and still be managed through ARM and the portal. That would remove dev/prod difference #3 ([Environments](architecture/environments.md)). It has not been tried.
+- **Azure Resource Management Private Link for App Configuration.** It might let dev's store be private-only, like prod's, and still be managed through ARM and the portal. That would remove dev/prod difference #3 ([Environments](concepts/azure.md)). It has not been tried.
 - **A bounded inbox.** The inbox grows by one small row per handled message. The known way out is in [ADR 0028](adr/0028-build-messaging-on-the-service-bus-sdk.md).
 - **An upgrade script.** [Getting started](getting-started.md#upgrade-an-existing-project) documents a manual regenerate-and-diff recipe, and `.boring.json` and `.boring-module.json` record what a script would need. The script itself isn't written.
 - **Pre-authorizing a client registered in the same deployment** (an `entra.bicep` output). This waits for built-in support for a second identity model.

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Observability: dashboards](../architecture/observability.md)
+- **Related:** [Observability: dashboards](../reference/alerts.md#dashboards-azure-monitor-dashboards-with-grafana-as-code)
 
 ## Context
 

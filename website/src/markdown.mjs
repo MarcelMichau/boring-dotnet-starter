@@ -2,7 +2,7 @@ import { relative, resolve, dirname } from 'node:path';
 import { existsSync } from 'node:fs';
 import { visit } from 'unist-util-visit';
 import { renderMermaidSVG } from 'beautiful-mermaid';
-import { pages, slug, repo } from './publication.mjs';
+import { published, slug, repo } from './publication.mjs';
 
 export function repositoryMarkdown() {
   return (tree, file) => {
@@ -17,7 +17,7 @@ export function repositoryMarkdown() {
       if (source.startsWith('..') || !existsSync(target))
         file.fail('Missing repository target: ' + node.url, node);
       const entry = relative(resolve('../docs'), target);
-      const href = pages.some((p) => p.file === entry)
+      const href = published.some((p) => p.file === entry)
         ? '/' + slug(entry) + '/'
         : repo + '/blob/main/' + source;
       node.url = href + (hash ? '#' + hash : '');

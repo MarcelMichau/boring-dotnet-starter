@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [API pipeline: versioning and OpenAPI](../architecture/api-pipeline.md), [ADR 0004](0004-compose-api-authorization-and-documentation-from-modules.md)
+- **Related:** [API pipeline: versioning and OpenAPI](../reference/api.md#versioning-aspversioning-10x), [ADR 0004](0004-compose-api-authorization-and-documentation-from-modules.md)
 
 ## Context
 

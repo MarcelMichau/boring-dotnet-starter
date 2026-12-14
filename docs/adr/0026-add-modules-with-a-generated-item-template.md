@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Template: the module template](../architecture/template.md), [ADR 0008](0008-compose-modules-and-jobs-from-explicit-declarations.md)
+- **Related:** [Template: the module template](../reference/module-template.md), [ADR 0008](0008-compose-modules-and-jobs-from-explicit-declarations.md)
 
 ## Context
 

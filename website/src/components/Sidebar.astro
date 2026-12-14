@@ -16,6 +16,10 @@ import Sidebar from '@astrojs/starlight/components/Sidebar.astro';
     const term = field.value.trim().toLowerCase();
     for (const section of sections) {
       const links = section.querySelectorAll('li');
+      if (!links.length) {
+        section.hidden = !section.textContent.toLowerCase().includes(term);
+        continue;
+      }
       const groupMatches = section
         .querySelector('summary')
         ?.textContent.toLowerCase()

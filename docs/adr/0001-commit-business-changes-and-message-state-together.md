@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07, revised 2026-12-10
-- **Related:** [Messaging](../architecture/messaging.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md), [ADR 0028](0028-build-messaging-on-the-service-bus-sdk.md)
+- **Related:** [Messaging](../concepts/reliable-messaging.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md), [ADR 0028](0028-build-messaging-on-the-service-bus-sdk.md)
 
 ## Context
 
@@ -17,6 +17,7 @@ Modules exchange integration events through Azure Service Bus. A published event
 **One relay per module.** A session-owned SQL application lock allows one relay per module. A relay that loses its session stops, so it can't overlap a new lock holder.
 
 **Send order.** The relay sends in `SequenceNumber` order. The number comes from a per-module SQL sequence when `Outbox.AddAsync` adds the row. That makes the order the order events were added in and, for one aggregate, commit order, whatever the writers' clocks say.
+
 - It isn't an identity column, because EF Core inserts several rows into one table as a single `MERGE`, whose identity order SQL Server doesn't guarantee.
 - The sequence is read with a plain command, because SQL Server doesn't allow `NEXT VALUE FOR` in the subquery `SqlQueryRaw` composes.
 - Audit paging orders by timestamp and then ID, because SQL Server's GUID sort order doesn't preserve UUIDv7 chronology.
@@ -24,11 +25,13 @@ Modules exchange integration events through Azure Service Bus. A published event
 **Write-time limits.** `Outbox.AddAsync` rejects an ordering key longer than a `SessionId` (128 characters) or a payload over 192 KB. The request fails instead of the relay retrying a row it can never send. A failed relay batch keeps the module's lock and backs off, doubling to one minute, so another replica can't retry it at once.
 
 **Relay behaviour.**
+
 - The relay sends the oldest prefix that fits a batch. Premium can accept a large message on its own when it can't fit in a batch.
 - The relay records successful sends even during shutdown. A crash between send and record leaves a duplicate for broker detection or the inbox.
 - Idle polls suppress tracing. Only the lock holder reports module backlog, and batch spans link to the individual senders' traces.
 
 **Failed messages.** A message that still fails after the in-process retries, or whose handler returns `RetryLater`, is redelivered later instead of abandoned. Abandoning redelivers at once, so a short outage would dead-letter everything.
+
 - On an unordered subscription, the processor schedules a targeted copy and then completes the original. Scheduling first means a crash leaves a duplicate for the inbox, never a loss.
 - An ordered subscription can't take a copy, which would overtake the aggregate's later messages. It holds the session for a bounded wait and then abandons.
 - The settlement tag goes on the Service Bus SDK's processing span, because the dispatcher's span has ended by the time the message is settled.

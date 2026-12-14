@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Related:** [Testing: infrastructure checks](../architecture/testing.md), [ADR 0005](0005-enforce-template-decisions-through-build-and-ci.md)
+- **Related:** [Testing: infrastructure checks](../reference/verification.md#layer-7--infrastructure-checks-psrule-for-azure), [ADR 0005](0005-enforce-template-decisions-through-build-and-ci.md)
 
 ## Context
 

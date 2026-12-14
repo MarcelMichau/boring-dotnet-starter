@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Environments: deploy identity](../architecture/environments.md), [Template: bootstrap](../architecture/template.md), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
+- **Related:** [Environments: deploy identity](../reference/deployment.md#identity--access), [Template: bootstrap](../reference/scripts.md#bootstrapcs--what-it-does-per-environment), [ADR 0003](0003-separate-azure-provisioning-from-runtime-access.md)
 
 ## Context
 

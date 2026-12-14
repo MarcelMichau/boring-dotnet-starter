@@ -13,11 +13,11 @@ dotnet new boring -n Acme.Shop
 
 | Option | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `--name` | Text | Folder name | Sets the project prefix and root namespace. |
+| `--name` | Text | Folder name | Also available as `-n`. Sets the project prefix and root namespace. |
 | `--output` | Path | Current folder | Selects the destination directory. |
-| `--sample-module` | Boolean | `true` | Includes Orders, its contracts and tests. |
+| `--sample-module` | Boolean | `true` | Includes Orders, contracts, tests, consumer, job, audit, flag and, with workflows enabled, a sample workflow. |
 | `--workflows` | Boolean | `true` | Adds Durable Task Scheduler and its local emulator. |
-| `--ci` | `github`, `none` | `github` | Adds GitHub Actions and associated setup steps. |
+| `--ci` | `github`, `none` | `github` | Adds GitHub Actions, PSRule, code scanning and GitHub bootstrap steps. |
 | `--skip-restore` | Boolean | `false` | Skips the initial package restore. |
 
 For a solution without Orders, workflows or GitHub Actions, run the following command. SQL and Service Bus remain part of the application.

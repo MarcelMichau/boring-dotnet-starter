@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **Related:** [Messaging](../architecture/messaging.md), [ADR 0001](0001-commit-business-changes-and-message-state-together.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md)
+- **Related:** [Messaging](../concepts/reliable-messaging.md), [ADR 0001](0001-commit-business-changes-and-message-state-together.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md)
 
 ## Context
 

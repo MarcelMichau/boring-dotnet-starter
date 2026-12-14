@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Related:** [API pipeline](../architecture/api-pipeline.md), [ADR 0013](0013-register-entra-applications-as-bicep.md), [ADR 0018](0018-generate-versioned-openapi-with-aspnet-core.md)
+- **Related:** [API pipeline](../concepts/api-lifecycle.md), [ADR 0013](0013-register-entra-applications-as-bicep.md), [ADR 0018](0018-generate-versioned-openapi-with-aspnet-core.md)
 
 ## Context
 
@@ -11,11 +11,13 @@ Every endpoint declares the permission it needs. The same declaration has to dri
 ## Decision
 
 **One permission mapping.**
+
 - The module permission mapping feeds API policies, OpenAPI and Entra.
 - The app role adds `.All`, because Entra rejects a role and a delegated scope with the same value.
 - The tenant accepts the configured application ID URI for v2 access tokens, whose audience is the API's client ID.
 
 **Docs sign-in.**
+
 - Scalar is a public SPA using authorization code with PKCE and one `/scalar/` callback for every API version.
 - The callback uses the app name and the environment's domain, which avoids a deployment cycle between the API and the registration.
 - Graph pre-authorization runs separately, because a scope can't be pre-authorized while it's being created. The second write repeats the scopes and token version, because Graph replaces the whole API block.

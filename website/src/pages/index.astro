@@ -15,7 +15,6 @@ import {
 import Stack from '../components/Stack.astro';
 import { repo } from '../publication.mjs';
 const start = '/docs/getting-started/quickstart/';
-const architecture = repo + '/blob/main/docs/architecture/';
 const features = [
   [
     Boxes,
@@ -33,25 +32,25 @@ const features = [
     ShieldCheck,
     'Identity and access',
     'Use local tokens during development and Microsoft Entra ID in Azure.',
-    architecture + 'api-pipeline.md#authorization',
+    '/docs/reference/permissions/',
   ],
   [
     Workflow,
     'Background work',
     'Run scheduled jobs and coordinate long-running processes with Durable Task.',
-    architecture + 'messaging.md#long-workflows',
+    '/docs/concepts/workflows/',
   ],
   [
     Activity,
     'Observability',
     'Follow requests through the Aspire dashboard and send telemetry to Azure Monitor.',
-    architecture + 'observability.md',
+    '/docs/concepts/observability/',
   ],
   [
     Cloud,
     'Azure deployment',
     'Deploy to Container Apps with managed identities and a dedicated virtual network.',
-    architecture + 'environments.md',
+    '/docs/concepts/azure/',
   ],
 ] as const;
 ---
@@ -129,8 +128,8 @@ const features = [
         <a class="primary" href={start}>
           Quickstart <ArrowRight size={18} />
         </a>
-        <a href={architecture + 'overview.md'}>
-          Explore the architecture <ArrowUpRight size={17} />
+        <a href="/docs/concepts/overview/">
+          Explore the architecture <ArrowRight size={17} />
         </a>
       </div>
     </section>

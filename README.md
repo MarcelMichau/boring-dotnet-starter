@@ -66,7 +66,7 @@ See [Getting started](docs/getting-started.md) for the switches and what to do n
 The [documentation](docs/README.md) is organised as a manual:
 
 - [Getting started](docs/getting-started.md): install the template, create a solution, the switches, upgrading.
-- [Architecture overview](docs/architecture/overview.md): every decision and default on one page, with a detailed document per area.
+- [Architecture overview](docs/concepts/overview.md): how the pieces fit together, with a [reference for defaults](docs/reference/defaults.md).
 - [Architecture decision records](docs/adr/README.md): why each decision was made, and the evidence behind it.
 - [Known gaps](docs/known-gaps.md): what isn't covered or verified yet.
 - [Contributing](docs/contributing.md): working on the template and verifying a change.

@@ -1,0 +1,88 @@
+# Test projects
+
+Find the project and dependencies for unit, module integration and system tests. See [testing strategy](../concepts/testing.md) for the full set of layers.
+
+## Test projects
+
+```text
+tests/
+  Starter.Testing/                       # shared helpers (class library, not a test project)
+  Starter.TestAppHost/                   # SQL-only AppHost for the integration test fixtures
+  Starter.ArchitectureTests/             # structure & conventions (ArchUnitNET) — no Docker
+  Starter.BuildingBlocks.Tests/          # unit: building blocks + service defaults — no Docker
+  Starter.ContractTests/                 # OpenAPI + integration-event schemas  — no Docker
+  Modules/Orders/
+    Starter.Orders.Tests/                # unit: domain                         — no Docker
+    Starter.Orders.IntegrationTests/     # API in-process + real SQL engine     — Docker
+  Starter.SystemTests/                   # whole AppHost via Aspire              — Docker
+ps-rule.yaml                             # PSRule for Azure configuration
+.ps-rule/                                # analyse.ps1 + justified SuppressionGroups
+```
+
+The "add module" template creates the two module test projects alongside the module.
+
+## Layer 1 — Unit tests (`Starter.<Module>.Tests`)
+
+- Aggregates, value objects, domain services, union outcomes. No DbContext, no DI container.
+- Bulk of the business-rule tests live here; they run in milliseconds.
+
+```csharp
+[TestMethod]
+public void Cancel_WhenShipped_ReturnsConflict()
+{
+    var order = OrderBuilder.Shipped().Build();
+
+    var outcome = order.Cancel("changed my mind", Clock.Now);
+
+    Assert.IsInstanceOfType<ConflictError>(outcome.Value);
+}
+```
+
+## Layer 2 — Module integration tests (`Starter.<Module>.IntegrationTests`)
+
+**Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
+
+- A SQL-only test AppHost starts one SQL container (the Azure SQL Database image) per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup. If the container or its database doesn't start, the fixture (like the system tests' `AppFixture`) retries once with a fresh AppHost and otherwise fails with a `StartupFailedException` that lists every resource's state and the end of its log (`StartupDiagnostics`), because the test platform hides standard error during assembly setup. Aspire opens a single connection to create the database right after the server reports healthy, and CI saw that start fail intermittently while several SQL containers started at once.
+- **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`api.CreateUserClient(OrdersPermissions.Write)`, `api.CreateServiceClient(...)`, or `api.CreateClient(TestCaller.User(...) with { UserRoles = [...], Claims = [...] })` for any other caller). Authorization policies run for real; no fake auth handler.
+- HybridCache in memory (as everywhere); no Worker, so outbox rows stay in the table where tests can inspect them.
+- Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
+
+**Isolation**:
+
+- HTTP-level tests: every test creates its own data (new IDs) and never assumes empty tables → safe to run in parallel, no cleanup.
+- Handler/query-level tests (DbContext directly): EF Core's recommended pattern — each test runs inside a transaction that is never committed.
+
+**What these tests cover** (per endpoint, mostly generated from templates in `Starter.Testing`):
+
+- Happy path: status, body, `Location`, `ETag`.
+- Each union error case → status + ProblemDetails `code`.
+- Validation → 400 with field errors.
+- **Authorization matrix** (data-driven from endpoint metadata): no token → 401; token without the permission → 403; the scope name sent as an app role → 403; correct scope (user) and correct app role (service) → success. Where the endpoint requires a user role: scope without the role → 403, role without the scope → 403, scope and role → success. A delegated-only endpoint expects the service caller to be refused (403). An optional `arrangeAuthorizedCaller` hook prepares each caller expected to succeed (extra claims, seeded rows such as a registered user). Route values come from `AuthorizationMatrix.PathFor`, which gives each parameter the first sample value its route constraints accept (a GUID, a number, `true`, a date, a word), so `{id:int}` routes reach authorization instead of answering 404.
+- Idempotency: replay returns the same response with `Idempotency-Replayed`; reused key with different body → 422.
+- Concurrency: missing `If-Match` → 428; stale ETag → 412.
+- Feature-gated endpoints: 404 when the flag is off; an undefined flag evaluates to off.
+- Audit: each state-changing endpoint writes exactly the expected audit entry in the same transaction; rolled-back requests write none; classified properties never have values.
+- Outbox: expected `OutboxMessages` row (subject, ordering key, `InitiatedBy`, payload) written in the same transaction as the change.
+- **Consumers**: integration event handlers invoked through the real dispatcher with a fabricated message (no Service Bus) → state change + inbox row + audit entry with `OnBehalfOfId`; same message twice → handled once.
+
+The module fixture accepts a custom API factory for handwritten doubles. Its consumer registry uses real catalog publications with unrelated subscriptions removed. The authorization matrix accepts per-endpoint route samples. Dev and Prod startup validation covers every composed job and resolves module jobs in scope.
+
+## Layer 3 — System tests (`Starter.SystemTests`)
+
+Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: the Azure SQL Database container, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
+
+Few, each a business flow across processes:
+
+- Migrations succeed and the API reports ready.
+- Place order → `OrderPlacedV1` relayed → handled by the consumer.
+- Same message delivered twice → handled once.
+- A dead-lettered message replayed by the `dlq-replay` job → handled once, only by its subscription.
+- `RetryLater` → redelivered as scheduled copies → handled once; `RetryLater` every time → dead-lettered as `retries-exhausted`, and a replay starts the schedule again.
+- A workflow (Durable Task orchestration) ships the order once, on behalf of the customer.
+- The smoke test and each scheduled job exit successfully when their resource is started.
+
+Poison messages and settlement decisions are covered by `SettlementPolicy`'s unit tests and the consumer integration tests. The template's topology has no ordered (session) subscription, so no system test covers one ([Known gaps](../known-gaps.md)).
+
+Waits use Aspire's resource-state notifications and polling with timeouts — never fixed sleeps.
+
+Every declared external HTTP service must have a loopback handler in `AppFixture.ConfigureStubs`. AppHost tests replace provider addresses and disable the development provider-key source before starting processes. SQL and the broker remain real local dependencies.

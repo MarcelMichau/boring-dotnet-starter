@@ -1,34 +1,34 @@
 # Boring .NET Starter documentation
 
-The manual for the `boring` template: what it generates, how that solution is built, why it's built that way, and how to work on the template itself.
+[Run your first solution](getting-started/quickstart.md), [place an order](getting-started/first-order.md) and [follow the request through the code](getting-started/explore.md). If you're evaluating the template, start with [who it suits](getting-started/introduction.md).
 
 ## Using the template
 
-- [Getting started](getting-started.md): prerequisites, installing the template, creating a solution, the switches, and upgrading a generated project.
-- The generated solution's own README covers the local run, tests, adding a module, settings, and deploying to Azure. Its source is [template/content/boring/README.md](../template/content/boring/README.md), with operational guides in [template/content/boring/docs/](../template/content/boring/docs/): runbooks, data handling and external services.
+- [Template options](reference/template-options.md) lists the switches and their defaults.
+- [Add a module](guides/add-a-module.md) extends the sample with Inventory.
+- [Upgrade a solution](getting-started.md#upgrade-an-existing-project) explains how to apply [migration notes](../CHANGELOG.md).
+- Your generated README contains commands for your selected options. Its local `docs/` directory contains operational runbooks, data handling and external service guidance.
 
 ## How it works
 
-Start with the [architecture overview](architecture/overview.md): every decision and default on one page. Then read the area you need.
+Start with the [architecture overview](concepts/overview.md). In code examples, replace the `Starter` prefix with your solution name, such as `Acme.Shop`.
 
-| Area | What it covers |
-|---|---|
-| [Solution layout](architecture/solution-layout.md) | Projects, module anatomy, dependency rules, failure handling, hosts and the AppHost |
-| [Messaging](architecture/messaging.md) | Outbox → Service Bus → inbox, topology, ordering, failures, replay, long workflows |
-| [API pipeline](architecture/api-pipeline.md) | Auth, Entra app registrations, versioning, OpenAPI, validation, errors, idempotency, concurrency |
-| [Configuration](architecture/configuration.md) | Where settings live, environment names, feature flags, runtime settings, external services, secrets |
-| [Environments](architecture/environments.md) | dev and prod, network topology, identity and access, sizing, CI/CD, migrations |
-| [Observability](architecture/observability.md) | Traces, metrics, logs, alerts, dashboards, cost controls |
-| [Audit](architecture/audit.md) | The business audit trail, retention and erasure |
-| [Testing](architecture/testing.md) | Test layers, real dependencies, architecture and contract tests, infrastructure checks, CI |
-| [Template](architecture/template.md) | Packaging, switches, the module template, setup scripts, template testing |
+| Understand the design | Look up the details |
+| --- | --- |
+| [Modules and boundaries](concepts/modules.md) | [Solution structure](reference/solution-structure.md), [dependency rules](reference/dependencies.md), [module template](reference/module-template.md) |
+| [Request lifecycle](concepts/api-lifecycle.md), [expected failures](concepts/failures.md) | [API conventions and errors](reference/api.md) |
+| [Identity and access](concepts/identity.md) | [Permissions and roles](reference/permissions.md), [Entra registrations](reference/entra.md) |
+| [Data ownership](concepts/data.md), [business audit trail](concepts/audit.md) | [Audit entries and retention](reference/audit.md) |
+| [Reliable messaging](concepts/reliable-messaging.md), [workflows](concepts/workflows.md), [jobs](concepts/jobs.md) | [Messaging topology](reference/messaging.md), [retries and dead letters](reference/delivery.md) |
+| [Configuration](concepts/configuration.md) | [Sources and precedence](reference/configuration.md), [feature flags](reference/feature-flags.md), [runtime settings](reference/runtime-settings.md) |
+| [Azure infrastructure](concepts/azure.md) | [Environment defaults](reference/environments.md), [deployment](reference/deployment.md), [scripts](reference/scripts.md) |
+| [Observability](concepts/observability.md) | [Telemetry](reference/telemetry.md), [alerts and dashboards](reference/alerts.md) |
+| [Testing strategy](concepts/testing.md) | [Test projects](reference/tests.md), [architecture tests](reference/architecture-tests.md), [contracts and CI](reference/verification.md) |
 
 ## Why it works that way
 
-- [Architecture decision records](adr/README.md): one record per decision, with its context, alternatives, consequences and evidence. Decisions that were proven against real Azure or tooling before the template relied on them say so.
-- [Known gaps](known-gaps.md): what isn't covered or verified yet, open questions, and simplification candidates.
+Check [decisions and defaults](reference/defaults.md) for current behaviour and [platform constraints](reference/platform.md) for tooling limitations. The [architecture decision records](adr/README.md) explain alternatives and evidence.
 
 ## Working on the template
 
-- [Contributing](contributing.md): repository layout, verification, recording changes, changing a decision, and working in Azure.
-- [CHANGELOG.md](../CHANGELOG.md): changes a generated project may need to act on, with migration recipes.
+See the repository's [contributing guide](contributing.md), [known gaps](known-gaps.md) and [generated repository files](reference/repository.md).

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Related:** [Template: setup scripts](../architecture/template.md), [ADR 0005](0005-enforce-template-decisions-through-build-and-ci.md)
+- **Related:** [Template: setup scripts](../reference/scripts.md), [ADR 0005](0005-enforce-template-decisions-through-build-and-ci.md)
 
 ## Context
 

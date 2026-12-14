@@ -87,13 +87,35 @@ When a change adds, removes or completes a feature, update the feature list in t
 
 ## Changing a decision
 
-Decisions in [docs/architecture/](architecture/overview.md) are settled. When new evidence contradicts one, record the evidence, propose the change and wait for approval before editing the architecture docs. Once it's approved:
+Decisions in [Concepts](concepts/overview.md) and [Reference](reference/defaults.md) are settled. When new evidence contradicts one, record the evidence, propose the change and wait for approval before editing the architecture docs. Once it's approved:
 
-1. Write a new [ADR](adr/README.md) with the context, the decision, the alternatives and the evidence. If it replaces an earlier record, mark that one superseded.
-2. Update the affected architecture docs and the [overview](architecture/overview.md) so they describe the system as it now is. They describe the current state, not its history.
+1. [Write a new ADR](#writing-a-new-record) with the context, the decision, the alternatives and the evidence. If it replaces an earlier record, mark that one superseded.
+2. Update the affected architecture docs and the [overview](concepts/overview.md) so they describe the system as it now is. They describe the current state, not its history.
 3. Add a `CHANGELOG.md` entry if generated projects are affected.
 
 When a decision rests on an untested assumption about Azure or a tool, prove it first with the smallest throwaway build that can, and record the result as the ADR's evidence. Don't commit the throwaway code.
+
+## Writing a new record
+
+Give the record the next number and link it once from the [decision index](adr/README.md). Follow the structure of records from 0010 onwards.
+
+```markdown
+# NNNN. Decision as a short imperative sentence
+
+- **Status:** Proposed | Accepted | Superseded by [NNNN](...)
+- **Date:** YYYY-MM-DD
+- **Related:** links to architecture docs and other records
+
+## Context
+## Decision
+## Alternatives considered
+## Consequences
+## Evidence
+```
+
+Never rewrite an accepted record's decision. If a decision changes, write a new record and mark the old one superseded. Keep records free of build-phase or work-item references: they describe the system, not the project plan. Source comments that explain lasting rationale belong in a record, not in the code ([Contributing](#source-comments)).
+
+See [template packaging and testing](template-maintenance.md) for the package layout and snapshot verifier.
 
 ## Working in Azure
 
