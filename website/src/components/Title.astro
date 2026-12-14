@@ -1,0 +1,12 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import { pages, slug } from '../publication.mjs';
+const page = pages.find((p) => slug(p.file) === Astro.locals.starlightRoute.entry.id);
+---
+
+{page && (
+  <div class="crumb">
+    <a href="/">Home</a> / {page.group}
+  </div>
+)}
+{Astro.url.pathname !== '/' && <PageTitle />}

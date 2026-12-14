@@ -1,0 +1,155 @@
+---
+import Page from '@astrojs/starlight/components/StarlightPage.astro';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Boxes,
+  MessagesSquare,
+  ShieldCheck,
+  Activity,
+  Workflow,
+  Cloud,
+  Copy,
+  Check,
+} from '@lucide/astro';
+import Stack from '../components/Stack.astro';
+import { repo } from '../publication.mjs';
+const start = '/docs/getting-started/quickstart/';
+const architecture = repo + '/blob/main/docs/architecture/';
+const features = [
+  [
+    Boxes,
+    'Modular monolith',
+    'Give each module its own schema, contracts and tests. Run them in one API and one Worker.',
+    '/docs/guides/add-a-module/',
+  ],
+  [
+    MessagesSquare,
+    'Reliable messaging',
+    'Commit an event with its business change and handle redelivery through the inbox.',
+    '/docs/concepts/reliable-messaging/',
+  ],
+  [
+    ShieldCheck,
+    'Identity and access',
+    'Use local tokens during development and Microsoft Entra ID in Azure.',
+    architecture + 'api-pipeline.md#authorization',
+  ],
+  [
+    Workflow,
+    'Background work',
+    'Run scheduled jobs and coordinate long-running processes with Durable Task.',
+    architecture + 'messaging.md#long-workflows',
+  ],
+  [
+    Activity,
+    'Observability',
+    'Follow requests through the Aspire dashboard and send telemetry to Azure Monitor.',
+    architecture + 'observability.md',
+  ],
+  [
+    Cloud,
+    'Azure deployment',
+    'Deploy to Container Apps with managed identities and a dedicated virtual network.',
+    architecture + 'environments.md',
+  ],
+] as const;
+---
+
+<Page
+  frontmatter={{
+    title: 'Modular applications with Aspire and Azure',
+    description:
+      'Build a modular .NET application with Aspire and deploy it to Azure Container Apps.',
+    template: 'splash',
+    pagefind: false,
+  }}
+>
+  <div class="landing">
+    <section class="intro">
+      <div>
+        <a class="status" href={repo + '/blob/main/docs/known-gaps.md'}>
+          <span></span>Pre-release <ArrowUpRight size={14} />
+        </a>
+        <h1 id="_top">
+          Boring
+          <br />
+          <span>.NET Starter</span>
+        </h1>
+        <p>
+          Build a modular monolith with .NET 11. Run your API and Worker locally with Aspire, then
+          deploy to Azure Container Apps.
+        </p>
+        <div class="actions">
+          <a class="primary" href={start}>
+            Get started <ArrowRight size={18} />
+          </a>
+          <a href={repo}>
+            View on GitHub <ArrowUpRight size={17} />
+          </a>
+        </div>
+        <div class="command">
+          <span aria-hidden="true">$</span>
+          <code>dotnet new boring -n Acme.Shop</code>
+          <button aria-label="Copy command">
+            <Copy size={17} />
+            <Check size={17} />
+          </button>
+          <span class="sr-only" role="status"></span>
+        </div>
+        <a class="install" href={start + '#install-the-template'}>
+          Install from a clone first <ArrowRight size={14} />
+        </a>
+      </div>
+      <Stack />
+    </section>
+    <section class="includes">
+      <h2>What’s included</h2>
+      <div class="features">
+        {features.map(([Icon, title, description, url]) => (
+          <a href={url}>
+            <Icon size={26} stroke-width={1.7} />
+            <h3>
+              {title}{' '}
+              {url.startsWith('https') ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}
+            </h3>
+            <p>{description}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+    <section class="why">
+      <h2>Why boring?</h2>
+      <p>
+        Start with Microsoft libraries, a single deployment target and explicit module boundaries.
+        Spend your time modelling your business. If you need independent services or multiple
+        clouds, the defaults may get in your way.
+      </p>
+      <div class="actions">
+        <a class="primary" href={start}>
+          Quickstart <ArrowRight size={18} />
+        </a>
+        <a href={architecture + 'overview.md'}>
+          Explore the architecture <ArrowUpRight size={17} />
+        </a>
+      </div>
+    </section>
+  </div>
+</Page>
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.command button')!;
+  button.addEventListener('click', async () => {
+    const message = button.nextElementSibling!;
+    try {
+      await navigator.clipboard.writeText(button.previousElementSibling!.textContent!);
+      button.classList.add('copied');
+      message.textContent = 'Copied';
+    } catch {
+      message.textContent = 'Select the command to copy it manually.';
+    }
+    setTimeout(() => {
+      button.classList.remove('copied');
+      message.textContent = '';
+    }, 2000);
+  });
+</script>

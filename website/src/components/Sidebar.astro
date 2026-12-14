@@ -1,0 +1,39 @@
+---
+import Sidebar from '@astrojs/starlight/components/Sidebar.astro';
+---
+
+<label hidden class="filter">
+  <span class="sr-only">Filter navigation</span>
+  <input type="search" placeholder="Filter navigation" />
+</label>
+<Sidebar />
+<script>
+  const label = document.querySelector<HTMLLabelElement>('.filter')!;
+  const field = label.querySelector('input')!;
+  const sections = document.querySelectorAll<HTMLLIElement>('.sidebar .top-level > li');
+  label.hidden = false;
+  field.addEventListener('input', () => {
+    const term = field.value.trim().toLowerCase();
+    for (const section of sections) {
+      section.hidden = !section.textContent.toLowerCase().includes(term);
+      const details = section.querySelector('details');
+      if (term && !section.hidden && details) details.open = true;
+    }
+  });
+</script>
+<style>
+  .filter input {
+    width: 100%;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.45rem;
+    background: var(--soft);
+    padding: 0.52rem 0.75rem;
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: 0.875rem;
+    margin-bottom: 1.2rem;
+  }
+  .filter input::placeholder {
+    color: var(--sl-color-text);
+  }
+</style>

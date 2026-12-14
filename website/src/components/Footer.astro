@@ -1,0 +1,19 @@
+---
+import { execFileSync } from 'node:child_process';
+import Pagination from '@astrojs/starlight/components/Pagination.astro';
+import { repo } from '../publication.mjs';
+const revision =
+  process.env.WORKERS_CI_COMMIT_SHA ||
+  process.env.GITHUB_SHA ||
+  execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const { editUrl } = Astro.locals.starlightRoute.entry.data;
+---
+
+<footer class="end">
+  <div>
+    {typeof editUrl === 'string' && <a href={editUrl}>Edit this page</a>}
+    <a href={repo + '/issues/new'}>Report an issue</a>
+    <a href={repo + '/commit/' + revision}>Source · {revision.slice(0, 7)}</a>
+  </div>
+  <Pagination />
+</footer>

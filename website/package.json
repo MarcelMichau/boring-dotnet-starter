@@ -1,0 +1,35 @@
+{
+  "name": "boring-dotnet-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "check": "astro check && prettier --check src tests astro.config.mjs && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started}/**/*.md\" \"../docs/adr/0026*.md\"",
+    "build": "astro build",
+    "test:site": "node --test tests/*.test.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "^0.43.3",
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@lucide/astro": "^1.91.0",
+    "astro": "^7.5.1",
+    "beautiful-mermaid": "^1.1.3",
+    "playwright": "^1.66.0",
+    "typescript": "^5.9.3",
+    "unist-util-visit": "^5.2.0"
+  },
+  "devDependencies": {
+    "markdownlint-cli2": "^0.24.2",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "katex": "0.19.1"
+  }
+}

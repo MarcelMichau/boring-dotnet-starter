@@ -1,0 +1,29 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import Theme from '@astrojs/starlight/components/ThemeSelect.astro';
+import Social from '@astrojs/starlight/components/SocialIcons.astro';
+import { pages, slug } from '../publication.mjs';
+---
+
+<div class="topbar">
+  <a class="brand" href="/">
+    <img src="/mark.svg" alt="" width="33" height="33" />
+    Boring .NET Starter
+  </a>
+  <nav aria-label="Main">
+    <a href="/docs/getting-started/quickstart/">Documentation</a>
+    <a href={'/' + slug(pages.find((p) => p.file.startsWith('adr/'))!.file) + '/'}>Decisions</a>
+  </nav>
+  <Search />
+  <div class="tools">
+    <Social />
+    <Theme />
+  </div>
+</div>
+<script>
+  const search = document.querySelector('[data-open-modal]');
+  // Starlight renders adjacent key labels without spaces in the button text.
+  search?.querySelector('kbd')?.before(' ');
+  search?.querySelector('kbd kbd:last-child')?.before(' ');
+  if (search?.textContent) search.setAttribute('aria-label', search.textContent.trim());
+</script>

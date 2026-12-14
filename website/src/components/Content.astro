@@ -1,0 +1,22 @@
+---
+import Markdown from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+
+{Astro.url.pathname === '/' ? (
+  <slot />
+) : (
+  <div data-pagefind-weight={Astro.url.pathname.startsWith('/docs/adr/') ? '0.5' : undefined}>
+    <Markdown>
+      <slot />
+    </Markdown>
+  </div>
+)}
+<script>
+  const observer = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target.scrollWidth > target.clientWidth) target.setAttribute('tabindex', '0');
+      else target.removeAttribute('tabindex');
+    }
+  });
+  document.querySelectorAll('main pre, main table').forEach((node) => observer.observe(node));
+</script>

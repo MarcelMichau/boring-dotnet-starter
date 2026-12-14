@@ -1,6 +1,6 @@
 # Boring .NET Starter documentation site
 
-**Status** — Plan for review. No implementation or deployment yet. Resume at milestone 1 after plan approval. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
+**Status** — Local prototype ready for milestone 3 design review. No deployment yet. Tick each item only after its acceptance checks pass. Record remaining work here during delivery and retire this file after launch.
 
 **Production target** — `https://boringdotnetstarter.marcelmichau.dev` on Cloudflare Workers Static Assets. The hostname is proposed under the existing Cloudflare zone. Confirm availability before binding it.
 
@@ -68,19 +68,21 @@ Cross-check `template/content/boring/README.md` and its `docs/{runbooks,data-han
 
 ### 1. Foundation
 
-- [ ] Isolate Astro, Starlight and npm under `website/`. Pin Node, commit the lockfile and keep the template toolchain unchanged. Put components, pages, styles and public assets here. Use open-source dependencies and prefer supported integrations.
-- [ ] Prove external Markdown loading with an existing page, a linked ADR, a heading fragment and an image. Start with the [Starlight loader](https://starlight.astro.build/reference/configuration/#docsloader). Reconcile required titles with GitHub H1s, resolve relative links and map repository-only targets to GitHub. Test a nested route and index. Document any gap before adding a transform.
-- [ ] Build static HTML with Pagefind. Configure the canonical origin and source revision per build. Keep runtime free of server code, analytics, third-party services and external font requests.
-- [ ] Add read-only documentation CI and validation incrementally. Prove a clean Node-only build from a fresh checkout, working navigation and search, and a failing check for a deliberately broken fragment. Remove the broken fixture from published content.
+- [x] Isolate Astro, Starlight and npm under `website/`. Pin Node, commit the lockfile and keep the template toolchain unchanged. Put components, pages, styles and public assets here. Use open-source dependencies and prefer supported integrations.
+- [x] Prove external Markdown loading with an existing page, a linked ADR, a heading fragment and an image. Start with the [Starlight loader](https://starlight.astro.build/reference/configuration/#docsloader). Reconcile required titles with GitHub H1s, resolve relative links and map repository-only targets to GitHub. Test a nested route and index. Document any gap before adding a transform.
+- [x] Build static HTML with Pagefind. Configure the canonical origin and source revision per build. Keep runtime free of server code, analytics, third-party services and external font requests.
+- [x] Add read-only documentation CI and validation incrementally. Prove a clean Node-only build from a fresh checkout, working navigation and search, and a failing check for a deliberately broken fragment. Remove the broken fixture from published content.
 
 ### 2. Local design prototype
 
-- [ ] Build six real examples using the final components and canonical content. Include the homepage, a Getting Started page, a code-heavy guide, a diagram-led concept, a dense reference table and one ADR.
-- [ ] Create an original modular-block SVG mark, wordmark and favicon. Use teal and emerald accents, slate neutrals, self-hosted Geist Sans and Mono, restrained motion and 70–80 character article lines. Support light, dark and system themes with a persisted override.
-- [ ] Build a short homepage with a pre-release indicator, suitability and limitations, Get started and GitHub links, copyable commands with installation context, linked features, architecture, design philosophy and next steps. Avoid repeating the same diagram twice.
-- [ ] Illustrate AppHost, API, Worker, modules, SQL, Service Bus, Durable Task and telemetry in an original accessible SVG. Make relationships understandable without hover or JavaScript. Use Mermaid with text explanations for dependencies, request flow, delivery, workflows, Azure and configuration.
-- [ ] Use Starlight navigation, breadcrumbs, collapsible sidebar, active headings, on-page contents, previous and next links, and mobile navigation. Try sidebar filtering and lower ADR search priority where supported. Provide Ctrl/Cmd+K search, contextual results and heading links.
-- [ ] Use Expressive Code for filenames, syntax, copy, highlights, diffs and terminals. Use shell tabs only for genuinely different instructions with readable Markdown fallback. Add edit and issue links, revision, accessible tables and a helpful 404. Omit feedback widgets, reading times and per-page dates.
+- [x] Build six real examples using the final components and canonical content. Include the homepage, a Getting Started page, a code-heavy guide, a diagram-led concept, a dense reference table and one ADR.
+- [x] Create an original modular-block SVG mark, wordmark and favicon. Use teal and emerald accents, slate neutrals, self-hosted Geist Sans and Mono, restrained motion and 70–80 character article lines. Support light, dark and system themes with a persisted override.
+- [x] Build a short homepage with a pre-release indicator, suitability and limitations, Get started and GitHub links, copyable commands with installation context, linked features, architecture, design philosophy and next steps. Avoid repeating the same diagram twice.
+- [x] Illustrate AppHost, API, Worker, modules, SQL, Service Bus, Durable Task and telemetry in an original accessible SVG. Make relationships understandable without hover or JavaScript. Use Mermaid with text explanations for dependencies, request flow, delivery, workflows, Azure and configuration.
+- [x] Use Starlight navigation, breadcrumbs, collapsible sidebar, active headings, on-page contents, previous and next links, and mobile navigation. Try sidebar filtering and lower ADR search priority where supported. Provide Ctrl/Cmd+K search, contextual results and heading links.
+- [x] Use Expressive Code for filenames, syntax, copy, highlights, diffs and terminals. Use shell tabs only for genuinely different instructions with readable Markdown fallback. Add edit and issue links, revision, accessible tables and a helpful 404. Omit feedback widgets, reading times and per-page dates.
+
+The [website guide](../website/README.md) records the loader and link handling. The prototype demonstrates the diagram approach with the system overview, module catalogue and delivery flow. Add the remaining diagrams with their corresponding pages during migration. The Decisions link opens the sample record until the full index is published.
 
 ### 3. Design review
 
@@ -146,7 +148,7 @@ Enable [branch previews](https://developers.cloudflare.com/workers/ci-cd/builds/
 
 ## Open checks
 
-- [ ] Prove the Markdown integration and record any necessary exceptions to GitHub-compatible authoring.
+- [x] Prove the Markdown integration and record any necessary exceptions to GitHub-compatible authoring.
 - [ ] Review the prototype and agree on final page boundaries, navigation and visual details.
 - [ ] Verify the tutorial event proposal against the generated module and messaging conventions.
 - [ ] Confirm the proposed subdomain, preview controls and deployment settings before launch.

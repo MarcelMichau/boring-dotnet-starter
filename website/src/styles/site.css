@@ -1,0 +1,389 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+:root {
+  --sl-font: 'Geist Variable', system-ui, sans-serif;
+  --sl-font-mono: 'Geist Mono Variable', monospace;
+  --sl-color-bg: #101a1e;
+  --sl-color-bg-nav: var(--sl-color-bg);
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-accent-low: #12413c;
+  --sl-color-accent: #48dfba;
+  --sl-color-accent-high: #7fefd3;
+  --sl-color-text: #c0cdd0;
+  --sl-color-white: #f3faf8;
+  --sl-color-hairline: #304044;
+  --sl-color-hairline-light: var(--sl-color-hairline);
+  --sl-color-hairline-shade: var(--sl-color-hairline);
+  --tone: #61e3c3;
+  --soft: #17262b;
+  --sl-content-width: 45rem;
+  --sl-sidebar-width: 17rem;
+  --sl-nav-height: 4.5rem;
+}
+:root[data-theme='light'] {
+  --sl-color-bg: #fff;
+  --sl-color-bg-nav: #fff;
+  --sl-color-bg-sidebar: #fff;
+  --sl-color-white: #102326;
+  --sl-color-text: #44565c;
+  --sl-color-accent-low: #dff7ef;
+  --sl-color-accent: #007661;
+  --sl-color-accent-high: #005846;
+  --sl-color-hairline: #dce6e5;
+  --tone: #007661;
+  --soft: #f5f9f8;
+}
+.topbar,
+.brand,
+.tools,
+.topbar nav,
+.actions,
+.actions a,
+.command,
+.status,
+.install,
+.features h3,
+.end > div {
+  display: flex;
+  align-items: center;
+}
+.topbar {
+  height: 100%;
+  gap: clamp(1rem, 3vw, 3rem);
+  max-width: 94rem;
+  margin: auto;
+}
+.topbar a,
+.landing a,
+.end a,
+.crumb a {
+  text-decoration: none;
+  color: var(--sl-color-white);
+}
+.brand {
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  font-size: 1.22rem;
+  gap: 0.6rem;
+  white-space: nowrap;
+}
+.tools,
+.topbar nav {
+  gap: 1.5rem;
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+.tools {
+  gap: 1rem;
+}
+.topbar a:hover,
+.end a:hover,
+.crumb a:hover {
+  color: var(--tone);
+}
+.topbar site-search {
+  margin-left: auto;
+}
+.topbar site-search button[data-open-modal] {
+  border-radius: 0.6rem;
+  background: var(--soft);
+  border-color: var(--sl-color-hairline);
+  color: var(--sl-color-text);
+  height: 2.45rem;
+}
+:root:not([data-has-sidebar]) .topbar,
+:root:not([data-has-sidebar]) main .sl-container {
+  max-width: 74rem;
+  margin: auto;
+}
+:root:not([data-has-sidebar]) main:has(.landing) {
+  padding: 0;
+}
+main:has(.landing) .content-panel {
+  padding-block: 0;
+  border: 0;
+}
+main:has(.landing) .content-panel:first-child {
+  display: none;
+}
+.landing {
+  line-height: 1.55;
+}
+.landing h1,
+.landing h2,
+.landing h3 {
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: var(--sl-color-white);
+  font-weight: 650;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  align-items: center;
+  padding: clamp(3rem, 5.9vw, 5.75rem) 0;
+  gap: 1rem;
+}
+.intro h1 {
+  font-size: clamp(3.25rem, 6.3vw, 5.8rem);
+  line-height: 1.01;
+  letter-spacing: -0.065em;
+  margin: 1.35rem 0;
+}
+.intro h1 span,
+.landing .install,
+.landing .status,
+.features a > svg,
+.command > span:first-child {
+  color: var(--tone);
+}
+.intro p,
+.why p {
+  font-size: clamp(1.1rem, 1.43vw, 1.26rem);
+  max-width: 31rem;
+  letter-spacing: -0.015em;
+}
+.stack {
+  width: 100%;
+  color: var(--sl-color-text);
+}
+.status,
+.install {
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 550;
+  gap: 0.42rem;
+}
+.status {
+  border-radius: 2rem;
+  background: var(--sl-color-accent-low);
+  padding: 0.32rem 0.8rem;
+  font-size: 0.81rem;
+}
+.status span {
+  width: 0.46rem;
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+}
+.actions {
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin: 1.8rem 0 1.3rem;
+}
+.actions a {
+  border: 1px solid var(--sl-color-hairline);
+  padding: 0.75rem 1.15rem;
+  gap: 0.7rem;
+  font-size: 0.96rem;
+  font-weight: 600;
+  border-radius: 0.55rem;
+}
+.actions .primary {
+  background: var(--tone);
+  border-color: var(--tone);
+  color: var(--sl-color-bg);
+}
+.actions a:hover,
+.features a:hover {
+  background: var(--soft);
+  color: var(--tone);
+  border-color: var(--tone);
+}
+.command {
+  background: var(--soft);
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.55rem;
+  font: 0.925rem var(--sl-font-mono);
+  max-width: 25rem;
+  gap: 0.75rem;
+  padding-inline-start: 1rem;
+  color: var(--sl-color-white);
+}
+.command button {
+  margin-left: auto;
+  padding: 0.9rem;
+  display: grid;
+  background: none;
+  border: 0;
+  color: var(--sl-color-text);
+  cursor: pointer;
+}
+.command button:hover,
+.command button.copied {
+  color: var(--tone);
+}
+.command button:not(.copied) svg + svg,
+.command button.copied svg:first-child {
+  display: none;
+}
+.install {
+  margin-top: 0.65rem;
+}
+.install:hover {
+  text-decoration: underline;
+}
+.includes,
+.why {
+  border-top: 1px solid var(--sl-color-hairline);
+  padding-block: 3.4rem;
+}
+.landing h2 {
+  font-size: clamp(2rem, 3vw, 2.55rem);
+  margin-bottom: 1.65rem;
+}
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.features a {
+  border: 1px solid var(--sl-color-hairline);
+  padding: 1.65rem;
+  border-radius: 0.9rem;
+}
+.features h3 {
+  font-size: 1.2rem;
+  margin: 1.15rem 0 0.55rem;
+  justify-content: space-between;
+  letter-spacing: -0.025em;
+}
+.features p {
+  color: var(--sl-color-text);
+  font-size: 0.97rem;
+}
+.why p {
+  max-width: 46rem;
+}
+.end {
+  margin: 3rem 0;
+}
+.end > div {
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+  font-size: 0.87rem;
+}
+.end a,
+.crumb,
+.crumb a {
+  color: var(--sl-color-text);
+}
+.crumb {
+  font-size: 0.88rem;
+  word-spacing: 0.14em;
+  margin-top: 1rem;
+}
+.crumb a {
+  color: var(--tone);
+}
+main h1 {
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.sl-markdown-content {
+  line-height: 1.75;
+}
+.sl-markdown-content h2 {
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+}
+.sl-markdown-content img[src^='data:image/svg'] {
+  margin: 2rem auto;
+  border-radius: 0.75rem;
+}
+.sl-markdown-content a {
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content th {
+  color: var(--sl-color-white);
+  background: var(--soft);
+}
+.sl-markdown-content td,
+.sl-markdown-content th {
+  padding: 0.7rem;
+}
+@media (max-width: 62rem) {
+  .topbar nav {
+    display: none;
+  }
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 50rem) {
+  .intro,
+  .features {
+    grid-template-columns: 1fr;
+  }
+  .intro {
+    gap: 2.25rem;
+  }
+  .stack {
+    max-width: 34rem;
+    justify-self: center;
+  }
+  .intro h1 {
+    font-size: clamp(3rem, 11vw, 5rem);
+  }
+  .topbar {
+    gap: 0.5rem;
+  }
+  .brand {
+    font-size: 1.02rem;
+    gap: 0.35rem;
+  }
+  .brand img {
+    width: 1.7rem;
+  }
+  .tools > a,
+  [data-has-sidebar] .tools {
+    display: none;
+  }
+  .tools select {
+    max-width: 2rem;
+    color: transparent;
+  }
+  .tools option {
+    color: var(--sl-color-white);
+  }
+  .command {
+    font-size: clamp(0.69rem, 3.4vw, 0.92rem);
+    gap: 0.4rem;
+    padding-inline-start: 0.65rem;
+  }
+  .actions a {
+    font-size: 0.875rem;
+    padding: 0.7rem 0.82rem;
+    gap: 0.4rem;
+  }
+  .includes,
+  .why {
+    padding-block: 2rem;
+  }
+  .end > div {
+    gap: 1rem;
+  }
+}
+.topbar button[data-open-modal] {
+  margin-inline-start: auto;
+}
+@media (max-width: 50rem) {
+  .sl-markdown-content table {
+    background: linear-gradient(to left, var(--sl-color-hairline), transparent 12px) right/12px 100%
+      no-repeat;
+    border-right: 1px solid var(--sl-color-hairline);
+  }
+  .sl-markdown-content th,
+  .sl-markdown-content td {
+    min-width: 7rem;
+  }
+  .sl-markdown-content td:last-child {
+    min-width: 15rem;
+  }
+}
+.crumb a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
