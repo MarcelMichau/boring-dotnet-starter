@@ -52,6 +52,8 @@ Update reference defaults and switch combinations alongside the code. Follow [Ch
 | Other branches | `npm --prefix website run upload:preview` with `DOCS_PREVIEW=1` |
 | Environment | `NODE_VERSION=24.22.0`, `SKIP_DEPENDENCY_INSTALL=true` |
 
+If manual builds work but pushes do not start a build, check that the [Cloudflare Workers & Pages GitHub App](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) has access to this repository under **GitHub → Settings → Applications → Installed GitHub Apps**. A successful manual build of a public repository does not verify webhook delivery.
+
 Use [Cloudflare watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) here. A single trailing wildcard covers nested directories. When triggering a build manually with `cf builds create`, pass both `--branch main` and `--commit-hash <sha>` so the source link identifies the deployed commit.
 
 Keep the build token in Cloudflare. The pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory) reads [cloudflare.config.ts](cloudflare.config.ts). Both `cf deploy dist` and `cf previews deploy dist` upload the static files that Astro already built. Keep the directory argument so the CLI skips framework setup. Manage the custom domain `boringdotnetstarter.marcelmichau.dev` in Cloudflare. The footer identifies the build revision. Leave `SITE_URL` unset to keep canonical links on the production domain.
