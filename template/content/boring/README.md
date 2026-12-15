@@ -124,6 +124,12 @@ a new version of the event instead (`OrderPlacedV2`).
 
 ## Code quality
 
+NuGet audits direct and transitive dependencies when you restore the solution or build a file-based script.
+Low, moderate, high and critical advisories (`NU1901`–`NU1904`) fail restore and any build that runs it.
+Use `dotnet nuget why Starter.slnx <PackageId>` to find which dependency brings in a vulnerable package, then update
+the package or the dependency that brings it in and commit the refreshed lock files.
+See [NuGet package auditing](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages).
+
 With the .NET 10 runtime installed alongside the .NET 11 SDK, run ReSharper InspectCode from the solution directory. Open `artifacts/inspectcode.html` to review the findings by file and inspection.
 
 ```sh

@@ -26,6 +26,8 @@ dotnet scripts/restore-tools.cs
 
 The script restores the pinned tools. If the SDK reports that a command belongs to another tool on the first restore, the script retries once. Look for a successful restore before continuing.
 
+If solution restore fails with `NU1901` through `NU1904`, follow [NuGet package auditing](../reference/verification.md#nuget-package-auditing) to trace and update the dependency.
+
 ## Start Aspire
 
 Create a development token **before the first run**. This creates the signing key the API needs at startup. Copy the token printed on its own line and keep it private.

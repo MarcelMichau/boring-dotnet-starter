@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### NuGet package auditing during restore
+
+Generated solutions and file-based scripts fail restore on low, moderate, high and critical advisories in direct or transitive dependencies.
+
+**Migration** — merge `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low` and the `NU1901`–`NU1904` entries in `WarningsAsErrors` into the root and `scripts/` copies of `Directory.Build.props`. Run `dotnet restore --force` in the solution root and rebuild any file-based scripts you use. Update vulnerable dependencies and commit any resulting lock-file changes.
+
 ### Architecture rule numbers and banned-API messages
 
 The architecture tests now share one rule numbering, listed in the template's testing documentation. Failure messages that cited rule 9 (the API and Service Bus), 10 (the module catalog) and 11 (`Starter.Platform`) now cite rules 7, 19 and 20, and the service-defaults, module-catalog, entity-configuration and settings tests cite rules 20, 21 and 22. The banned-API messages in `BannedSymbols.txt` and `BannedSymbols.EnvironmentChecks.txt`, and the PSRule suppression synopses, no longer name design documents that generated projects don't have. Nothing to migrate; copy the new messages if you keep the old files.
