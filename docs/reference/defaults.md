@@ -44,6 +44,7 @@ Use this summary to check the generated behaviour. Follow the [architecture over
 | Test doubles | No mocking library; hand-written fakes plus Microsoft `FakeTimeProvider` and `FakeLogger` |
 | Test dependencies | A real SQL engine (the Azure SQL Database container, pinned by digest; runs on x64 and ARM64) and the Service Bus emulator through Aspire.Hosting.Testing. No EF in-memory provider, no Testcontainers ([ADR 0016](../adr/0016-test-messaging-against-the-service-bus-emulator.md), [ADR 0017](../adr/0017-share-one-sql-container-per-test-assembly.md)) |
 | Architecture tests | ArchUnitNET, endpoint-metadata tests and BannedApiAnalyzers |
+| NuGet audit | [Restore fails on low through critical advisories](verification.md#nuget-package-auditing) in direct and transitive project and script dependencies |
 | Infra checks | PSRule for Azure (`Azure.Default`) on `aspire publish` output for dev and prod; blocking; justified, environment-scoped suppressions in `.ps-rule/`; SARIF to code scanning ([ADR 0023](../adr/0023-check-infrastructure-with-psrule.md)) |
 | Load testing | Not included (Azure Load Testing is the candidate) |
 | Deploy | `aspire deploy --environment <dev\|prod> --non-interactive` from GitHub Actions (OIDC); no cached deployment state in CI; one retry for Entra replication lag; build and test on PRs ([ADR 0010](../adr/0010-deploy-from-ci-without-cached-state.md)) |

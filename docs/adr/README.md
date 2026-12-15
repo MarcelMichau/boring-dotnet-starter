@@ -55,6 +55,7 @@ Each record explains why the template makes a particular choice. For current beh
 - [0009. Test real composition and contracts](0009-test-real-composition-and-contracts.md)
 - [0017. Share one SQL container per test assembly from a test AppHost](0017-share-one-sql-container-per-test-assembly.md)
 - [0023. Check infrastructure with PSRule over the published ARM](0023-check-infrastructure-with-psrule.md)
+- [0029. Fail restore on NuGet package vulnerabilities](0029-fail-restore-on-nuget-package-vulnerabilities.md)
 
 ### Tooling
 

@@ -42,6 +42,12 @@ These checks cover API and event contracts, startup, infrastructure and the depl
 - Parallelism: class-level in integration tests (`MSTestParallelizeScope`); system tests serial (`[assembly: DoNotParallelize]`); unit, architecture and contract tests use MSTest's default (no parallelization within an assembly). `dotnet test` still runs test assemblies in parallel.
 - Naming: `Method_Scenario_Expected`.
 
+## NuGet package auditing
+
+NuGet audits direct and transitive dependencies during restore for solution projects and file-based scripts. Restore fails on low (`NU1901`), moderate (`NU1902`), high (`NU1903`) and critical (`NU1904`) advisories. This applies locally, including to builds that restore implicitly, and in CI during locked restore. [Microsoft Learn](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages)
+
+Run `dotnet restore --force` from the solution root to recheck the solution when an earlier restore is already up to date. Use `dotnet nuget why Acme.Shop.slnx <PackageId>` to trace a transitive dependency to the package that brings it in. Update the affected direct dependency or its closest parent, restore again and commit the updated lock files.
+
 ## CI (`ci.yml`, pull requests and pushes to `main`)
 
 ```text

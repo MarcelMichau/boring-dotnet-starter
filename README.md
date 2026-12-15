@@ -29,6 +29,7 @@ Keep the token private. Open the Aspire dashboard and [place your first order](d
 - Service Bus with transactional outbox and inbox, background jobs and optional Durable Task workflows.
 - Feature flags, validated runtime settings and OpenTelemetry traces across the API and Worker.
 - Contract, architecture, integration and system tests, plus optional GitHub Actions deployment with managed identities.
+- [NuGet package auditing](docs/reference/verification.md#nuget-package-auditing) that blocks builds on known vulnerabilities in direct and transitive dependencies.
 
 ## Documentation
 
