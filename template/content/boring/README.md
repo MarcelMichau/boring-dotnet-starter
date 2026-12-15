@@ -52,7 +52,7 @@ export SSL_CERT_DIR="${SSL_CERT_DIR:-/usr/lib/ssl/certs}:$HOME/.aspnet/dev-certs
 ```
 
 The AppHost starts the Azure SQL Database container and the Service Bus emulator, applies the migrations (`migrations`), then starts
-the API and the Worker. The Aspire dashboard shows logs, traces and metrics. Scalar is at `/scalar/` on the API.
+the API and the Worker. The Aspire dashboard shows logs, traces and metrics. Select **Scalar** on the `api` resource to open the API explorer.
 <!--#if (workflows) -->
 The Worker hosts the Durable Task workflows; locally they run on the Durable Task Scheduler emulator, whose dashboard
 the `workflows` resource links.

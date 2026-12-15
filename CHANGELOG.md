@@ -10,6 +10,10 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Scalar link in the local Aspire dashboard
+
+The `api` resource links directly to Scalar. To add the shortcut to an existing solution, copy the `WithUrl` call from the local branch of [Compute.cs](template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Compute.cs).
+
 ### NuGet package auditing during restore
 
 Generated solutions and file-based scripts fail restore on low, moderate, high and critical advisories in direct or transitive dependencies.

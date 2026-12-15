@@ -14,7 +14,7 @@ dotnet scripts/dev-token.cs -- --scope Inventory.Read --scope Orders.Write --sco
 dotnet aspire run
 ```
 
-Open the dashboard. Wait for `migrations` to exit with code 0 and for `api`, `worker` and `orders-inventory-sub` to be healthy. Open the API's HTTP endpoint and append `/scalar/`.
+Open the dashboard. Wait for `migrations` to exit with code 0 and for `api`, `worker` and `orders-inventory-sub` to be healthy. Select **Scalar** on the `api` resource.
 
 ## 2. Read the initial stock
 
