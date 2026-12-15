@@ -50,7 +50,7 @@ Update reference defaults and switch combinations alongside the code. Follow [Ch
 | Production branch | `main` |
 | Deploy | `npm --prefix website run deploy` |
 | Other branches | `npm --prefix website run upload:preview` with `DOCS_PREVIEW=1` |
-| Environment | `NODE_VERSION=24.22.0`, `SKIP_DEPENDENCY_INSTALL=true` |
+| Environment | `NODE_VERSION=26.15.0`, `SKIP_DEPENDENCY_INSTALL=true` |
 
 If manual builds work but pushes do not start a build, check that the [Cloudflare Workers & Pages GitHub App](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) has access to this repository under **GitHub → Settings → Applications → Installed GitHub Apps**. A successful manual build of a public repository does not verify webhook delivery.
 
