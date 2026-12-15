@@ -2,6 +2,8 @@
 
 How this repository is laid out, how to change the template safely, and how to verify a change before committing. Agents working here follow [AGENTS.md](../AGENTS.md); the rules there apply to people too.
 
+For documentation changes, follow the [authoring and release guide](../website/README.md).
+
 ## Repository layout
 
 | Path | Contents |

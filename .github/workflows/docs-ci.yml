@@ -50,7 +50,7 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
       - run: npm ci
-      - run: npm run check
-      - run: npm run build
+      - run: npm run build:release
+      - run: npx wrangler deploy --dry-run
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:site

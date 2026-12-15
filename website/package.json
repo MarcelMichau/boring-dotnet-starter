@@ -7,7 +7,11 @@
     "check": "astro check && prettier --check src tests astro.config.mjs && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started,tutorials}/**/*.md\" \"../docs/adr/*.md\" \"../docs/README.md\"",
     "build": "astro build",
     "test:site": "node --test tests/*.test.mjs",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:release": "node --test tests/release.test.mjs",
+    "build:release": "npm run check && npm run build && npm run test:release",
+    "deploy": "wrangler deploy",
+    "upload:preview": "wrangler preview"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -24,9 +28,11 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
+    "hast-util-from-html": "2.1.0",
     "markdownlint-cli2": "^0.24.2",
     "prettier": "^3.10.3",
-    "prettier-plugin-astro": "^1.1.2"
+    "prettier-plugin-astro": "^1.1.2",
+    "wrangler": "4.173.1"
   },
   "overrides": {
     "css-what": "8.1.0",

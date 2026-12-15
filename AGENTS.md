@@ -37,3 +37,10 @@ The template is feature complete. Work now is polish and fixes; keep each change
 
 ## Prerequisites on this workstation
 - .NET 11 SDK, Aspire CLI (latest), an Aspire container runtime (WSLc is installed on Windows, select it with `$env:ASPIRE_CONTAINER_RUNTIME = 'wslc'`, or use Docker Engine inside WSL), Azure CLI (`az login`), GitHub CLI (`gh auth login`).
+
+## Documentation impact
+
+- Before finishing a change, check whether it affects the quickstart, template switches, generated defaults, API or event contracts, module conventions, tests or deployment. Update the affected pages in `docs/` and the generated instructions for affected switches together.
+- Keep each explanation in one place. Link a guide to its concept and reference. Follow the decision rule above for changes to settled behaviour. Record breaking changes and migration steps in `CHANGELOG.md`.
+- Check commands and complete examples in a fresh generated solution with the documented switches. Use `dotnet eng/verify-template.cs -- inventory` for the tutorial. Flag any unverified cloud steps.
+- Follow `website/README.md` for publication, style, preview and release checks. Keep the latest Markdown in `docs/` and never edit generated site output.

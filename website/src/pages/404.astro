@@ -2,7 +2,15 @@
 import Page from '@astrojs/starlight/components/StarlightPage.astro';
 ---
 
-<Page frontmatter={{ title: 'Page not found', template: 'splash', pagefind: false }}>
+<Page
+  frontmatter={{
+    title: 'Page not found',
+    description: 'Search the Boring .NET Starter documentation or return to the quickstart.',
+    head: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }],
+    template: 'splash',
+    pagefind: false,
+  }}
+>
   <p>
     Try searching for a topic or head back to the{' '}
     <a href="/docs/getting-started/quickstart/">quickstart</a>.

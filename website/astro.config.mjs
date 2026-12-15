@@ -1,4 +1,6 @@
 import { defineConfig } from 'astro/config';
+import { writeFile } from 'node:fs/promises';
+import { isPreview, site } from './src/release.mjs';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { pages, slug, repo } from './src/publication.mjs';
@@ -12,14 +14,37 @@ function sidebarItems(entries) {
   );
 }
 
+const image = new URL('/share.png', site).href;
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://boringdotnetstarter.marcelmichau.dev',
+  site,
   trailingSlash: 'always',
   vite: { server: { fs: { allow: ['.', '../docs'] } } },
   markdown: { processor: unified({ remarkPlugins: [repositoryMarkdown] }) },
   integrations: [
+    {
+      name: 'preview-headers',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          if (isPreview) await writeFile(new URL('_headers', dir), '/*\n  X-Robots-Tag: noindex\n');
+        },
+      },
+    },
     starlight({
       title: 'Boring .NET Starter',
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: image } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image:alt',
+            content: 'Boring .NET Starter with its Aspire application diagram',
+          },
+        },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: image } },
+        ...(isPreview ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : []),
+      ],
       expressiveCode: { emitExternalStylesheet: false },
       disable404Route: true,
       favicon: '/mark.svg',

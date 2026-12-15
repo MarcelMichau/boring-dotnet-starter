@@ -2,12 +2,13 @@
 import Search from '@astrojs/starlight/components/Search.astro';
 import Theme from '@astrojs/starlight/components/ThemeSelect.astro';
 import Social from '@astrojs/starlight/components/SocialIcons.astro';
+import { isPreview } from '../release.mjs';
 ---
 
 <div class="topbar">
   <a class="brand" href="/">
     <img src="/mark.svg" alt="" width="33" height="33" />
-    Boring .NET Starter
+    {isPreview ? 'Docs preview' : 'Boring .NET Starter'}
   </a>
   <nav aria-label="Main">
     <a href="/docs/">Documentation</a>
