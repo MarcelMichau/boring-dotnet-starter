@@ -1,100 +1,329 @@
 ---
-const links = [
-  ['Aspire AppHost', 8, 55, 'M150 50H184L236 77', 236, 77],
-  ['API', 76, 143, 'M112 138H162L213 165', 213, 165],
-  ['Worker', 446, 143, 'M436 138H406L355 165', 355, 165],
-  ['Modules', 25, 236, 'M100 231H171L213 252', 213, 252],
-  ['Durable Task', 439, 236, 'M430 231H397L355 252', 355, 252],
-  ['Azure SQL', 46, 400, 'M135 395H195L214 386', 214, 386],
-  ['Service Bus', 437, 350, 'M424 345H355', 355, 345],
-  ['Telemetry', 242, 487, 'M284 466V434', 284, 434],
-] as const;
+import { Pause, Play } from '@lucide/astro';
 ---
 
-<svg class="stack" viewBox="0 0 568 508" role="img" aria-labelledby="stack-title stack-desc">
-  <title id="stack-title">Inside the generated solution</title>
-  <desc id="stack-desc">
-    Aspire orchestrates the API and Worker. Business modules use Azure SQL, Service Bus and optional
-    Durable Task workflows. The hosts emit telemetry.
-  </desc>
-  <defs>
-    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" fill="currentColor" opacity=".22" />
-    </pattern>
-    <radialGradient id="fade">
-      <stop offset=".4" stop-color="white" />
-      <stop offset="1" stop-color="white" stop-opacity="0" />
-    </radialGradient>
-    <mask id="edge">
-      <rect width="568" height="508" fill="url(#fade)" />
-    </mask>
-    <linearGradient id="top" x2="1" y2="1">
-      <stop stop-color="#a2f8db" />
-      <stop offset="1" stop-color="#21c6a0" />
-    </linearGradient>
-    <linearGradient id="face" x2="1" y2="1">
-      <stop stop-color="#009c83" />
-      <stop offset="1" stop-color="#036154" />
-    </linearGradient>
-    <g id="plate" stroke="#086e60" stroke-linejoin="round" stroke-width="1.4">
-      <path d="M-131 0v22L0 88l131-66V0" fill="#179680" />
-      <path d="M0 66v22l131-66V0" fill="#08594f" />
-      <path d="M0-66 131 0 0 66-131 0Z" fill="url(#top)" />
-      <path d="M-127 0 0 64 127 0" stroke="#d6fff3" fill="none" />
-      {[0, 1, 2].map((i) => (
-        <circle cx={101 + 8 * i} cy={27 - i * 4} r="2.1" stroke="none" fill="#85f8cf" />
-      ))}
-    </g>
-    <g id="block" stroke="#066456" stroke-linejoin="round" stroke-width="1.5">
-      <path d="M-61 0v36L0 67V31Z" fill="#19b795" />
-      <path d="M0 31v36l61-31V0Z" fill="url(#face)" />
-      <path d="M0-31 61 0 0 31-61 0Z" fill="url(#top)" />
-      <path d="M-58 0 0 29 58 0" stroke="#d6fff3" fill="none" />
-    </g>
-  </defs>
-  <rect width="568" height="508" fill="url(#dots)" mask="url(#edge)" />
-  <g transform="translate(284 0)">
-    <path
-      d="M-158 355 0 276 158 355 0 434Z"
-      fill="#10b997"
-      fill-opacity=".1"
-      stroke="currentColor"
-      stroke-dasharray="3 5"
-    />
-    <use href="#plate" y="345" />
-    <use href="#plate" y="302" />
-    {[-120, 120].map((x) => (
-      <path d={`M${x} 98V301`} stroke="#159e86" stroke-dasharray="4 5" />
-    ))}
-    {[252, 165].map((y) => (
-      <g transform={`translate(0 ${y})`}>
-        <use href="#block" x="-69" />
-        <use href="#block" x="69" />
+<div class="stack">
+  <svg viewBox="0 0 600 480" role="img" aria-labelledby="stack-title stack-desc">
+    <title id="stack-title">Inside the generated solution</title>
+    <desc id="stack-desc">
+      Aspire orchestrates the API and Worker. Both use Azure SQL. The API saves events to an outbox
+      alongside business data. The Worker publishes them through Azure Service Bus. Durable Task
+      supports workflows and both hosts emit telemetry.
+    </desc>
+    <defs>
+      <pattern id="stack-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+        <circle cx="4" cy="4" r="1" fill="currentColor" opacity=".19" />
+      </pattern>
+      <radialGradient id="stack-mist">
+        <stop offset=".53" stop-color="white" />
+        <stop offset="1" stop-color="white" stop-opacity="0" />
+      </radialGradient>
+      <mask id="stack-fade">
+        <rect width="600" height="480" fill="url(#stack-mist)" />
+      </mask>
+      <linearGradient id="stack-mint" x2=".8" y2="1">
+        <stop stop-color="#cefff0" />
+        <stop offset="1" stop-color="#36d5ae" />
+      </linearGradient>
+      <linearGradient id="stack-teal" x2=".9" y2=".25">
+        <stop stop-color="#0bb697" />
+        <stop offset="1" stop-color="#04574e" />
+      </linearGradient>
+      <linearGradient id="stack-barrel">
+        <stop stop-color="#047d6e" />
+        <stop offset=".13" stop-color="#1ec49e" />
+        <stop offset=".36" stop-color="#129c84" />
+        <stop offset=".75" stop-color="#046055" />
+        <stop offset="1" stop-color="#064a45" />
+      </linearGradient>
+      <linearGradient id="stack-tube" x2="0" y2="1">
+        <stop stop-color="#43ddc3" />
+        <stop offset=".2" stop-color="#128f81" />
+        <stop offset=".45" stop-color="#07433e" />
+        <stop offset=".77" stop-color="#095650" />
+        <stop offset="1" stop-color="#21b698" />
+      </linearGradient>
+      <linearGradient id="stack-ring" x2="0" y2="1">
+        <stop stop-color="#c8fff1" />
+        <stop offset=".35" stop-color="#4cdbb8" />
+        <stop offset=".66" stop-color="#119582" />
+        <stop offset="1" stop-color="#07524e" />
+      </linearGradient>
+      <g id="stack-db" stroke="#68e5c8" stroke-width="1.5">
+        {[48, 24, 0].map((y) => (
+          <g transform={`translate(0 ${y})`}>
+            <path d="M-72 0v21a72 21 0 0 0 144 0V0" fill="url(#stack-barrel)" />
+            <path d="M-72 0a72 21 0 0 0 144 0" fill="none" stroke="#043f39" stroke-width="5" />
+            <path d="M-72 0a72 21 0 0 0 144 0" fill="none" />
+            <circle cx="50" cy="26" r="2.3" fill="#c3ffdf" stroke="none" />
+            <circle cx="58" cy="23" r="2.3" fill="#55ddba" stroke="none" />
+          </g>
+        ))}
+        <ellipse rx="72" ry="21" fill="url(#stack-mint)" stroke="#acffea" />
+        <ellipse rx="59" ry="15" fill="none" stroke="#098776" opacity=".52" />
       </g>
-    ))}
-    <g transform="translate(0 -16)" stroke="#158f7b" stroke-linejoin="round">
-      <path d="M-131 102v10L0 178l131-66v-10" fill="#0fb896" fill-opacity=".5" />
-      <path d="M0 36 131 102 0 168-131 102Z" fill="#b9f9e7" fill-opacity=".86" />
-      <path d="M0 45 113 102 0 159-113 102Z" fill="none" stroke-dasharray="3 4" />
-      <path d="m0 78 44 22-44 22-44-22zm-44 30 44 22 44-22" fill="#05a889" stroke-width="3" />
-      <path d="M-20 100h40M0 90v20" stroke="white" stroke-width="4" />
-    </g>
-  </g>
-  {links.map(([label, x, y, path, cx, cy]) => (
-    <g>
-      <path d={path} fill="none" stroke="var(--sl-color-bg)" stroke-width="3" />
-      <path d={path} fill="none" stroke="currentColor" stroke-width="1.3" />
-      <circle {cx} {cy} r="3.5" fill="currentColor" stroke="var(--sl-color-bg)" />
-      <text
-        {x}
-        {y}
-        fill="currentColor"
-        font-size="15"
-        font-weight="550"
-        font-family="var(--sl-font-mono)"
+      <g id="stack-cube" stroke-linejoin="round" stroke="#58dfbe" stroke-width="1.4">
+        <path d="M-78 0v44L0 83V39Z" fill="#119e86" />
+        <path d="M0 39v44l78-39V0Z" fill="url(#stack-teal)" />
+        <path d="M-78 0 0-39 78 0 0 39Z" fill="url(#stack-mint)" />
+        <path d="M-75 1 0 38 75 1" fill="none" stroke="#dafff4" />
+      </g>
+      <g
+        id="stack-api"
+        stroke="#066959"
+        stroke-width="4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        fill="none"
       >
-        {label}
-      </text>
+        <path d="m-11-8-15 8 15 8M11-8 26 0 11 8M6-12-6 12" />
+      </g>
+      <g id="stack-worker" stroke="#066959" stroke-width="3.3" fill="none">
+        <g transform="scale(1 .56)">
+          <circle r="16" />
+          <circle r="7" />
+          <circle r="20" stroke-width="9" stroke-dasharray="8 7.7" />
+        </g>
+      </g>
+      <g id="stack-plus" stroke="white" stroke-width="4">
+        <path d="M-17 0h34M0-10v20" />
+      </g>
+      <g id="stack-socket" stroke="#82ebd3" stroke-width="1.3">
+        <ellipse transform="matrix(1 -.5 0 1 0 0)" rx="15" ry="19" fill="#075e56" />
+        <path
+          d="M5.5-20.4h12C-1-20.4-12 20.4 6.5 20.4h-12C-24 20.4-13-20.4 5.5-20.4Z"
+          fill="url(#stack-ring)"
+        />
+        <g transform="matrix(1 -.5 0 1 12 0)">
+          <ellipse rx="15" ry="19" fill="#07564c" />
+          <ellipse rx="11.5" ry="15.5" fill="#073b38" stroke="#38baa2" />
+        </g>
+      </g>
+      <g id="stack-scope">
+        <path d="M-12 0h5l3-9 6 18 4-9h6" fill="none" stroke="var(--tone)" stroke-width="2.4" />
+      </g>
+    </defs>
+    <rect width="600" height="480" fill="url(#stack-dots)" mask="url(#stack-fade)" />
+    <path class="dashed" d="M300 80 130 165V265L300 360 470 265V165L300 80" />
+    <path
+      d="M35 294 215 206 385 206 565 294 300 436Z"
+      fill="var(--tone)"
+      fill-opacity=".045"
+      class="outline"
+    />
+    <path class="trace" d="M130 289v35l170 84 170-84v-35" />
+    <g transform="translate(300 81)" stroke-linejoin="round">
+      <path d="M-124 0v12L0 74l124-62V0" fill="#058573" stroke="#58e4bd" />
+      <path
+        d="M-124 0 0-62 124 0 0 62Z"
+        fill="url(#stack-mint)"
+        stroke="#52cbaa"
+        stroke-width="1.5"
+      />
+      <path d="M-105 0 0-52 105 0 0 52Z" fill="none" stroke="#078170" stroke-dasharray="4 4" />
+      <path
+        d="M-43 5 0 27 43 5M-43-3 0-25 43-3 0 19Z"
+        fill="#0a937c"
+        stroke="#006859"
+        stroke-width="3"
+      />
+      <use href="#stack-plus" transform="translate(0 -3)" />
     </g>
-  ))}
-</svg>
+    <use href="#stack-cube" transform="translate(130 251) scale(1 .75)" />
+    <use href="#stack-cube" transform="translate(130 167)" />
+    <use href="#stack-api" transform="translate(130 167)" />
+    <use href="#stack-cube" transform="translate(470 251) scale(1 .75)" />
+    <use href="#stack-cube" transform="translate(470 167)" />
+    <use href="#stack-worker" transform="translate(470 167)" />
+    <path
+      d="M66 190l26 13m-26-6 18 9M66 268l26 13m-26-6 18 9"
+      stroke="#046b5f"
+      stroke-width="3"
+      fill="none"
+    />
+    <path d="M517 204l17-8M517 279l17-8" stroke="#afffdc" stroke-width="4" stroke-dasharray="3 5" />
+
+    <use href="#stack-socket" transform="translate(170 208)" />
+    <use href="#stack-socket" transform="translate(430 208) scale(-1 1)" />
+    <g transform="translate(300 208)">
+      <path
+        d="M-114.5-14.5H114.5C127-14.5 134 14.5 121.5 14.5H-121.5C-134 14.5-127-14.5-114.5-14.5Z"
+        fill="url(#stack-tube)"
+        stroke="#61e4cb"
+      />
+      <path d="M-119-10H119" stroke="#a2ffef" opacity=".55" />
+      <path d="M-124 0H124" stroke="#41b9a9" stroke-dasharray="3 5" />
+      <path class="flow" d="M-124 0H124" />
+      <path class="flow fine" d="M-124 6H124" />
+      <path
+        d="M-74-14.5q-10 14.5 0 29M74-14.5q10 14.5 0 29"
+        fill="none"
+        stroke="#8bf3d9"
+        stroke-width="2"
+      />
+    </g>
+    <use href="#stack-db" transform="translate(300 333)" />
+    <path class="leader" d="M172 50h25l35 18" />
+    <circle cx="232" cy="68" r="3.5" class="pin" />
+    <text x="29" y="55" text-anchor="start">
+      Aspire AppHost
+    </text>
+    <path class="leader" d="M94 115v20l20 11" />
+    <circle cx="114" cy="146" r="3.5" class="pin" />
+    <text x="94" y="104" text-anchor="middle">
+      API
+    </text>
+    <path class="leader" d="M506 115v20l-20 11" />
+    <circle cx="486" cy="146" r="3.5" class="pin" />
+    <text x="506" y="104" text-anchor="middle">
+      Worker
+    </text>
+    <text class="bus" x="300" y="177" text-anchor="middle">
+      Service Bus
+    </text>
+    <path class="leader" d="M69 350v-22l30-31" />
+    <circle cx="99" cy="297" r="3.5" class="pin" />
+    <text x="30" y="371" text-anchor="start">
+      Modules
+    </text>
+    <path class="leader" d="M531 350v-22l-30-31" />
+    <circle cx="501" cy="297" r="3.5" class="pin" />
+    <text x="572" y="371" text-anchor="end">
+      Durable Task
+    </text>
+    <text class="strong" x="300" y="458" text-anchor="middle">
+      Azure SQL
+    </text>
+    <use href="#stack-scope" transform="translate(439 419)" />
+    <text class="small" x="459" y="424" text-anchor="start">
+      Telemetry
+    </text>
+    <path class="dashed" d="M390 388l32 25" />
+  </svg>
+  <label>
+    <input type="checkbox" aria-label="Pause message animation" />
+    <Pause size={16} />
+    <Play size={16} />
+  </label>
+</div>
+<style>
+  .stack {
+    position: relative;
+  }
+  svg {
+    display: block;
+    width: 100%;
+  }
+  text {
+    font: 550 16px var(--sl-font-mono);
+    letter-spacing: -0.35px;
+    fill: currentColor;
+  }
+  .strong {
+    font-size: 19px;
+    font-weight: 650;
+    fill: var(--sl-color-white);
+  }
+  .bus {
+    font-size: 17px;
+    font-weight: 650;
+    fill: #ffda92;
+  }
+  :global([data-theme='light']) .bus {
+    fill: #935007;
+  }
+  .small {
+    font-size: 15px;
+  }
+  .dashed,
+  .outline,
+  .leader,
+  .trace,
+  .flow {
+    fill: none;
+    stroke: var(--tone);
+    stroke-width: 1.55;
+    stroke-linejoin: round;
+  }
+  .outline,
+  .dashed {
+    stroke-dasharray: 4 6;
+    opacity: 0.55;
+  }
+  .outline {
+    fill: var(--tone);
+  }
+  .leader {
+    stroke: currentColor;
+    stroke-width: 1.25;
+  }
+  .pin {
+    fill: currentColor;
+    stroke: var(--sl-color-bg);
+    stroke-width: 1.3;
+  }
+  .trace {
+    stroke-width: 3;
+    opacity: 0.8;
+  }
+  .flow {
+    stroke: #fbd385;
+    stroke-width: 4;
+    stroke-dasharray: 14 15 3 24;
+    stroke-linecap: round;
+    animation: pass 1.9s linear infinite;
+  }
+  .fine {
+    stroke-width: 1.5;
+    opacity: 0.7;
+    animation-duration: 2.6s;
+    animation-delay: -1s;
+  }
+  @keyframes pass {
+    to {
+      stroke-dashoffset: -56;
+    }
+  }
+  label {
+    position: absolute;
+    bottom: 2%;
+    left: 5%;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--sl-color-hairline);
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  label:focus-within {
+    outline: 2px solid var(--tone);
+  }
+  label:hover {
+    color: var(--tone);
+  }
+  input:checked + :global(svg),
+  input:not(:checked) ~ :global(svg:last-child) {
+    display: none;
+  }
+  .stack:has(input:checked) .flow {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow {
+      animation: none;
+    }
+    label {
+      display: none;
+    }
+  }
+</style>

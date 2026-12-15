@@ -191,3 +191,24 @@ test('filter navigation and persist theme selection', async () => {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   await page.close();
 });
+
+test('message animation can be paused and respects reduced motion', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  await page.goto(origin + '/');
+  const pause = page.getByRole('checkbox', { name: 'Pause message animation' });
+  const states = () =>
+    page
+      .locator('.stack')
+      .evaluate((stack) =>
+        stack.getAnimations({ subtree: true }).map((animation) => animation.playState),
+      );
+  assert.deepEqual(await states(), ['running', 'running']);
+  await pause.check();
+  assert.deepEqual(await states(), ['paused', 'paused']);
+  await pause.press('Space');
+  assert.deepEqual(await states(), ['running', 'running']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.deepEqual(await states(), []);
+  assert.equal(await pause.isVisible(), false);
+  await page.close();
+});
