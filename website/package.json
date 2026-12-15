@@ -4,14 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "check": "astro check && prettier --check src tests astro.config.mjs && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started,tutorials}/**/*.md\" \"../docs/adr/*.md\" \"../docs/README.md\"",
+    "check": "astro check && prettier --check src tests astro.config.mjs cloudflare.config.ts && markdownlint-cli2 \"../docs/{concepts,guides,reference,getting-started,tutorials}/**/*.md\" \"../docs/adr/*.md\" \"../docs/README.md\"",
     "build": "astro build",
     "test:site": "node --test tests/*.test.mjs",
     "preview": "astro preview",
     "test:release": "node --test tests/release.test.mjs",
     "build:release": "npm run check && npm run build && npm run test:release",
-    "deploy": "wrangler deploy",
-    "upload:preview": "wrangler preview"
+    "deploy": "cf deploy dist",
+    "upload:preview": "cf previews deploy dist"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -32,7 +32,7 @@
     "markdownlint-cli2": "^0.24.2",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
-    "wrangler": "4.173.1"
+    "cf": "1.1.0"
   },
   "overrides": {
     "css-what": "8.1.0",

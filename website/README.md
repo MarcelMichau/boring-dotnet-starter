@@ -11,7 +11,8 @@ Search needs the production index. To review the static site, run the following 
 
 ```sh
 npm run build:release
-npx wrangler deploy --dry-run
+npm run deploy -- --dry-run
+npm run upload:preview -- --dry-run --preview-name check
 npx playwright install --only-shell chromium
 npm run test:site
 npm run preview
@@ -49,11 +50,11 @@ Update reference defaults and switch combinations alongside the code. Follow [Ch
 | Production branch | `main` |
 | Deploy | `npm --prefix website run deploy` |
 | Other branches | `npm --prefix website run upload:preview` with `DOCS_PREVIEW=1` |
-| Environment | `NODE_VERSION=24.21.0`, `SKIP_DEPENDENCY_INSTALL=true` |
+| Environment | `NODE_VERSION=24.22.0`, `SKIP_DEPENDENCY_INSTALL=true` |
 
-Keep the build token in Cloudflare. The [Wrangler configuration](wrangler.jsonc) uploads only `dist/`. Manage the custom domain `boringdotnetstarter.marcelmichau.dev` in Cloudflare. The footer identifies the build revision. Leave `SITE_URL` unset to keep canonical links on the production domain.
+Keep the build token in Cloudflare. The pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory) reads [cloudflare.config.ts](cloudflare.config.ts). Both `cf deploy dist` and `cf previews deploy dist` upload the static files that Astro already built. Keep the directory argument so the CLI skips framework setup. Manage the custom domain `boringdotnetstarter.marcelmichau.dev` in Cloudflare. The footer identifies the build revision. Leave `SITE_URL` unset to keep canonical links on the production domain.
 
-Run `DOCS_PREVIEW=1 npm run build:release` to check the preview label and indexing rules. Rebuild without that variable before testing production. Use `npx wrangler dev --local` to test redirects, headers and 404s. Workers Builds runs independently of GitHub. Check Documentation CI before merging. The weekly Documentation links workflow reports external failures for review.
+Run `DOCS_PREVIEW=1 npm run build:release` to check the preview label and indexing rules. Rebuild without that variable before testing production. Use `npm run preview` for local content checks. Test redirects, response headers and 404s on the Cloudflare branch preview. The preview CLI dry run validates only the arguments. Workers Builds runs independently of GitHub. Check Documentation CI before merging. The weekly Documentation links workflow reports external failures for review.
 
 After deployment, open a guide directly over HTTPS. Check its canonical URL, edit link, code styles and images. Search for the guide with Ctrl+K. Verify the missing slash redirects and an unknown path returns 404. Check for `X-Robots-Tag: noindex` on previews and its absence on production. Run Lighthouse on the home page, quickstart and representative guides. Aim for performance of at least 95 and accessibility of 100. Scores are advisory.
 
