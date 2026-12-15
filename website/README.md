@@ -45,12 +45,14 @@ Update reference defaults and switch combinations alongside the code. Follow [Ch
 
 | Setting | Value |
 | --- | --- |
-| Watch paths | `docs/**`, `website/**`, `README.md`, `CHANGELOG.md` |
+| Watch paths | `docs/*`, `website/*`, `README.md`, `CHANGELOG.md` |
 | Build | `npm --prefix website ci && npm --prefix website run build:release` |
 | Production branch | `main` |
 | Deploy | `npm --prefix website run deploy` |
 | Other branches | `npm --prefix website run upload:preview` with `DOCS_PREVIEW=1` |
 | Environment | `NODE_VERSION=24.22.0`, `SKIP_DEPENDENCY_INSTALL=true` |
+
+Use [Cloudflare watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) here. A single trailing wildcard covers nested directories. When triggering a build manually with `cf builds create`, pass both `--branch main` and `--commit-hash <sha>` so the source link identifies the deployed commit.
 
 Keep the build token in Cloudflare. The pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory) reads [cloudflare.config.ts](cloudflare.config.ts). Both `cf deploy dist` and `cf previews deploy dist` upload the static files that Astro already built. Keep the directory argument so the CLI skips framework setup. Manage the custom domain `boringdotnetstarter.marcelmichau.dev` in Cloudflare. The footer identifies the build revision. Leave `SITE_URL` unset to keep canonical links on the production domain.
 
