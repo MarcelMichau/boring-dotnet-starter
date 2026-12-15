@@ -98,7 +98,8 @@ internal static class Compute
 
         if (!profile.IsAzure)
         {
-            api.WithReference(database);
+            api.WithReference(database)
+                .WithUrl(ReferenceExpression.Create($"{api.GetEndpoint("http")}/scalar/"), "Scalar");
             worker.WithReference(database);
             //#if (workflows)
             if (dependencies.Workflows is { } localWorkflows)

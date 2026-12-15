@@ -7,7 +7,7 @@ Start with [Acme.Shop running locally](quickstart.md#start-aspire). You'll use S
 
 ## Authorise requests
 
-1. In the Aspire dashboard, open the HTTP endpoint for `api`. Append `/scalar/` to its base URL. The root URL alone may return a 404.
+1. In the Aspire dashboard, select **Scalar** on the `api` resource.
 2. In Scalar's **Authentication** section, paste your development token into **Bearer Token**. Paste only the token. Scalar adds the `Bearer` prefix.
 
 If you lost the token, run the [token command](quickstart.md#start-aspire) again in a second terminal from the solution root.
