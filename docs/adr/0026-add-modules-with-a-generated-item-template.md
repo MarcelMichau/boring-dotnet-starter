@@ -16,7 +16,7 @@ Each generated repository carries `boring-module`, an item template with the sol
 - The built-in add-reference post action references the module from the module catalog (`Starter.Modules`), the only project that references modules, with `applyFileRenamesToArgs`. A restore post action follows.
 - The one line to add to `ModuleCatalog.All` is printed through display-manual-instructions with `applyFileRenamesToManualInstructions: true`. The architecture tests fail until it is added.
 - `boring-module` runs from the repository root.
-- Snapshot tests use `Microsoft.TemplateEngine.Authoring.TemplateVerifier` with a small in-repo directory verifier (`WithCustomDirectoryVerifier`, MSTest `Assert`, `UPDATE_SNAPSHOTS=1` to accept). Verify is pinned to 28.12.0 through central transitive pinning, and Dependabot ignores `Verify*` 33 and later.
+- Snapshot tests use `Microsoft.TemplateEngine.Authoring.TemplateVerifier` with a small in-repo directory verifier (`WithCustomDirectoryVerifier`, MSTest `Assert`, `UPDATE_SNAPSHOTS=1` to accept). Verify is pinned to 28.12.0 through central transitive pinning, and Dependabot ignores all updates to `Verify`.
 
 ## Alternatives considered
 

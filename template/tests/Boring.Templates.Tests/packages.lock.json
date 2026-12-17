@@ -247,7 +247,7 @@
       },
       "Verify": {
         "type": "CentralTransitive",
-        "requested": "[28.12.0, )",
+        "requested": "[28.12.0, 28.12.0]",
         "resolved": "28.12.0",
         "contentHash": "seJKwtd4uZ0BoGkHNGVNrhwZCPB0KU9exk4EyXLsrISt/mpuKFjVJIfmCIoYUAqVu7OV9eDo+HwrLkH7gqlSUQ==",
         "dependencies": {
