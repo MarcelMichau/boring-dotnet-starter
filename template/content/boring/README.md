@@ -355,7 +355,9 @@ parameter only shows at deploy time, because `aspire publish` skips it.
 
 `docs/data-handling.md` lists where personal data goes and how long it stays.
 
-To remove an environment, including the Entra app registrations that deleting the resource group leaves behind:
+To remove an environment, including the Entra app registrations that deleting the resource group leaves behind and
+this machine's cached `aspire deploy` state for it (`~/.aspire/deployments`), which would make the next deploy skip
+provisioning:
 
 ```
 dotnet scripts/teardown.cs -- --environment dev --subscription <id> --what-if

@@ -10,6 +10,22 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Teardown clears local Aspire deployment state
+
+`scripts/teardown.cs` now deletes this machine's Aspire deployment state for the environment after it deletes the
+resource group: each `<env>.json` and `<env>.json.migration` under `~/.aspire/deployments/` (or
+`$ASPIRE_HOME/deployments/`) that records the same subscription and resource group. Before, the next local
+`aspire deploy` reused that state, skipped provisioning and failed at `login-to-acr-*` against the deleted registry.
+`--what-if` lists the files. The script prints paths only, because the files can hold prompted secrets. CI deploys are
+unaffected; they never keep state.
+
+**Migration** — copy `scripts/teardown.cs` from the template, keeping your solution's names, and run
+`dotnet build scripts/teardown.cs`. If you already tore down an environment and a local deploy now fails at
+`login-to-acr-*`, run the new teardown with `--what-if` to list the stale files, then delete them. Alternatively, run that
+one deploy with `aspire deploy --environment <env> --clear-cache`, which doesn't save state. If the registry login then
+fails with `Name or service not known`, the resolver is still caching the earlier miss; wait or flush it and deploy
+again.
+
 ### CodeQL Action and Scalar security updates
 
 In existing generated repositories, update the `github/codeql-action` references in

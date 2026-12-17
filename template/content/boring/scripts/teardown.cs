@@ -12,6 +12,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Azure;
 using Azure.Core;
 using Azure.Identity;
@@ -51,8 +52,15 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Detail($"1. delete and purge the Entra app registrations {string.Join(", ", registrations)}");
     Out.Detail($"2. delete the container apps and jobs in {resourceGroup}, then its Container Apps environments");
     Out.Detail($"3. delete the resource group {resourceGroup} (with the deploy identity), then purge its soft-deleted Key Vaults unless purge protection keeps them");
+    var deploymentState = DeploymentState.Find(env, subscriptionId, resourceGroup);
+    Out.Detail($"4. delete this machine's Aspire deployment state for '{env}' that points at {resourceGroup}, so the next aspire deploy provisions again{(deploymentState.Count == 0 ? ": none found" : "")}");
+    foreach (var file in deploymentState)
+    {
+        Out.Detail($"   {file}");
+    }
+
 //#if (ci == "github")
-    Out.Detail($"4. delete the deploy variables of GitHub Environment '{env}' in {repo ?? "the current repository"}");
+    Out.Detail($"5. delete the deploy variables of GitHub Environment '{env}' in {repo ?? "the current repository"}");
 //#endif
     if (parse.GetValue(whatIf))
     {
@@ -114,9 +122,16 @@ root.SetAction(async (parse, cancellationToken) =>
         }
     }
 
+    Out.Step($"4. Aspire deployment state for '{env}' on this machine");
+    foreach (var file in DeploymentState.Find(env, subscriptionId, resourceGroup))
+    {
+        File.Delete(file);
+        Out.Detail($"{file}: deleted");
+    }
+
 //#if (ci == "github")
     repo ??= Shell.Run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).Trim();
-    Out.Step($"4. GitHub Environment '{env}' variables in {repo}");
+    Out.Step($"5. GitHub Environment '{env}' variables in {repo}");
     foreach (var name in new[] { "AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "Azure__SubscriptionId", "Azure__TenantId", "Azure__Location", "Azure__ResourceGroup", "Parameters__dev_allowed_ips" })
     {
         try
@@ -224,4 +239,66 @@ static async Task PurgeVaultAsync(TokenCredential credential, Guid subscription,
     using var purge = await http.PostAsync($"{deleted}/purge?api-version=2023-07-01", null, cancellationToken);
     purge.EnsureSuccessStatusCode();
     Out.Detail($"Key Vault {name}: purge requested, so a later deploy can reuse the name");
+}
+
+static class DeploymentState
+{
+    public static List<string> Find(string environment, Guid subscription, string resourceGroup)
+    {
+        var home = Environment.GetEnvironmentVariable("ASPIRE_HOME") is { Length: > 0 } configured
+            ? configured
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aspire");
+        var root = Path.Combine(home, "deployments");
+        var files = new List<string>();
+        if (!Directory.Exists(root))
+        {
+            return files;
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(root))
+        {
+            var state = Path.Combine(directory, $"{environment}.json");
+            string[] pair = [state, $"{state}.migration"];
+            if (pair.Any(file => PointsAt(file, subscription, resourceGroup)))
+            {
+                files.AddRange(pair.Where(File.Exists));
+            }
+        }
+
+        return files;
+    }
+
+    static bool PointsAt(string file, Guid subscription, string resourceGroup)
+    {
+        if (!File.Exists(file))
+        {
+            return false;
+        }
+
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(file))?.AsObject();
+            var states = new[] { root, Unwrap(root?["CurrentState"]), Unwrap(root?["LegacyState"]) };
+            return states.Any(state =>
+                string.Equals(Read(state, "ResourceGroup"), resourceGroup, StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(Read(state, "SubscriptionId"), out var id) && id == subscription);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Out.Warn($"{file}: unreadable, skipped");
+            return false;
+        }
+    }
+
+    static JsonObject? Unwrap(JsonNode? node) => node switch
+    {
+        JsonObject state => state,
+        JsonValue value when value.TryGetValue<string>(out var json) => JsonNode.Parse(json) as JsonObject,
+        _ => null,
+    };
+
+    static string? Read(JsonObject? state, string name) =>
+        state?[$"Azure:{name}"] is JsonValue flat && flat.TryGetValue<string>(out var value) ? value
+        : state?["Azure"]?[name] is JsonValue nested && nested.TryGetValue<string>(out var inner) ? inner
+        : null;
 }
