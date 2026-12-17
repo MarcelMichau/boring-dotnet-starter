@@ -10,6 +10,15 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### CodeQL Action and Scalar security updates
+
+In existing generated repositories, update the `github/codeql-action` references in
+`.github/workflows/codeql.yml` and `.github/workflows/ci.yml` to `v4.39.7` to address
+[GHSA-r4rr-x8p7-qv2x](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x).
+Update `Scalar.AspNetCore` to `3.5.2` in `Directory.Packages.props` and regenerate the
+NuGet lock files. The bundled API Reference includes the fix for
+[GHSA-mqgg-g8cc-9mm2](https://github.com/scalar/scalar/security/advisories/GHSA-mqgg-g8cc-9mm2).
+
 ### Scalar link in the local Aspire dashboard
 
 The `api` resource links directly to Scalar. To add the shortcut to an existing solution, copy the `WithUrl` call from the local branch of [Compute.cs](template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Compute.cs).
