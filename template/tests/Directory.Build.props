@@ -6,8 +6,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisMode>Recommended</AnalysisMode>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <SolutionDir>$(MSBuildThisFileDirectory)</SolutionDir>
-    <SolutionName>Boring.Templates.Tests</SolutionName>
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 </Project>

@@ -10,6 +10,7 @@ updates:
       nuget-minor-and-patch:
         update-types: [minor, patch]
     ignore:
+      - dependency-name: "Verify"
       - dependency-name: "Verify*"
         versions: [">= 33"]
 
