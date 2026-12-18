@@ -4,6 +4,7 @@ using Starter.AppHost.Infrastructure;
 
 var builder = DistributedApplication.CreateBuilder(args);
 var profile = EnvironmentProfile.From(builder.Environment, builder.Configuration);
+AzureNames.Register(builder, profile);
 
 var network = builder.AddNetworking(profile);
 var telemetry = builder.AddObservability(profile);

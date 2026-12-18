@@ -10,6 +10,25 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Azure resources use Cloud Adoption Framework names
+
+The AppHost names Azure resources `{abbreviation}-{app}-{env}[-{component}]` instead of Aspire's
+`{bicep-identifier}-{uniqueString}`, for example `id-acme-shop-dev-api`, `log-acme-shop-dev` and
+`kv-acme-shop-dev-x7k2`. Globally unique types end with four characters of `uniqueString(resourceGroup().id)`. Container
+app and job names, Aspire resource names and child resources are unchanged. The new `--azure-short-name` template
+option sets the app part; it defaults to the solution name, cut to at most 11 characters ([ADR 0030](docs/adr/0030-name-azure-resources-with-caf-abbreviations.md)).
+
+**Breaking** for deployed environments: a new name makes Azure create a new resource. Deploying this AppHost over an
+environment created with the earlier names creates an empty SQL server, Service Bus namespace, Key Vault, App
+Configuration store and identities beside the old ones. The apps then use the new, empty resources, and the old ones stay
+billed.
+
+**Migration** — for an environment you can recreate (typically dev), tear it down with `scripts/teardown.cs`, then copy
+`Infrastructure/AzureNames.cs` (set `ShortName` to your app's short name) and the changes to `AppHost.cs`, `EnvironmentProfile.cs`, `Infrastructure/Data.cs`,
+`Infrastructure/Workflows.cs` and `Infrastructure/Bicep/workflows.bicep`, then deploy. For
+an environment whose data you need to keep, don't adopt the change: keep your current AppHost. A purge-protected prod Key
+Vault or App Configuration store keeps its old name reserved until its scheduled purge date.
+
 ### Teardown clears local Aspire deployment state
 
 `scripts/teardown.cs` now deletes this machine's Aspire deployment state for the environment after it deletes the

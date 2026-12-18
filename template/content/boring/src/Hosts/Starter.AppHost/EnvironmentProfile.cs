@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Starter.AppHost.Infrastructure;
 
 namespace Starter.AppHost;
 
@@ -56,6 +57,8 @@ internal sealed record EnvironmentProfile
     public int MessagesPerReplica { get; private init; } = 10;
 
     public bool NatGateway { get; private init; }
+
+    public AzureNames? AzureNames { get; private init; }
 
     public string VnetAddressSpace => $"10.{AddressOctet}.0.0/16";
 
@@ -127,6 +130,7 @@ internal sealed record EnvironmentProfile
             AlertWebhook = configuration["Parameters:alert_webhook"] ?? profile.AlertWebhook,
             DtsCapacityUnits = configuration.GetValue("Parameters:dts_capacity_units", profile.DtsCapacityUnits),
             MessagesPerReplica = configuration.GetValue("Parameters:messages_per_replica", profile.MessagesPerReplica),
+            AzureNames = profile.IsAzure ? new AzureNames(AzureNames.ShortName, profile.Name, Math.Max(s_dev.Name.Length, s_prod.Name.Length)) : null,
         };
     }
 }

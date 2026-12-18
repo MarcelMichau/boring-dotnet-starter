@@ -5,7 +5,7 @@ For contributors working on the template package. See [contributing](contributin
 ## Key decisions
 
 - **Module registration is explicit**: one line per module in `ModuleCatalog.All` (`src/Modules/Starter.Modules`), which every host and the AppHost loop over; `boring-module` prints that line, and an architecture test fails until every module is listed. No source generator.
-- **Switches**: `--sample-module`, `--workflows`, `--ci` only.
+- **Switches**: `--sample-module`, `--workflows`, `--ci` only. `--azure-short-name` only names Azure resources ([ADR 0030](adr/0030-name-azure-resources-with-caf-abbreviations.md)).
 - **The module template is generated into the repository** with the solution name already substituted.
 - **One-time setup ships as scripts written as .NET file-based apps** (`dotnet scripts/<name>.cs`, [reference](https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps)), so they're cross-platform and need nothing beyond the .NET SDK the template already requires (plus `gh` for the GitHub steps).
 

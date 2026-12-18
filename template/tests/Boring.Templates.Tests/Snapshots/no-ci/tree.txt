@@ -103,6 +103,7 @@ src/Hosts/Acme.Shop.AppHost/AppHost.cs
 src/Hosts/Acme.Shop.AppHost/ApplicationHost.cs
 src/Hosts/Acme.Shop.AppHost/EnvironmentProfile.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/AuditLogs.cs
+src/Hosts/Acme.Shop.AppHost/Infrastructure/AzureNames.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Bicep/dashboard.bicep
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Bicep/entra-preauth.bicep
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Bicep/entra.bicep

@@ -1,6 +1,11 @@
 
 param location string = resourceGroup().location
 
+@description('The scheduler name before its resource-group suffix, from the AppHost\'s naming convention.')
+param schedulerNamePrefix string
+
+param privateEndpointName string
+
 @description('The task hub the Worker connects to.')
 param taskHubName string
 
@@ -17,7 +22,7 @@ param vnetId string
 param privateEndpointSubnetId string
 
 resource scheduler 'Microsoft.DurableTask/schedulers@2026-02-01' = {
-  name: take('dts${uniqueString(resourceGroup().id)}', 24)
+  name: '${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), 4)}'
   location: location
   properties: {
     sku: units == 0 ? { name: 'Consumption' } : { name: 'Dedicated', capacity: units }
@@ -60,7 +65,7 @@ resource dnsZone 'Microsoft.Network/privateDnsZones@2024-06-01' = {
 }
 
 resource privateEndpoint 'Microsoft.Network/privateEndpoints@2024-05-01' = {
-  name: take('private_endpoints_workflows_pe-${uniqueString(resourceGroup().id)}', 64)
+  name: privateEndpointName
   location: location
   properties: {
     subnet: { id: privateEndpointSubnetId }

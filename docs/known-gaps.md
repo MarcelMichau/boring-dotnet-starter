@@ -12,6 +12,7 @@ What the template doesn't yet cover or hasn't yet verified, and candidate improv
 | Whether Dependabot updates the per-project `packages.lock.json` files, the per-script lock files and `.config/dotnet-tools.json`. No update has appeared to check. | Watch the first Dependabot NuGet PR in a generated repository. If it leaves lock files stale, add a workflow that restores and commits them. |
 | A list of dev IP allow rules. One rule per entry is implemented, but only a single CIDR was tested in Azure ([ADR 0011](adr/0011-declare-the-network-in-the-apphost.md)). | Deploy dev with two or more entries in `Parameters__dev_allowed_ips`. |
 | Three of the eight switch combinations: `--sample-module false` with `--ci github` and `--workflows false`, `--sample-module false` with `--ci none` and workflows on, and `--workflows false` with `--ci none` and the sample module. Verification covers the defaults, each switch off on its own and all switches off. | Add the three cases to `eng/verify-template.cs` and the template CI matrix, or show the switches can't interact. |
+| A deploy with the Cloud Adoption Framework names. `aspire publish` produced valid names for dev, prod and a long solution name, but no environment has been deployed with them, and PSRule hasn't run on them ([ADR 0030](adr/0030-name-azure-resources-with-caf-abbreviations.md)). | Deploy dev, run PSRule on the published output and tear down. |
 | Load testing and regional failover. | Out of scope so far. Azure Load Testing is the candidate. |
 
 ## Test gaps
@@ -20,6 +21,7 @@ What the template doesn't yet cover or hasn't yet verified, and candidate improv
 - A real `DbUpdateConcurrencyException` rollback isn't reached through the API, because handlers compare the ETag before saving, so a stale request returns 412 earlier.
 - `If-Match: *` and weak ETags are treated as non-matching (412). The [API pipeline](reference/api.md) doesn't say what they should do.
 - No emulator test covers an ordered (session) subscription, because the sample topology declares none.
+- `AzureNames` in the AppHost has no unit tests. Its rules run on every `aspire publish`, which fails on an invalid or duplicate name, but long app names, the shortening rules and `--azure-short-name` were only checked by hand; `eng/verify-template.cs` has no case that sets it. No test project builds the AppHost without starting it.
 
 ## Open questions
 

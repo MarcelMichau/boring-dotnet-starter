@@ -1,5 +1,6 @@
 using Aspire.Hosting.Azure;
 using Azure.Provisioning.AppContainers;
+using Azure.Provisioning.Roles;
 using Azure.Provisioning.Sql;
 using Azure.Provisioning.Storage;
 
@@ -60,6 +61,12 @@ internal static class Data
             }
 
             db.IsZoneRedundant = profile.ZoneRedundant;
+
+            if (profile.AzureNames is { } names)
+            {
+                var admin = infra.GetProvisionableResources().OfType<UserAssignedIdentity>().Single();
+                admin.Name = names.Issue(admin.ResourceType, admin.BicepIdentifier, admin.GetResourceNameRequirements(), "sql-admin").ToBicep();
+            }
         });
 
         return database;
