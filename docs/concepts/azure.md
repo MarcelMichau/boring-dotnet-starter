@@ -16,6 +16,7 @@ flowchart TD
 ## Key decisions
 
 - **One subscription, one resource group per environment** (`rg-<app>-dev`, `rg-<app>-prod`). Lets the whole thing be tested in a personal subscription.
+- **Resource names use [Cloud Adoption Framework abbreviations](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/resource-abbreviations)**: `{abbreviation}-{app}-{env}[-{component}]`, such as `id-acme-shop-dev-api` and `log-acme-shop-dev`. Globally unique types end with a four-character suffix from the resource group, such as `kv-acme-shop-dev-x7k2`. Storage and Container Registry names have no hyphens. The app part is the `--azure-short-name` template value or the solution name, cut to at most 11 characters so every resource shares it. Container app and job names stay as the Aspire resource names (`api`, `worker`) ([ADR 0030](../adr/0030-name-azure-resources-with-caf-abbreviations.md)).
 - **Prod resilience: one region, availability zones on.**
 - **Prod deploys need manual approval** (GitHub Environment `prod` with required reviewers).
 - **Network topology is identical in dev and prod**: same custom VNet layout, subnets, NSGs and private DNS zones; the Container Apps environment is VNet-integrated (workload profiles) in both.

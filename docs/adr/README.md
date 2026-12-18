@@ -43,6 +43,7 @@ Each record explains why the template makes a particular choice. For current beh
 - [0014. Run migrations as a job from a deploy pipeline step](0014-run-migrations-as-a-job-before-rollout.md)
 - [0020. Zone redundancy in prod, and Durable Task Scheduler on Consumption](0020-zone-redundancy-in-prod.md)
 - [0025. Run smoke tests as one scheduled job inside the environment](0025-run-smoke-tests-as-one-scheduled-job.md)
+- [0030. Name Azure resources with Cloud Adoption Framework abbreviations](0030-name-azure-resources-with-caf-abbreviations.md)
 
 ### Observability
 

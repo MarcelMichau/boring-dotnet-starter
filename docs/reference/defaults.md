@@ -11,6 +11,7 @@ Use this summary to check the generated behaviour. Follow the [architecture over
 | Projects per module | Two: the implementation (feature folders) and `.Contracts` |
 | Expected failures | Values as C# 15 unions, exhaustive switches, no catch-all arms, no Result library ([ADR 0015](../adr/0015-model-expected-failures-as-unions.md)) |
 | Hosting | Azure Container Apps, workload profiles environment, VNet-integrated in dev and prod |
+| Azure resource names | `{CAF abbreviation}-{app}-{env}[-{component}]`, plus a four-character resource-group suffix on globally unique types; `{app}` is `--azure-short-name` or the solution name, at most 11 characters; container apps and jobs keep their Aspire names ([ADR 0030](../adr/0030-name-azure-resources-with-caf-abbreviations.md)) |
 | Ingress | prod: internal environment, no public endpoint. dev: external environment, API restricted by IP allow rules |
 | Database | Azure SQL through EF Core; one database, one schema per module |
 | Messaging | Azure Service Bus with a transactional outbox and inbox in Azure SQL; one topic per module, one subscription per consumer; the initiating actor carried as `initiated-by` ([ADR 0001](../adr/0001-commit-business-changes-and-message-state-together.md), [ADR 0028](../adr/0028-build-messaging-on-the-service-bus-sdk.md)) |
@@ -58,7 +59,7 @@ Use this summary to check the generated behaviour. Follow the [architecture over
 | Caching | HybridCache in memory; a Redis L2 only when a module needs it |
 | Frontend | None: API only |
 | Packaging | The `Boring.Templates` NuGet package with `dotnet new boring`; `boring-module` generated into each repo with names baked in |
-| Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github\|none`; nothing else |
+| Template switches | `--sample-module` (default on), `--workflows` (default on), `--ci github\|none`; nothing else. `--azure-short-name` is a naming value, not a switch |
 | Module registration | Explicit: each module's `IModule` entry point is listed once in `ModuleCatalog.All`, which the hosts and the AppHost loop over; `boring-module` prints the line to add, and architecture tests fail until it's there ([ADR 0008](../adr/0008-compose-modules-and-jobs-from-explicit-declarations.md), [ADR 0026](../adr/0026-add-modules-with-a-generated-item-template.md)) |
 | Setup scripts | .NET file-based apps under `scripts/` (`bootstrap.cs`, `teardown.cs`, `dev-token.cs`); Azure and Graph SDKs, `gh` for GitHub; idempotent, `--what-if`. Versionless `#:package` through central package management, an isolating `scripts/Directory.Build.props`, one lock file per script, LF and no BOM ([ADR 0027](../adr/0027-write-scripts-as-file-based-apps.md)) |
 | API docs UI | Scalar on Microsoft.AspNetCore.OpenApi (on in dev, off in prod by config). OpenAPI 3.2, one document per API Explorer version group, and the exact dev SPA callback `/scalar/` ([ADR 0018](../adr/0018-generate-versioned-openapi-with-aspnet-core.md)) |

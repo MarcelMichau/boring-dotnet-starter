@@ -24,7 +24,10 @@ internal static class Workflows
             return new WorkflowsBackend(builder.CreateResourceBuilder<IResourceWithConnectionString>(hub.Resource), null);
         }
 
+        var names = profile.AzureNames!;
         var scheduler = builder.AddBicepTemplate(ConnectionName, "Infrastructure/Bicep/workflows.bicep")
+            .WithParameter("schedulerNamePrefix", names.Issue("Microsoft.DurableTask/schedulers", ConnectionName, AzureNames.DurableTaskScheduler).Prefix)
+            .WithParameter("privateEndpointName", names.Issue("Microsoft.Network/privateEndpoints", ConnectionName, AzureNames.PrivateEndpoint, ConnectionName).Prefix)
             .WithParameter("taskHubName", ConnectionName)
             .WithParameter("capacityUnits", profile.DtsCapacityUnits.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .WithParameter("vnetId", network.VirtualNetwork.GetOutput("id"))

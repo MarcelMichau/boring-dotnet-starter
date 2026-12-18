@@ -34,6 +34,18 @@
         { "choice": "none", "description": "No CI/CD files" }
       ]
     },
+    "azureShortName": {
+      "type": "parameter",
+      "datatype": "text",
+      "defaultValue": "",
+      "description": "Short application name used in Azure resource names, such as kv-<name>-prod-a1b2. Up to 11 letters, digits or hyphens; longer values are cut. Defaults to the solution name."
+    },
+    "azureShortNameOrName": {
+      "type": "generated",
+      "generator": "coalesce",
+      "parameters": { "sourceVariableName": "azureShortName", "fallbackVariableName": "name" },
+      "replaces": "azure-short-name"
+    },
     "skipRestore": {
       "type": "parameter",
       "datatype": "bool",

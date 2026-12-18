@@ -4,6 +4,7 @@
     "sampleModule": { "longName": "sample-module", "shortName": "" },
     "workflows": { "longName": "workflows", "shortName": "" },
     "ci": { "longName": "ci", "shortName": "" },
+    "azureShortName": { "longName": "azure-short-name", "shortName": "" },
     "skipRestore": { "longName": "skip-restore", "shortName": "" }
   }
 }
