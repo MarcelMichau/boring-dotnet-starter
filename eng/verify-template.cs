@@ -584,6 +584,7 @@ static class Verify
     static void CheckAzureNames(string root, string environment, string segment, bool workflows)
     {
         const RegexOptions Blocks = RegexOptions.Multiline | RegexOptions.Singleline;
+        const string Declaration = @"^resource \w+ '(?<type>[^@']+)@[^']+' ";
         var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
         var workflowsModule = Regex.Match(main, @"^module \w+ 'workflows/workflows\.bicep' = \{(?<body>.*?)^\}", Blocks).Groups["body"].Value;
         string Parameter(string name) =>
@@ -594,9 +595,9 @@ static class Verify
         foreach (var file in Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories))
         {
             var text = File.ReadAllText(file);
-            var tracked = Regex.Matches(text, @"^resource \w+ '(?<type>[^@']+)@[^']+' (?!existing\b)", RegexOptions.Multiline)
+            var tracked = Regex.Matches(text, Declaration + @"(?!existing\b)", RegexOptions.Multiline)
                 .Count(declaration => GloballyUniqueTypes.Contains(declaration.Groups["type"].Value));
-            var declarations = Regex.Matches(text, @"^resource \w+ '(?<type>[^@']+)@[^']+' = (?:if \([^\r\n]+?\) )?\{(?<body>.*?)^\}", Blocks)
+            var declarations = Regex.Matches(text, Declaration + @"= (?:if \([^\r\n]+?\) )?\{(?<body>.*?)^\}", Blocks)
                 .Select(declaration => (Type: declaration.Groups["type"].Value,
                     Name: Regex.Match(declaration.Groups["body"].Value, @"^  name: (?<name>[^\r\n]+)", RegexOptions.Multiline).Groups["name"].Value))
                 .ToList();

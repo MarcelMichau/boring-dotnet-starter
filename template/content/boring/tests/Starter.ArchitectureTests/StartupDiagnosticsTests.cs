@@ -157,7 +157,7 @@ public sealed class StartupDiagnosticsTests
     }
 
     [TestMethod]
-    public async Task DisposeAll_MultipleFailures_TriesEveryStubOnceAndPreservesStartupError()
+    public async Task DisposeAllAsync_MultipleFailures_TriesEveryStubOnceAndPreservesStartupError()
     {
         List<string> events = [];
         List<IAsyncDisposable> stubs =
