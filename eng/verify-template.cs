@@ -248,7 +248,7 @@ static class Verify
 
         if (Environment.GetEnvironmentVariable("VERIFY_INFRA") == "1")
         {
-            CheckInfrastructure();
+            CheckInfrastructure(item.Switches.Workflows);
             if (item.IsSwitchCombination && item.Switches == new Switches())
             {
                 CheckShortName(Path.Combine(work, $"{name}-short-name"));
@@ -573,41 +573,74 @@ static class Verify
         }
     }
 
-    static void CheckAzureNames(string root, string environment, string segment)
+    const string Scheduler = "Microsoft.DurableTask/schedulers";
+
+    static readonly string[] GloballyUniqueTypes =
+    [
+        "Microsoft.KeyVault/vaults", "Microsoft.ServiceBus/namespaces", "Microsoft.Sql/servers", "Microsoft.AppConfiguration/configurationStores",
+        "Microsoft.Storage/storageAccounts", "Microsoft.ContainerRegistry/registries", Scheduler,
+    ];
+
+    static void CheckAzureNames(string root, string environment, string segment, bool workflows)
     {
-        var templates = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
-        var unique = templates
-            .SelectMany(text => Regex.Matches(text, @"name: '([^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), ([0-9]+)\)\}'"))
-            .Select(match => (Prefix: match.Groups[1].Value, Length: match.Groups[2].Value))
-            .ToList();
         var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
-        var scheduler = Regex.Match(main, "schedulerNamePrefix: '([^']+)'");
-        if (scheduler.Success)
+        var names = new List<(string Type, string Prefix, string Length)>();
+        var declarations = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories)
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"^resource \w+ '(?<type>[^@']+)@[^']+' = \{(?<body>.*?)^\}",
+                RegexOptions.Multiline | RegexOptions.Singleline))
+            .Where(declaration => GloballyUniqueTypes.Contains(declaration.Groups["type"].Value));
+        foreach (var declaration in declarations)
         {
-            unique.Add((scheduler.Groups[1].Value, Regex.Match(main, "schedulerSuffixLength: '([0-9]+)'").Groups[1].Value));
-            if (!main.Contains($"privateEndpointName: 'pep-{segment}-{environment}-workflows'", StringComparison.Ordinal))
+            var type = declaration.Groups["type"].Value;
+            var name = Regex.Match(declaration.Groups["body"].Value, @"^  name: (?<name>[^\r\n]+)", RegexOptions.Multiline).Groups["name"].Value;
+            var suffixed = Regex.Match(name, @"^'(?<prefix>[^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), (?<length>[0-9]+)\)\}'$");
+            if (suffixed.Success)
             {
-                throw new CaseFailure($"--- the scheduler's private endpoint in {root} isn't named pep-{segment}-{environment}-workflows");
+                names.Add((type, suffixed.Groups["prefix"].Value, suffixed.Groups["length"].Value));
+            }
+            else if (type == Scheduler && name == "'${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), int(schedulerSuffixLength))}'")
+            {
+                var prefix = Regex.Match(main, "schedulerNamePrefix: '([^']+)'");
+                var length = Regex.Match(main, "schedulerSuffixLength: '([0-9]+)'");
+                names.Add(prefix.Success && length.Success
+                    ? (type, prefix.Groups[1].Value, length.Groups[1].Value)
+                    : throw new CaseFailure($"--- {root}/main.bicep doesn't pass the scheduler's name prefix and suffix length"));
+            }
+            else
+            {
+                throw new CaseFailure($"--- {type} in {root} isn't named with the resource-group suffix: {name}");
             }
         }
 
+        var expected = GloballyUniqueTypes.Where(type => workflows || type != Scheduler).Order(StringComparer.Ordinal).ToArray();
+        var declared = names.Select(name => name.Type).Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (!declared.SequenceEqual(expected))
+        {
+            throw new CaseFailure($"--- {root} declares the globally unique types {string.Join(", ", declared)}; expected {string.Join(", ", expected)}");
+        }
+
+        if (workflows && !main.Contains($"privateEndpointName: 'pep-{segment}-{environment}-workflows'", StringComparison.Ordinal))
+        {
+            throw new CaseFailure($"--- the scheduler's private endpoint in {root} isn't named pep-{segment}-{environment}-workflows");
+        }
+
         var hyphenless = segment.Replace("-", "", StringComparison.Ordinal);
-        var misnamed = unique
+        var misnamed = names
             .Where(name => !Regex.IsMatch(name.Prefix, $"^[a-z]+(-{Regex.Escape(segment)}-{environment}-|{Regex.Escape(hyphenless)}{environment})$"))
             .Select(name => name.Prefix)
             .ToArray();
-        var lengths = unique.Select(name => name.Length).Distinct().ToArray();
-        if (unique.Count == 0 || misnamed.Length > 0 || lengths.Length != 1)
+        var lengths = names.Select(name => name.Length).Distinct().ToArray();
+        if (misnamed.Length > 0 || lengths.Length != 1)
         {
             throw new CaseFailure($"--- globally unique names in {root} don't share '{segment}' and one suffix length: "
-                + string.Join(", ", unique.Select(name => $"{name.Prefix}+{name.Length}")));
+                + string.Join(", ", names.Select(name => $"{name.Prefix}+{name.Length}")));
         }
 
-        Console.WriteLine($"--- {environment}: {unique.Count} globally unique names use '{segment}' and a {lengths[0]}-character suffix"
-            + (scheduler.Success ? ", the scheduler included" : ""));
+        Console.WriteLine($"--- {environment}: {names.Count} globally unique names use '{segment}' and a {lengths[0]}-character suffix"
+            + (workflows ? ", the scheduler included" : ""));
     }
 
-    static Dictionary<string, string> PublishAndCheck(string segment)
+    static Dictionary<string, string> PublishAndCheck(string segment, bool workflows)
     {
         var client = Directory.Exists("src/Modules/Orders")
             ? new Dictionary<string, string>
@@ -623,7 +656,7 @@ static class Verify
                 Tail(20), environment == "prod" ? client : null);
             CheckSqlOwner($"artifacts/publish/{environment}");
             CheckExternalReferences($"artifacts/publish/{environment}");
-            CheckAzureNames($"artifacts/publish/{environment}", environment, segment);
+            CheckAzureNames($"artifacts/publish/{environment}", environment, segment, workflows);
         }
 
         return client;
@@ -638,12 +671,12 @@ static class Verify
         Environment.CurrentDirectory = Path.Combine(directory, Name);
         CommitGenerated();
         Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
-        PublishAndCheck(ShortNameSegment);
+        PublishAndCheck(ShortNameSegment, workflows: new Switches().Workflows);
     }
 
-    static void CheckInfrastructure()
+    static void CheckInfrastructure(bool workflows)
     {
-        var client = PublishAndCheck(NameSegment);
+        var client = PublishAndCheck(NameSegment, workflows);
         if (client.Count > 0)
         {
             Console.WriteLine(File.ReadAllText("artifacts/publish/prod/main.bicep")
