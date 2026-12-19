@@ -10,6 +10,20 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### `AzureNames` owns the Azure name suffix length
+
+**Breaking** for custom AppHost code that reads `AzureNames.SuffixLength` or `AzureName.HasSuffix`. The constant is
+now private, and `AzureName` carries a `SuffixLength` instead, which is zero for names without a suffix. Azure
+resource names are unchanged.
+
+`workflows.bicep` receives the scheduler's suffix length through a new `schedulerSuffixLength` parameter instead of
+repeating `4`. `AzureNamesTests` in the architecture tests cover the naming rules without starting the AppHost.
+
+**Migration** — update `AzureNames.cs`, `Workflows.cs` and `workflows.bicep` together, keeping your solution's
+namespaces and the value of `AzureNames.ShortName`. In custom code, test `SuffixLength > 0` in place of `HasSuffix`.
+To add the tests, copy `AzureNamesTests.cs`, reference the AppHost from the architecture tests and add an
+`InternalsVisibleTo` entry for them in the AppHost project.
+
 ### Aspire test fixtures share startup and cleanup
 
 **Breaking** for custom test fixtures that call `StartupDiagnostics.StartWithOneRetryAsync` or

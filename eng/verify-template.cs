@@ -42,6 +42,12 @@ static class Verify
 {
     const string Name = "Acme.Shop";
 
+    const string NameSegment = "acme-shop";
+
+    const string ShortName = "contoso-supply-chain";
+
+    const string ShortNameSegment = "contoso-sup";
+
     static readonly string Repository =
         Path.GetFullPath(Path.Combine((string)AppContext.GetData("EntryPointFileDirectoryPath")!, ".."));
 
@@ -182,9 +188,7 @@ static class Verify
         Environment.CurrentDirectory = Path.Combine(directory, Name);
         CheckProvenance(item.Switches.Provenance());
 
-        Shell.Quiet("git", ["init", "-q"]);
-        Shell.Quiet("git", ["add", "-A"]);
-        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "--no-gpg-sign", "-qm", "generated"]);
+        CommitGenerated();
         Console.WriteLine($"--- leftover 'Starter' tokens: {LeftoverTokens(".")}");
         var tracked = Text.Lines(Shell.Capture("git", ["ls-files"]).Output);
         Console.WriteLine($"--- files: {tracked.Length}; workflows files: {tracked.Count(file => file.Contains("Workflows", StringComparison.Ordinal))}");
@@ -245,7 +249,18 @@ static class Verify
         if (Environment.GetEnvironmentVariable("VERIFY_INFRA") == "1")
         {
             CheckInfrastructure();
+            if (item.IsSwitchCombination && item.Switches == new Switches())
+            {
+                CheckShortName(Path.Combine(work, $"{name}-short-name"));
+            }
         }
+    }
+
+    static void CommitGenerated()
+    {
+        Shell.Quiet("git", ["init", "-q"]);
+        Shell.Quiet("git", ["add", "-A"]);
+        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "--no-gpg-sign", "-qm", "generated"]);
     }
 
     static int LeftoverTokens(string root) =>
@@ -558,7 +573,41 @@ static class Verify
         }
     }
 
-    static void CheckInfrastructure()
+    static void CheckAzureNames(string root, string environment, string segment)
+    {
+        var templates = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
+        var unique = templates
+            .SelectMany(text => Regex.Matches(text, @"name: '([^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), ([0-9]+)\)\}'"))
+            .Select(match => (Prefix: match.Groups[1].Value, Length: match.Groups[2].Value))
+            .ToList();
+        var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
+        var scheduler = Regex.Match(main, "schedulerNamePrefix: '([^']+)'");
+        if (scheduler.Success)
+        {
+            unique.Add((scheduler.Groups[1].Value, Regex.Match(main, "schedulerSuffixLength: '([0-9]+)'").Groups[1].Value));
+            if (!main.Contains($"privateEndpointName: 'pep-{segment}-{environment}-workflows'", StringComparison.Ordinal))
+            {
+                throw new CaseFailure($"--- the scheduler's private endpoint in {root} isn't named pep-{segment}-{environment}-workflows");
+            }
+        }
+
+        var hyphenless = segment.Replace("-", "", StringComparison.Ordinal);
+        var misnamed = unique
+            .Where(name => !Regex.IsMatch(name.Prefix, $"^[a-z]+(-{Regex.Escape(segment)}-{environment}-|{Regex.Escape(hyphenless)}{environment})$"))
+            .Select(name => name.Prefix)
+            .ToArray();
+        var lengths = unique.Select(name => name.Length).Distinct().ToArray();
+        if (unique.Count == 0 || misnamed.Length > 0 || lengths.Length != 1)
+        {
+            throw new CaseFailure($"--- globally unique names in {root} don't share '{segment}' and one suffix length: "
+                + string.Join(", ", unique.Select(name => $"{name.Prefix}+{name.Length}")));
+        }
+
+        Console.WriteLine($"--- {environment}: {unique.Count} globally unique names use '{segment}' and a {lengths[0]}-character suffix"
+            + (scheduler.Success ? ", the scheduler included" : ""));
+    }
+
+    static Dictionary<string, string> PublishAndCheck(string segment)
     {
         var client = Directory.Exists("src/Modules/Orders")
             ? new Dictionary<string, string>
@@ -574,8 +623,27 @@ static class Verify
                 Tail(20), environment == "prod" ? client : null);
             CheckSqlOwner($"artifacts/publish/{environment}");
             CheckExternalReferences($"artifacts/publish/{environment}");
+            CheckAzureNames($"artifacts/publish/{environment}", environment, segment);
         }
 
+        return client;
+    }
+
+    static void CheckShortName(string directory)
+    {
+        Console.WriteLine($"--- dotnet new boring -n {Name} --azure-short-name {ShortName}, then aspire publish");
+        Directory.CreateDirectory(directory);
+        Environment.CurrentDirectory = directory;
+        Must("new.log", "dotnet", ["new", "boring", "-n", Name, "--azure-short-name", ShortName], All);
+        Environment.CurrentDirectory = Path.Combine(directory, Name);
+        CommitGenerated();
+        Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
+        PublishAndCheck(ShortNameSegment);
+    }
+
+    static void CheckInfrastructure()
+    {
+        var client = PublishAndCheck(NameSegment);
         if (client.Count > 0)
         {
             Console.WriteLine(File.ReadAllText("artifacts/publish/prod/main.bicep")
