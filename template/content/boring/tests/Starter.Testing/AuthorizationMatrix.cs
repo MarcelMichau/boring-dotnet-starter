@@ -19,57 +19,52 @@ public static class AuthorizationMatrix
         Func<RouteEndpoint, IReadOnlyDictionary<string, string>?>? routeValues = null)
     {
         ArgumentNullException.ThrowIfNull(api);
-
-        var endpoints = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Select(endpoint => (Endpoint: endpoint, Permission: endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>()))
-            .Where(pair => pair.Permission is not null && pair.Endpoint.RoutePattern.RawText!.Contains(routePrefix, StringComparison.Ordinal))
+        ArgumentNullException.ThrowIfNull(routePrefix);
+        var endpoints = ProtectedEndpoints(api)
+            .Where(candidate => candidate.Endpoint.RoutePattern.RawText!.Contains(routePrefix, StringComparison.Ordinal))
             .ToList();
+        return endpoints.Count == 0
+            ? [$"No endpoints with a permission under '{routePrefix}'."]
+            : await RunScenariosAsync(api, endpoints, Scenarios, arrangeAuthorizedCaller, routeValues, cancellationToken);
+    }
 
+    public static Task<IReadOnlyList<string>> RunDenialsAsync(ApiFactory api, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        return RunScenariosAsync(api, ProtectedEndpoints(api), Denials, arrangeAuthorizedCaller: null, routeValues: null, cancellationToken);
+    }
+
+    private sealed record ProtectedEndpoint(RouteEndpoint Endpoint, RequiredPermissionMetadata Permission);
+
+    private static List<ProtectedEndpoint> ProtectedEndpoints(ApiFactory api) =>
+    [
+        .. api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Select(endpoint => endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>() is { } permission
+                ? new ProtectedEndpoint(endpoint, permission)
+                : null)
+            .OfType<ProtectedEndpoint>(),
+    ];
+
+    private static async Task<IReadOnlyList<string>> RunScenariosAsync(
+        ApiFactory api, List<ProtectedEndpoint> endpoints, Func<RequiredPermissionMetadata, IEnumerable<Scenario>> scenarios,
+        Func<TestCaller, CancellationToken, Task<TestCaller>>? arrangeAuthorizedCaller,
+        Func<RouteEndpoint, IReadOnlyDictionary<string, string>?>? routeValues, CancellationToken cancellationToken)
+    {
         var failures = new List<string>();
-        if (endpoints.Count == 0)
-        {
-            failures.Add($"No endpoints with a permission under '{routePrefix}'.");
-            return failures;
-        }
-
         foreach (var (endpoint, permission) in endpoints)
         {
             var method = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single();
             var path = PathFor(endpoint, api.Services, routeValues?.Invoke(endpoint));
 
-            using (var anonymous = api.CreateClient())
+            foreach (var scenario in scenarios(permission))
             {
-                await Expect(anonymous, "no token", allowed: false, HttpStatusCode.Unauthorized);
-            }
-
-            await ExpectCaller(TestCaller.User("Unrelated.Permission"), allowed: false);
-            await ExpectCaller(TestCaller.Service(permission!.Scope), allowed: false);
-            if (permission.UserRole is { } userRole)
-            {
-                await ExpectCaller(TestCaller.User(permission.Scope), allowed: false);
-                await ExpectCaller(TestCaller.User("Unrelated.Permission") with { UserRoles = [userRole] }, allowed: false);
-                await ExpectCaller(TestCaller.User(permission.Scope) with { UserRoles = [userRole] }, allowed: true);
-            }
-            else
-            {
-                await ExpectCaller(TestCaller.User(permission.Scope), allowed: true);
-            }
-
-            await ExpectCaller(TestCaller.Service(permission.AppRole), allowed: !permission.DelegatedOnly);
-
-            async Task ExpectCaller(TestCaller caller, bool allowed)
-            {
-                if (allowed && arrangeAuthorizedCaller is not null)
+                var caller = scenario.Caller;
+                if (scenario.Allowed && arrangeAuthorizedCaller is not null)
                 {
-                    caller = await arrangeAuthorizedCaller(caller, cancellationToken);
+                    caller = await arrangeAuthorizedCaller(caller!, cancellationToken);
                 }
 
-                using var client = api.CreateClient(caller);
-                await Expect(client, caller.ToString(), allowed, HttpStatusCode.Forbidden);
-            }
-
-            async Task Expect(HttpClient client, string caller, bool allowed, HttpStatusCode denial)
-            {
+                using var client = caller is null ? api.CreateClient() : api.CreateClient(caller);
                 using var request = new HttpRequestMessage(new HttpMethod(method), path);
                 if (method is "POST" or "PUT" or "PATCH")
                 {
@@ -77,18 +72,44 @@ public static class AuthorizationMatrix
                 }
 
                 using var response = await client.SendAsync(request, cancellationToken);
-                var ok = allowed
+                var denial = caller is null ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden;
+                var ok = scenario.Allowed
                     ? response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     : response.StatusCode == denial;
                 if (!ok)
                 {
-                    failures.Add($"{method} {path} as {caller}: {(int)response.StatusCode}, expected {(allowed ? "not 401 or 403" : ((int)denial).ToString(CultureInfo.InvariantCulture))}");
+                    var expected = scenario.Allowed ? "not 401 or 403" : ((int)denial).ToString(CultureInfo.InvariantCulture);
+                    failures.Add($"{method} {path} as {caller?.ToString() ?? "no token"}: {(int)response.StatusCode}, expected {expected}");
                 }
             }
         }
 
         return failures;
     }
+
+    private sealed record Scenario(TestCaller? Caller, bool Allowed = false);
+
+    private static IEnumerable<Scenario> Scenarios(RequiredPermissionMetadata permission)
+    {
+        yield return new(Caller: null);
+        yield return new(TestCaller.User("Unrelated.Permission"));
+        yield return new(TestCaller.Service(permission.Scope));
+        if (permission.UserRole is { } userRole)
+        {
+            yield return new(TestCaller.User(permission.Scope));
+            yield return new(TestCaller.User("Unrelated.Permission") with { UserRoles = [userRole] });
+            yield return new(TestCaller.User(permission.Scope) with { UserRoles = [userRole] }, Allowed: true);
+        }
+        else
+        {
+            yield return new(TestCaller.User(permission.Scope), Allowed: true);
+        }
+
+        yield return new(TestCaller.Service(permission.AppRole), Allowed: !permission.DelegatedOnly);
+    }
+
+    private static IEnumerable<Scenario> Denials(RequiredPermissionMetadata permission) =>
+        Scenarios(permission).Where(scenario => !scenario.Allowed);
 
     public static string PathFor(RouteEndpoint endpoint, IServiceProvider services,
         IReadOnlyDictionary<string, string>? samples = null)

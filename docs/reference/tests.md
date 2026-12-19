@@ -57,7 +57,11 @@ public void Cancel_WhenShipped_ReturnsConflict()
 - Happy path: status, body, `Location`, `ETag`.
 - Each union error case → status + ProblemDetails `code`.
 - Validation → 400 with field errors.
-- **Authorization matrix** (data-driven from endpoint metadata): no token → 401; token without the permission → 403; the scope name sent as an app role → 403; correct scope (user) and correct app role (service) → success. Where the endpoint requires a user role: scope without the role → 403, role without the scope → 403, scope and role → success. A delegated-only endpoint expects the service caller to be refused (403). An optional `arrangeAuthorizedCaller` hook prepares each caller expected to succeed (extra claims, seeded rows such as a registered user). Route values come from `AuthorizationMatrix.PathFor`, which gives each parameter the first sample value its route constraints accept (a GUID, a number, `true`, a date, a word), so `{id:int}` routes reach authorization instead of answering 404.
+- **Authorization matrix** checks denied and authorized callers against endpoint metadata. Module tests call `AuthorizationMatrix.RunAsync` with a route prefix. The test fails if no endpoint with a declared permission matches.
+  - A request without a token must return 401. An unrelated scope or a scope sent as an app role must return 403. If a user role is required, the scope alone and the role with an unrelated scope must each return 403. A delegated-only endpoint must also return 403 for the matching app role.
+  - A user with the required scope and any required role, or a service with the matching app role on an endpoint that accepts services, must get a response other than 401 or 403. The happy-path test checks the actual success status. The optional `arrangeAuthorizedCaller` hook can add claims or seed data for these callers.
+  - The architecture test sets a permissive default policy and calls `AuthorizationMatrix.RunDenialsAsync` for every endpoint with a declared permission. It runs the same denial cases, skips authorized callers and accepts an empty catalog.
+  - Both checks use `AuthorizationMatrix.PathFor` to pick route values that satisfy constraints, so a route such as `{id:int}` reaches authorization. Module tests can override shared samples with `routeValues`.
 - Idempotency: replay returns the same response with `Idempotency-Replayed`; reused key with different body → 422.
 - Concurrency: missing `If-Match` → 428; stale ETag → 412.
 - Feature-gated endpoints: 404 when the flag is off; an undefined flag evaluates to off.

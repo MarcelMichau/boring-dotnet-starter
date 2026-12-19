@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Authorization tests share denial cases
+
+The permissive-default architecture test now checks that a user with the required role and an unrelated scope gets
+403. To adopt this check, update `AuthorizationMatrix.cs` and `AuthorizationPolicyTests.cs` together, keeping your
+solution's namespaces. Existing module tests and production authorization policies are unchanged.
+
 ### Azure resources use Cloud Adoption Framework names
 
 The AppHost names Azure resources `{abbreviation}-{app}-{env}[-{component}]` instead of Aspire's
