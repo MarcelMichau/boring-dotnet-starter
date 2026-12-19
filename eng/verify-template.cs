@@ -583,32 +583,48 @@ static class Verify
 
     static void CheckAzureNames(string root, string environment, string segment, bool workflows)
     {
+        const RegexOptions Blocks = RegexOptions.Multiline | RegexOptions.Singleline;
         var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
+        var workflowsModule = Regex.Match(main, @"^module \w+ 'workflows/workflows\.bicep' = \{(?<body>.*?)^\}", Blocks).Groups["body"].Value;
+        string Parameter(string name) =>
+            Regex.Match(workflowsModule, $@"^\s+{name}: '(?<value>[^']*)'\r?$", RegexOptions.Multiline).Groups["value"].Value;
+
         var names = new List<(string Type, string Prefix, string Length)>();
-        var declarations = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories)
-            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"^resource \w+ '(?<type>[^@']+)@[^']+' = \{(?<body>.*?)^\}",
-                RegexOptions.Multiline | RegexOptions.Singleline))
-            .Where(declaration => GloballyUniqueTypes.Contains(declaration.Groups["type"].Value));
-        foreach (var declaration in declarations)
+        var schedulerEndpoint = false;
+        foreach (var file in Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories))
         {
-            var type = declaration.Groups["type"].Value;
-            var name = Regex.Match(declaration.Groups["body"].Value, @"^  name: (?<name>[^\r\n]+)", RegexOptions.Multiline).Groups["name"].Value;
-            var suffixed = Regex.Match(name, @"^'(?<prefix>[^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), (?<length>[0-9]+)\)\}'$");
-            if (suffixed.Success)
+            var text = File.ReadAllText(file);
+            var tracked = Regex.Matches(text, @"^resource \w+ '(?<type>[^@']+)@[^']+' (?!existing\b)", RegexOptions.Multiline)
+                .Count(declaration => GloballyUniqueTypes.Contains(declaration.Groups["type"].Value));
+            var declarations = Regex.Matches(text, @"^resource \w+ '(?<type>[^@']+)@[^']+' = (?:if \([^\r\n]+?\) )?\{(?<body>.*?)^\}", Blocks)
+                .Select(declaration => (Type: declaration.Groups["type"].Value,
+                    Name: Regex.Match(declaration.Groups["body"].Value, @"^  name: (?<name>[^\r\n]+)", RegexOptions.Multiline).Groups["name"].Value))
+                .ToList();
+            var unique = declarations.Where(declaration => GloballyUniqueTypes.Contains(declaration.Type)).ToList();
+            if (unique.Count != tracked)
             {
-                names.Add((type, suffixed.Groups["prefix"].Value, suffixed.Groups["length"].Value));
+                throw new CaseFailure($"--- {file} declares a globally unique resource in a form the naming check can't read");
             }
-            else if (type == Scheduler && name == "'${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), int(schedulerSuffixLength))}'")
+
+            foreach (var (type, name) in unique)
             {
-                var prefix = Regex.Match(main, "schedulerNamePrefix: '([^']+)'");
-                var length = Regex.Match(main, "schedulerSuffixLength: '([0-9]+)'");
-                names.Add(prefix.Success && length.Success
-                    ? (type, prefix.Groups[1].Value, length.Groups[1].Value)
-                    : throw new CaseFailure($"--- {root}/main.bicep doesn't pass the scheduler's name prefix and suffix length"));
-            }
-            else
-            {
-                throw new CaseFailure($"--- {type} in {root} isn't named with the resource-group suffix: {name}");
+                var suffixed = Regex.Match(name, @"^'(?<prefix>[^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), (?<length>[0-9]+)\)\}'$");
+                if (suffixed.Success)
+                {
+                    names.Add((type, suffixed.Groups["prefix"].Value, suffixed.Groups["length"].Value));
+                }
+                else if (type == Scheduler && name == "'${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), int(schedulerSuffixLength))}'")
+                {
+                    var (prefix, length) = (Parameter("schedulerNamePrefix"), Parameter("schedulerSuffixLength"));
+                    names.Add(prefix.Length > 0 && length.Length > 0
+                        ? (type, prefix, length)
+                        : throw new CaseFailure($"--- {root}/main.bicep doesn't pass the scheduler's name prefix and suffix length to workflows.bicep"));
+                    schedulerEndpoint = declarations.Contains(("Microsoft.Network/privateEndpoints", "privateEndpointName"));
+                }
+                else
+                {
+                    throw new CaseFailure($"--- {type} in {file} isn't named with the resource-group suffix: {name}");
+                }
             }
         }
 
@@ -619,9 +635,9 @@ static class Verify
             throw new CaseFailure($"--- {root} declares the globally unique types {string.Join(", ", declared)}; expected {string.Join(", ", expected)}");
         }
 
-        if (workflows && !main.Contains($"privateEndpointName: 'pep-{segment}-{environment}-workflows'", StringComparison.Ordinal))
+        if (workflows && (!schedulerEndpoint || Parameter("privateEndpointName") != $"pep-{segment}-{environment}-workflows"))
         {
-            throw new CaseFailure($"--- the scheduler's private endpoint in {root} isn't named pep-{segment}-{environment}-workflows");
+            throw new CaseFailure($"--- {root} doesn't declare the scheduler's private endpoint as pep-{segment}-{environment}-workflows");
         }
 
         var hyphenless = segment.Replace("-", "", StringComparison.Ordinal);
@@ -630,14 +646,14 @@ static class Verify
             .Select(name => name.Prefix)
             .ToArray();
         var lengths = names.Select(name => name.Length).Distinct().ToArray();
-        if (misnamed.Length > 0 || lengths.Length != 1)
+        if (misnamed.Length > 0 || lengths is not [var only] || !int.TryParse(only, out var suffix) || suffix < 1)
         {
-            throw new CaseFailure($"--- globally unique names in {root} don't share '{segment}' and one suffix length: "
+            throw new CaseFailure($"--- globally unique names in {root} don't share '{segment}' and one non-zero suffix length: "
                 + string.Join(", ", names.Select(name => $"{name.Prefix}+{name.Length}")));
         }
 
-        Console.WriteLine($"--- {environment}: {names.Count} globally unique names use '{segment}' and a {lengths[0]}-character suffix"
-            + (workflows ? ", the scheduler included" : ""));
+        Console.WriteLine($"--- {environment}: {names.Count} globally unique names use '{segment}' and a {suffix}-character suffix"
+            + (workflows ? ", the scheduler and its private endpoint included" : ""));
     }
 
     static Dictionary<string, string> PublishAndCheck(string segment, bool workflows)
