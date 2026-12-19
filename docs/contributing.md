@@ -37,15 +37,18 @@ To try the packaged template by hand, install it into a custom hive: `dotnet new
 
 Run these before committing.
 
-**Generated solutions: `dotnet eng/verify-template.cs -- [case ...]`.** It packs and installs the template, then creates one solution per case: the defaults (`default`), each switch turned off on its own (`no-sample`, `no-workflows`, `no-ci`), all of them off (`minimal`) and `skip-restore`, plus the three module cases below. It doesn't run every combination of switches ([Known gaps](known-gaps.md)). Each must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+**Generated solutions.** Run `dotnet eng/verify-template.cs` for every case or pass names in the order you want, as in `dotnet eng/verify-template.cs -- default minimal`. The verifier packs and installs the template, then creates one solution per case. Each must build with warnings as errors and pass its tests, and its scripts must build and run `--what-if`.
+
+- Eight cases cover every combination of the sample module, workflows and GitHub CI. Use `default` for all three, `no-sample`, `no-workflows` or `no-ci` to omit one, `no-sample-no-workflows`, `no-sample-no-ci` or `no-workflows-no-ci` to omit two, and `minimal` to omit all three.
+- The `skip-restore` case checks the default template with `--skip-restore`.
 - The `modules`, `orders-modules` and `inventory` cases also add modules with the generated `boring-module` template and apply the printed catalog line the way a person would. They then run everything again and check that a missing catalog line fails the architecture tests.
 - The `modules` case removes an unapplied example migration with EF 11, checks the snapshot and tests a replacement table against fresh SQL.
 - The `orders-modules` case adds an HTTP lookup, secret validation, a cached job and loopback system tests. Infrastructure checks verify the actual callers and vault grants. It also adds a Billing subscription and handler for `OrderPlacedV1` using the Orders Contracts project. Its system test checks delivery through the Service Bus emulator and verifies that replay creates only one Billing item.
 - Run `dotnet eng/verify-template.cs -- inventory` to check the [Inventory tutorial](tutorials/inventory.md). It applies the C# blocks from the lessons to a fresh default solution, generates the migration and runs the tests, including duplicate delivery through the emulator. Keep the edits in [InventoryTutorial.cs](../eng/shared/InventoryTutorial.cs) aligned with the instructions between code blocks. Documentation CI runs this check separately from the static site build.
-- It works in `~/.cache/boring-verify`, or `VERIFY_DIR` if set (outside the repository, on disk rather than a tmpfs). Each run deletes that folder first, so only the latest run stays on disk; a full run takes about 14 GB. Keep using the default rather than a fresh folder per run.
+- The verifier works in `~/.cache/boring-verify`, or `VERIFY_DIR` if set. Use a dedicated folder on disk outside the repository. Each run replaces the previous contents. Allow about 20 GB for a full run.
 - `VERIFY_INFRA=1` adds `aspire publish` for dev and prod, PSRule for Azure, and actionlint. These need pwsh with the PSRule modules, and actionlint or Docker.
 - Run verification on its own. A verification build and a test build running at the same time have deadlocked MSBuild and the compiler server.
-- Template CI runs one case per job.
+- Template CI runs every case except `inventory`, one per job, with `VERIFY_INFRA=1`. Its discovery step uses `dotnet eng/verify-template.cs -- --matrix-output "$GITHUB_OUTPUT"` to append the matrix to the GitHub Actions output file. This option takes no case names and leaves the verification directory untouched.
 
 **Snapshots.** From `template/tests`, run `dotnet test --project Boring.Templates.Tests` using that folder's test runner configuration. It compares the generated file tree, and the contents of the files the switches shape, with `Snapshots/`. Contents are kept only for switch-shaped files; the tree catches added and missing files, and verification checks the rest builds and passes. When a change is intended, rerun with `UPDATE_SNAPSHOTS=1` and review the diff.
 

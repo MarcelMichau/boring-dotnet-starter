@@ -1,5 +1,6 @@
 <Project Sdk="MSTest.Sdk">
   <ItemGroup>
+    <Compile Include="../../../eng/shared/VerificationCases.cs" Link="VerificationCases.cs" />
     <Compile Remove="Snapshots/**" />
     <None Remove="Snapshots/**" />
   </ItemGroup>
