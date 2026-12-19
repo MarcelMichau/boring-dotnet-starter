@@ -95,6 +95,8 @@ Every declared external HTTP service must have a loopback handler in `AppFixture
 
 `StartupDiagnostics.StartAsync` gives each attempt six minutes for `SqlServerFixture` or ten minutes for `AppFixture`. The timeout covers building the AppHost, starting it and waiting for readiness. SQL must be healthy and supply a connection string. System tests wait for a healthy API and a running Worker.
 
-If the build fails, the fixture stops there. After a successful build, a startup or readiness failure, including an attempt timeout, allows one retry with a fresh AppHost. For example, SQL can report healthy just before the database connection is ready. The fixture collects diagnostics while the app is still running, then disposes the app and everything in `attemptResources`, where `AppFixture` keeps its loopback stubs. Caller cancellation or a disposal failure prevents a retry.
+A fixture that creates other disposables in `build`, as `AppFixture` does with its loopback stubs, adds them to `attemptResources`, a mutable collection it passes in. A failed attempt disposes them; after a successful start, the fixture owns them.
+
+If the build fails, the fixture disposes `attemptResources` and stops there. After a successful build, a startup or readiness failure, including an attempt timeout, allows one retry with a fresh AppHost. For example, SQL can report healthy just before the database connection is ready. The fixture collects diagnostics while the app is still running, then disposes the app and `attemptResources`. Caller cancellation or a disposal failure prevents a retry.
 
 If startup ultimately fails, read the `StartupFailedException` summary first. It lists the attempts and any diagnostic or cleanup failures before the resource states and the last 40 log lines per resource. The inner exception identifies the final startup error. If log collection fails, cleanup still runs.

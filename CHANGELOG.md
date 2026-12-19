@@ -37,7 +37,8 @@ solution's namespaces, stub handlers and AppHost configuration.
 For a custom fixture, call `StartupDiagnostics.StartAsync(what, attemptTimeout, build, ready, cancellationToken)`.
 Move construction into `build`, which receives the attempt token and returns a fresh, unstarted AppHost.
 Move readiness checks into `ready`, which receives the running app and the same token and returns the fixture.
-Pass anything else `build` creates for an attempt, such as stubs, as `attemptResources`.
+Add anything else `build` creates for an attempt, such as stubs, to a mutable `attemptResources` collection: a failed
+start disposes it, and after a successful start the fixture disposes it at cleanup.
 Remove the old retry, diagnostics and failed-start disposal logic. The fixture still disposes a successful app
 at assembly cleanup. See [fixture startup](docs/reference/tests.md#fixture-startup).
 

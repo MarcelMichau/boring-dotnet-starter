@@ -30,6 +30,34 @@ public sealed class StartupDiagnosticsTests
     }
 
     [TestMethod]
+    public async Task RunAsync_BuildFailsAfterAddingAResource_DisposesItAndPropagates()
+    {
+        var fixture = new Fixture { BuildError = new InvalidOperationException("build") };
+        fixture.Resources.Add(new App(fixture.Events, null));
+        var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => fixture.RunAsync(TestContext.CancellationToken));
+
+        Assert.AreSame(fixture.BuildError, error);
+        Assert.AreEqual("build dispose", string.Join(" ", fixture.Events));
+        Assert.IsEmpty(fixture.Resources);
+    }
+
+    [TestMethod]
+    public async Task StartAsync_ReadOnlyAttemptResources_ThrowsBeforeBuilding()
+    {
+        var built = false;
+        var error = await Assert.ThrowsExactlyAsync<ArgumentException>(() => StartupDiagnostics.StartAsync<int>("Probe", TimeSpan.FromMinutes(1),
+            _ =>
+            {
+                built = true;
+                throw new InvalidOperationException("build");
+            },
+            (_, _) => Task.FromResult(0), TestContext.CancellationToken, Array.Empty<IAsyncDisposable>()));
+
+        Assert.AreEqual("attemptResources", error.ParamName);
+        Assert.IsFalse(built);
+    }
+
+    [TestMethod]
     public async Task RunAsync_SecondBuildFails_ReportsBothAttemptsAndKeepsTheBuildError()
     {
         var fixture = new Fixture { SecondBuildError = new InvalidOperationException("rebuild") };

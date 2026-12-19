@@ -20,16 +20,8 @@ public static partial class AppFixture
     public static async Task StartAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        try
-        {
-            s_app = await StartupDiagnostics.StartAsync("The AppHost", TimeSpan.FromMinutes(10),
-                BuildAsync, WaitForHostsAsync, context.CancellationToken, s_resources);
-        }
-        catch (Exception error)
-        {
-            await StartupDiagnostics.DisposeAllAsync(s_resources, error);
-            throw;
-        }
+        s_app = await StartupDiagnostics.StartAsync("The AppHost", TimeSpan.FromMinutes(10),
+            BuildAsync, WaitForHostsAsync, context.CancellationToken, s_resources);
     }
 
     private static async Task<DistributedApplication> BuildAsync(CancellationToken cancellationToken)

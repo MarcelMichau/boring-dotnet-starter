@@ -17,6 +17,11 @@ public static class StartupDiagnostics
     {
         ArgumentNullException.ThrowIfNull(build);
         ArgumentNullException.ThrowIfNull(ready);
+        if (attemptResources is { IsReadOnly: true })
+        {
+            throw new ArgumentException("Pass a collection that build can add to and a failed attempt can clear.", nameof(attemptResources));
+        }
+
         return RunAsync(what, attemptTimeout, build, async (app, ct) =>
         {
             await app.StartAsync(ct);
@@ -41,10 +46,18 @@ public static class StartupDiagnostics
             {
                 app = await build(timeout.Token);
             }
-            catch (Exception error) when (attempt > 1 && !cancellationToken.IsCancellationRequested)
+            catch (Exception error)
             {
+                if (attempt == 1 || cancellationToken.IsCancellationRequested)
+                {
+                    await DisposeAllAsync(attemptResources, error);
+                    throw;
+                }
+
                 AppendError(summary, $"Attempt {attempt} build", error);
-                throw new StartupFailedException(summary.Append(logs).ToString(), error);
+                var failure = new StartupFailedException(summary.Append(logs).ToString(), error);
+                await DisposeAllAsync(attemptResources, failure);
+                throw failure;
             }
 
             try
@@ -71,16 +84,19 @@ public static class StartupDiagnostics
                 }
 
                 var disposed = false;
+                List<IAsyncDisposable> owned = [app, .. attemptResources];
                 try
                 {
-                    List<IAsyncDisposable> owned = [app, .. attemptResources];
-                    attemptResources.Clear();
                     await DisposeAllAsync(owned);
                     disposed = true;
                 }
                 catch (Exception disposalError)
                 {
                     AppendError(summary, "Disposal", disposalError);
+                }
+                finally
+                {
+                    attemptResources.Clear();
                 }
 
                 if (cancelled)
