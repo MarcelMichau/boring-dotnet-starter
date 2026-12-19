@@ -25,8 +25,10 @@ internal static class Workflows
         }
 
         var names = profile.AzureNames!;
+        var schedulerName = names.Issue("Microsoft.DurableTask/schedulers", ConnectionName, AzureNames.DurableTaskScheduler);
         var scheduler = builder.AddBicepTemplate(ConnectionName, "Infrastructure/Bicep/workflows.bicep")
-            .WithParameter("schedulerNamePrefix", names.Issue("Microsoft.DurableTask/schedulers", ConnectionName, AzureNames.DurableTaskScheduler).Prefix)
+            .WithParameter("schedulerNamePrefix", schedulerName.Prefix)
+            .WithParameter("schedulerSuffixLength", schedulerName.SuffixLength.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .WithParameter("privateEndpointName", names.Issue("Microsoft.Network/privateEndpoints", ConnectionName, AzureNames.PrivateEndpoint, ConnectionName).Prefix)
             .WithParameter("taskHubName", ConnectionName)
             .WithParameter("capacityUnits", profile.DtsCapacityUnits.ToString(System.Globalization.CultureInfo.InvariantCulture))

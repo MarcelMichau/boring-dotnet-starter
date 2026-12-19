@@ -20,34 +20,21 @@ public sealed class SqlServerFixture : IAsyncDisposable
     public IReadOnlyDictionary<string, string?> Settings => new Dictionary<string, string?> { [$"ConnectionStrings:{DatabaseName}"] = ConnectionString };
 
     public static Task<SqlServerFixture> StartAsync<TAppHost>(CancellationToken cancellationToken) where TAppHost : class =>
-        StartupDiagnostics.StartWithOneRetryAsync("The SQL Server test container", _ => StartOnceAsync<TAppHost>(cancellationToken));
+        StartupDiagnostics.StartAsync("The SQL Server test container", TimeSpan.FromMinutes(6),
+            BuildAsync<TAppHost>, WaitForSqlAsync, cancellationToken);
 
-    private static async Task<SqlServerFixture> StartOnceAsync<TAppHost>(CancellationToken cancellationToken) where TAppHost : class
+    private static async Task<DistributedApplication> BuildAsync<TAppHost>(CancellationToken cancellationToken) where TAppHost : class
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(6));   // first run pulls the SQL Server image
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<TAppHost>(cancellationToken);
+        return await builder.BuildAsync(cancellationToken);
+    }
 
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<TAppHost>(timeout.Token);
-        var app = await builder.BuildAsync(timeout.Token);
-        try
-        {
-            await app.StartAsync(timeout.Token);
-            await app.ResourceNotifications.WaitForResourceHealthyAsync(DatabaseName, timeout.Token);
-            var connectionString = await app.GetConnectionStringAsync(DatabaseName, timeout.Token)
-                ?? throw new InvalidOperationException($"The {DatabaseName} database has no connection string.");
-            return new SqlServerFixture(app, connectionString);
-        }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-        {
-            var failure = await StartupDiagnostics.DescribeAsync(app, "The SQL Server test container", error);
-            await app.DisposeAsync();
-            throw failure;
-        }
-        catch
-        {
-            await app.DisposeAsync();
-            throw;
-        }
+    private static async Task<SqlServerFixture> WaitForSqlAsync(DistributedApplication app, CancellationToken cancellationToken)
+    {
+        await app.ResourceNotifications.WaitForResourceHealthyAsync(DatabaseName, cancellationToken);
+        var connectionString = await app.GetConnectionStringAsync(DatabaseName, cancellationToken)
+            ?? throw new InvalidOperationException($"The {DatabaseName} database has no connection string.");
+        return new SqlServerFixture(app, connectionString);
     }
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();

@@ -92,5 +92,5 @@ These defaults apply unless the generated solution overrides them.
 - Container images from SDK container publishing on Ubuntu 26.04 (`resolute-chiseled-extra`), non-root.
 - CodeQL for C# on PRs, on `main` and weekly, with results in code scanning; not merge-blocking (`--ci github`).
 - Code coverage reported on PRs, not gated.
-- The template is tested with its defaults, each switch off and all switches off, plus Microsoft TemplateVerifier snapshots, with an in-repo directory verifier (MSTest `Assert`). Verify is pinned at 28.12.0 (MIT), because Verify 33 and later are under a maintenance-fee EULA.
+- The template is tested with all eight switch combinations. Microsoft TemplateVerifier snapshots cover the same combinations with an in-repo directory verifier (MSTest `Assert`). Verify is pinned at 28.12.0 (MIT), because Verify 33 and later are under a maintenance-fee EULA.
 - Template provenance: every generated repository records `.boring.json`, and every added module records `.boring-module.json`. Shipped migrations are never edited; a building-block schema change is a new migration plus a recipe in `CHANGELOG.md`.

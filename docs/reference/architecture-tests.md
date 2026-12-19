@@ -39,7 +39,7 @@ Configuration, flags, audit, telemetry, registration:
 22. Settings: a key is a host setting or a shared setting, never both; shared-settings overlays are named after an app environment; `Runtime:` keys appear only in `appsettings.Development.json` and `appsettings.Testing.json`; runtime options are registered with `AddRuntimeOptions` and read only through `IRuntimeOptions<T>`.
 23. Every declared external service has a valid HTTPS origin in the AppHost's `appsettings.json` and valid job references.
 
-The same project also runs the health-endpoint, authorization-policy, authentication-hook and route-sample checks, and the Dev and Prod startup tests (layer 6).
+The same project also runs the health-endpoint, authorization-policy, authentication-hook and route-sample checks, the [fixture startup](tests.md#fixture-startup) failure tests, the [Azure resource naming](../adr/0030-name-azure-resources-with-caf-abbreviations.md) tests and the Dev and Prod startup tests (layer 6). It references the AppHost to test `AzureNames` directly, without starting it.
 
 Two layout rules are reviewed rather than tested: each module's DbContext uses its own schema with no cross-schema foreign keys or queries, and building blocks hold no business concepts.
 

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ArchitectureLayer>ModuleCatalog</ArchitectureLayer>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" />
+  </ItemGroup>
+</Project>

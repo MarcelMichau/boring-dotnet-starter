@@ -3,24 +3,37 @@
 #:include shared/Shell.cs
 #:include shared/Files.cs
 #:include shared/InventoryTutorial.cs
+#:include shared/VerificationCases.cs
 
 using System.CommandLine;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
+var names = VerificationCases.All.Select(c => c.Name).ToArray();
 var cases = new Argument<string[]>("case")
 {
-    Description = $"Cases to verify. Default: all of them ({string.Join(", ", Verify.Cases.Keys)}).",
+    Description = $"Cases to verify. Default: all of them ({string.Join(", ", names)}).",
     Arity = ArgumentArity.ZeroOrMore,
 };
-cases.AcceptOnlyFromAmong([.. Verify.Cases.Keys]);
+cases.AcceptOnlyFromAmong(names);
+var matrixOutput = new Option<FileInfo?>("--matrix-output")
+{
+    Description = "Append the Template CI matrix to a GitHub Actions output file without running verification.",
+};
 var command = new RootCommand("""
     Packs, installs and instantiates the boring template for each case, then builds it with warnings as errors, tests it
     and runs its scripts with --what-if. Works in VERIFY_DIR (default ~/.cache/boring-verify), replacing the last run.
     VERIFY_INFRA=1 adds aspire publish, container images, PSRule and actionlint.
-    """) { cases };
-command.SetAction(parse => Verify.Run(parse.GetValue(cases) is { Length: > 0 } selected ? selected : [.. Verify.Cases.Keys]));
+    """) { cases, matrixOutput };
+command.Validators.Add(result =>
+{
+    if (result.GetValue(matrixOutput) is not null && result.GetValue(cases) is { Length: > 0 })
+    {
+        result.AddError("--matrix-output cannot be combined with case names.");
+    }
+});
+command.SetAction(parse => Verify.Run(parse.GetValue(cases) ?? [], parse.GetValue(matrixOutput)));
 return command.Parse(args).Invoke();
 
 sealed class CaseFailure(string message) : Exception(message);
@@ -29,25 +42,11 @@ static class Verify
 {
     const string Name = "Acme.Shop";
 
-    public static readonly Dictionary<string, string[]> Cases = new()
-    {
-        ["default"] = [],
-        ["no-sample"] = ["--sample-module", "false"],
-        ["no-workflows"] = ["--workflows", "false"],
-        ["no-ci"] = ["--ci", "none"],
-        ["minimal"] = ["--sample-module", "false", "--workflows", "false", "--ci", "none"],
-        ["skip-restore"] = ["--skip-restore"],
-        ["modules"] = ["--sample-module", "false"],
-        ["orders-modules"] = ["--workflows", "false"],
-        ["inventory"] = [],
-    };
+    const string NameSegment = "acme-shop";
 
-    static readonly Dictionary<string, string[]> AddedModules = new()
-    {
-        ["modules"] = ["Billing:example", "Inventory"],
-        ["orders-modules"] = ["Billing:example"],
-        ["inventory"] = ["Inventory"],
-    };
+    const string ShortName = "contoso-supply-chain";
+
+    const string ShortNameSegment = "contoso-sup";
 
     static readonly string Repository =
         Path.GetFullPath(Path.Combine((string)AppContext.GetData("EntryPointFileDirectoryPath")!, ".."));
@@ -55,8 +54,30 @@ static class Verify
     static string work = "";
     static string version = "";
 
-    public static int Run(string[] selected)
+    public static int Run(string[] selected, FileInfo? matrixOutput)
     {
+        var cases = VerificationCases.All;
+        try
+        {
+            VerificationCases.Validate(cases, Path.Combine(Repository, "template", "tests", "Boring.Templates.Tests", "Snapshots"));
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"Invalid verification catalog: {error.Message}");
+            return 1;
+        }
+
+        if (matrixOutput is not null)
+        {
+            File.AppendAllText(matrixOutput.FullName, $"matrix={VerificationCases.Matrix()}{Environment.NewLine}");
+            return 0;
+        }
+
+        if (selected.Length > 0)
+        {
+            cases = selected.Select(name => VerificationCases.All.Single(c => c.Name == name)).ToArray();
+        }
+
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         work = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.GetEnvironmentVariable("VERIFY_DIR")
             ?? Path.Combine(Environment.GetEnvironmentVariable("XDG_CACHE_HOME") ?? Path.Combine(home, ".cache"), "boring-verify")));
@@ -107,16 +128,16 @@ static class Verify
         }
 
         var failed = new List<string>();
-        foreach (var name in selected)
+        foreach (var item in cases)
         {
             try
             {
-                RunCase(name, Cases[name]);
+                RunCase(item);
             }
             catch (CaseFailure failure)
             {
                 Console.WriteLine(failure.Message);
-                failed.Add(name);
+                failed.Add(item.Name);
             }
         }
 
@@ -124,7 +145,7 @@ static class Verify
         Console.WriteLine("=== uninstall");
         Environment.CurrentDirectory = Repository;
         Text.Print(Text.Grep(Shell.Capture("dotnet", ["new", "uninstall", "Boring.Templates"]).Output, "Success|error"));
-        Console.WriteLine(failed.Count == 0 ? $"ALL CASES PASSED ({string.Join(' ', selected)})" : $"FAILED CASES: {string.Join(' ', failed)}");
+        Console.WriteLine(failed.Count == 0 ? $"ALL CASES PASSED ({string.Join(' ', cases.Select(c => c.Name))})" : $"FAILED CASES: {string.Join(' ', failed)}");
         return failed.Count == 0 ? 0 : 1;
     }
 
@@ -146,16 +167,18 @@ static class Verify
     static string Summary(IEnumerable<string> lines) =>
         string.Join(' ', lines.Select(line => Regex.Replace(line, " +", " ")));
 
-    static void RunCase(string name, string[] options)
+    static void RunCase(VerificationCase item)
     {
-        var modules = AddedModules.GetValueOrDefault(name) ?? [];
+        var name = item.Name;
+        var options = item.Arguments();
+        var modules = item.Modules;
         var directory = Path.Combine(work, name);
         Console.WriteLine();
         Console.WriteLine($"=== case '{name}': dotnet new boring -n {Name} {string.Join(' ', options)}"
-            + (modules.Length > 0 ? $", then boring-module {string.Join(' ', modules)}" : ""));
+            + (modules.Length > 0 ? $", then boring-module {string.Join(' ', modules.Select(m => m.Name))}" : ""));
         Directory.CreateDirectory(directory);
         Environment.CurrentDirectory = directory;
-        if (name == "default")
+        if (item.Setup == Setup.CheckRevisions)
         {
             CheckRejectedRevisions();
         }
@@ -163,21 +186,19 @@ static class Verify
         var created = Must("new.log", "dotnet", ["new", "boring", "-n", Name, .. options], All);
         Text.Print(Text.Grep(created, "created successfully|Restore succeeded|Post action"));
         Environment.CurrentDirectory = Path.Combine(directory, Name);
-        CheckProvenance(options);
+        CheckProvenance(item.Switches.Provenance());
 
-        Shell.Quiet("git", ["init", "-q"]);
-        Shell.Quiet("git", ["add", "-A"]);
-        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "--no-gpg-sign", "-qm", "generated"]);
+        CommitGenerated();
         Console.WriteLine($"--- leftover 'Starter' tokens: {LeftoverTokens(".")}");
         var tracked = Text.Lines(Shell.Capture("git", ["ls-files"]).Output);
         Console.WriteLine($"--- files: {tracked.Length}; workflows files: {tracked.Count(file => file.Contains("Workflows", StringComparison.Ordinal))}");
 
         if (modules.Length > 0)
         {
-            AddModules(name, modules);
+            AddModules(item);
         }
 
-        if (name == "modules")
+        if (item.Setup == Setup.ReplaceExample)
         {
             ReplaceUnappliedExample();
         }
@@ -194,7 +215,7 @@ static class Verify
 
         if (modules.Length > 0)
         {
-            CheckMissingRegistration(modules[0].Split(':')[0]);
+            CheckMissingRegistration(modules[0].Name);
         }
 
         foreach (var script in Directory.GetFiles("scripts", "*.cs").Order(StringComparer.Ordinal))
@@ -227,8 +248,19 @@ static class Verify
 
         if (Environment.GetEnvironmentVariable("VERIFY_INFRA") == "1")
         {
-            CheckInfrastructure();
+            CheckInfrastructure(item.Switches.Workflows);
+            if (item.IsSwitchCombination && item.Switches == new Switches())
+            {
+                CheckShortName(Path.Combine(work, $"{name}-short-name"));
+            }
         }
+    }
+
+    static void CommitGenerated()
+    {
+        Shell.Quiet("git", ["init", "-q"]);
+        Shell.Quiet("git", ["add", "-A"]);
+        Shell.Quiet("git", ["-c", "user.name=verify", "-c", "user.email=verify@example.invalid", "commit", "--no-gpg-sign", "-qm", "generated"]);
     }
 
     static int LeftoverTokens(string root) =>
@@ -280,16 +312,8 @@ static class Verify
         return commit[..7];
     }
 
-    static void CheckProvenance(string[] options)
+    static void CheckProvenance(JsonObject switches)
     {
-        string Option(string name, string fallback) =>
-            Array.IndexOf(options, name) is var index and >= 0 ? options[index + 1] : fallback;
-        var switches = new JsonObject
-        {
-            ["sampleModule"] = Option("--sample-module", "true") == "true",
-            ["workflows"] = Option("--workflows", "true") == "true",
-            ["ci"] = Option("--ci", "github"),
-        };
         var commit = CheckRecord(".boring.json", new JsonObject
         {
             ["package"] = "Boring.Templates", ["template"] = "boring", ["version"] = version, ["name"] = Name, ["switches"] = switches.DeepClone(),
@@ -297,15 +321,13 @@ static class Verify
         Console.WriteLine($"--- .boring.json: {version} at {commit}, switches {switches.ToJsonString()}");
     }
 
-    static void AddModules(string caseName, string[] modules)
+    static void AddModules(VerificationCase item)
     {
         var moduleTemplate = Path.GetFullPath(Path.Combine("templates", "module"));
         Shell.Quiet("dotnet", ["new", "uninstall", moduleTemplate]);
         Must("module-install.log", "dotnet", ["new", "install", "./templates/module"], All);
-        foreach (var spec in modules)
+        foreach (var (name, example) in item.Modules)
         {
-            var name = spec.Split(':')[0];
-            var example = spec != name;
             var output = Must($"module-{name}.log", "dotnet",
                 ["new", "boring-module", "-n", name, .. example ? ["--with-example"] : Array.Empty<string>(), "--allow-scripts", "yes"], All);
             if (output.Contains("added to the solution", StringComparison.Ordinal))
@@ -328,18 +350,18 @@ static class Verify
         }
 
         Shell.Quiet("dotnet", ["new", "uninstall", moduleTemplate]);
-        if (caseName == "orders-modules")
+        if (item.Setup == Setup.BillingConsumer)
         {
             AddBillingConsumer();
         }
-        else if (caseName == "inventory")
+        else if (item.Setup == Setup.InventoryTutorial)
         {
             Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
             InventoryTutorial.Apply(Repository);
         }
 
         Must("module-restore.log", "dotnet", ["restore", $"{Name}.slnx", "-p:RestoreLockedMode=false", "-v", "q"], Tail(20));
-        if (caseName == "inventory")
+        if (item.Setup == Setup.InventoryTutorial)
         {
             Must("stock-migration.log", "dotnet", ["ef", "migrations", "add", "AddStockItems",
                 "-p", "src/Modules/Inventory/Acme.Shop.Inventory", "-c", "InventoryDbContext",
@@ -551,7 +573,91 @@ static class Verify
         }
     }
 
-    static void CheckInfrastructure()
+    const string Scheduler = "Microsoft.DurableTask/schedulers";
+
+    static readonly string[] GloballyUniqueTypes =
+    [
+        "Microsoft.KeyVault/vaults", "Microsoft.ServiceBus/namespaces", "Microsoft.Sql/servers", "Microsoft.AppConfiguration/configurationStores",
+        "Microsoft.Storage/storageAccounts", "Microsoft.ContainerRegistry/registries", Scheduler,
+    ];
+
+    static void CheckAzureNames(string root, string environment, string segment, bool workflows)
+    {
+        const RegexOptions Blocks = RegexOptions.Multiline | RegexOptions.Singleline;
+        const string Declaration = @"^resource \w+ '(?<type>[^@']+)@[^']+' ";
+        var main = File.ReadAllText(Path.Combine(root, "main.bicep"));
+        var workflowsModule = Regex.Match(main, @"^module \w+ 'workflows/workflows\.bicep' = \{(?<body>.*?)^\}", Blocks).Groups["body"].Value;
+        string Parameter(string name) =>
+            Regex.Match(workflowsModule, $@"^\s+{name}: '(?<value>[^']*)'\r?$", RegexOptions.Multiline).Groups["value"].Value;
+
+        var names = new List<(string Type, string Prefix, string Length)>();
+        var schedulerEndpoint = false;
+        foreach (var file in Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+            var tracked = Regex.Matches(text, Declaration + @"(?!existing\b)", RegexOptions.Multiline)
+                .Count(declaration => GloballyUniqueTypes.Contains(declaration.Groups["type"].Value));
+            var declarations = Regex.Matches(text, Declaration + @"= (?:if \([^\r\n]+?\) )?\{(?<body>.*?)^\}", Blocks)
+                .Select(declaration => (Type: declaration.Groups["type"].Value,
+                    Name: Regex.Match(declaration.Groups["body"].Value, @"^  name: (?<name>[^\r\n]+)", RegexOptions.Multiline).Groups["name"].Value))
+                .ToList();
+            var unique = declarations.Where(declaration => GloballyUniqueTypes.Contains(declaration.Type)).ToList();
+            if (unique.Count != tracked)
+            {
+                throw new CaseFailure($"--- {file} declares a globally unique resource in a form the naming check can't read");
+            }
+
+            foreach (var (type, name) in unique)
+            {
+                var suffixed = Regex.Match(name, @"^'(?<prefix>[^'$]+)\$\{take\(uniqueString\(resourceGroup\(\)\.id\), (?<length>[0-9]+)\)\}'$");
+                if (suffixed.Success)
+                {
+                    names.Add((type, suffixed.Groups["prefix"].Value, suffixed.Groups["length"].Value));
+                }
+                else if (type == Scheduler && name == "'${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), int(schedulerSuffixLength))}'")
+                {
+                    var (prefix, length) = (Parameter("schedulerNamePrefix"), Parameter("schedulerSuffixLength"));
+                    names.Add(prefix.Length > 0 && length.Length > 0
+                        ? (type, prefix, length)
+                        : throw new CaseFailure($"--- {root}/main.bicep doesn't pass the scheduler's name prefix and suffix length to workflows.bicep"));
+                    schedulerEndpoint = declarations.Contains(("Microsoft.Network/privateEndpoints", "privateEndpointName"));
+                }
+                else
+                {
+                    throw new CaseFailure($"--- {type} in {file} isn't named with the resource-group suffix: {name}");
+                }
+            }
+        }
+
+        var expected = GloballyUniqueTypes.Where(type => workflows || type != Scheduler).Order(StringComparer.Ordinal).ToArray();
+        var declared = names.Select(name => name.Type).Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (!declared.SequenceEqual(expected))
+        {
+            throw new CaseFailure($"--- {root} declares the globally unique types {string.Join(", ", declared)}; expected {string.Join(", ", expected)}");
+        }
+
+        if (workflows && (!schedulerEndpoint || Parameter("privateEndpointName") != $"pep-{segment}-{environment}-workflows"))
+        {
+            throw new CaseFailure($"--- {root} doesn't declare the scheduler's private endpoint as pep-{segment}-{environment}-workflows");
+        }
+
+        var hyphenless = segment.Replace("-", "", StringComparison.Ordinal);
+        var misnamed = names
+            .Where(name => !Regex.IsMatch(name.Prefix, $"^[a-z]+(-{Regex.Escape(segment)}-{environment}-|{Regex.Escape(hyphenless)}{environment})$"))
+            .Select(name => name.Prefix)
+            .ToArray();
+        var lengths = names.Select(name => name.Length).Distinct().ToArray();
+        if (misnamed.Length > 0 || lengths is not [var only] || !int.TryParse(only, out var suffix) || suffix < 1)
+        {
+            throw new CaseFailure($"--- globally unique names in {root} don't share '{segment}' and one non-zero suffix length: "
+                + string.Join(", ", names.Select(name => $"{name.Prefix}+{name.Length}")));
+        }
+
+        Console.WriteLine($"--- {environment}: {names.Count} globally unique names use '{segment}' and a {suffix}-character suffix"
+            + (workflows ? ", the scheduler and its private endpoint included" : ""));
+    }
+
+    static Dictionary<string, string> PublishAndCheck(string segment, bool workflows)
     {
         var client = Directory.Exists("src/Modules/Orders")
             ? new Dictionary<string, string>
@@ -567,8 +673,27 @@ static class Verify
                 Tail(20), environment == "prod" ? client : null);
             CheckSqlOwner($"artifacts/publish/{environment}");
             CheckExternalReferences($"artifacts/publish/{environment}");
+            CheckAzureNames($"artifacts/publish/{environment}", environment, segment, workflows);
         }
 
+        return client;
+    }
+
+    static void CheckShortName(string directory)
+    {
+        Console.WriteLine($"--- dotnet new boring -n {Name} --azure-short-name {ShortName}, then aspire publish");
+        Directory.CreateDirectory(directory);
+        Environment.CurrentDirectory = directory;
+        Must("new.log", "dotnet", ["new", "boring", "-n", Name, "--azure-short-name", ShortName], All);
+        Environment.CurrentDirectory = Path.Combine(directory, Name);
+        CommitGenerated();
+        Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
+        PublishAndCheck(ShortNameSegment, workflows: new Switches().Workflows);
+    }
+
+    static void CheckInfrastructure(bool workflows)
+    {
+        var client = PublishAndCheck(NameSegment, workflows);
         if (client.Count > 0)
         {
             Console.WriteLine(File.ReadAllText("artifacts/publish/prod/main.bicep")

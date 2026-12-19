@@ -238,6 +238,7 @@ tests/Acme.Shop.ArchitectureTests/Acme.Shop.ArchitectureTests.csproj
 tests/Acme.Shop.ArchitectureTests/AuthenticationHookTests.cs
 tests/Acme.Shop.ArchitectureTests/AuthorizationMatrixPathTests.cs
 tests/Acme.Shop.ArchitectureTests/AuthorizationPolicyTests.cs
+tests/Acme.Shop.ArchitectureTests/AzureNamesTests.cs
 tests/Acme.Shop.ArchitectureTests/ConfigurationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/ConventionRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/DelegatedOnlyPermissionTests.cs
@@ -245,6 +246,7 @@ tests/Acme.Shop.ArchitectureTests/DependencyRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/EndpointRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/RegistrationRuleTests.cs
 tests/Acme.Shop.ArchitectureTests/SolutionAssemblies.cs
+tests/Acme.Shop.ArchitectureTests/StartupDiagnosticsTests.cs
 tests/Acme.Shop.ArchitectureTests/TestHosts.cs
 tests/Acme.Shop.BuildingBlocks.Tests/Acme.Shop.BuildingBlocks.Tests.csproj
 tests/Acme.Shop.BuildingBlocks.Tests/DomainEventDispatchTests.cs

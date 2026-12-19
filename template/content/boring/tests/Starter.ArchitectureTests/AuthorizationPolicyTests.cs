@@ -1,8 +1,7 @@
-using System.Net;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Starter.Modularity;
@@ -19,64 +18,48 @@ public sealed class AuthorizationPolicyTests
     public async Task Endpoints_DefaultPolicyAllowsEveryone_StillDenyCallersWithoutThePermission()
     {
         await using var api = new PermissiveDefaultPolicyApi();
-        var endpoints = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Select(endpoint => (Endpoint: endpoint, Permission: endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>()))
-            .Where(pair => pair.Permission is not null)
-            .ToList();
-        var failures = new List<string>();
-
-        foreach (var (endpoint, permission) in endpoints)
-        {
-            var path = AuthorizationMatrix.PathFor(endpoint, api.Services);
-            using (var anonymous = api.CreateClient())
-            {
-                await ExpectAsync(anonymous, endpoint, path, "no token", HttpStatusCode.Unauthorized, failures);
-            }
-
-            List<TestCaller> denied = [TestCaller.User("Unrelated.Permission"), TestCaller.Service(permission!.Scope)];
-            if (permission.UserRole is not null)
-            {
-                denied.Add(TestCaller.User(permission.Scope));
-            }
-
-            if (permission.DelegatedOnly)
-            {
-                denied.Add(TestCaller.Service(permission.AppRole));
-            }
-
-            foreach (var caller in denied)
-            {
-                using var client = api.CreateClient(caller);
-                await ExpectAsync(client, endpoint, path, caller.ToString(), HttpStatusCode.Forbidden, failures);
-            }
-        }
+        var failures = await AuthorizationMatrix.RunDenialsAsync(api, TestContext.CancellationToken);
 
         DependencyRuleTests.AssertNoViolations(failures, "RequirePermission enforces its policy without relying on the default policy.");
     }
 
-    private async Task ExpectAsync(HttpClient client, RouteEndpoint endpoint, string path, string caller, HttpStatusCode expected, List<string> failures)
+    [TestMethod]
+    public async Task RunDenialsAsync_EndpointChecksOnlyRole_ReportsUserWithWrongScope()
     {
-        var method = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (method is "POST" or "PUT" or "PATCH")
-        {
-            request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-        }
+        await using var api = new PermissiveDefaultPolicyApi(addProbe: true);
+        var failures = await AuthorizationMatrix.RunDenialsAsync(api, TestContext.CancellationToken);
 
-        using var response = await client.SendAsync(request, TestContext.CancellationToken);
-        if (response.StatusCode != expected)
-        {
-            failures.Add($"{method} {path} as {caller}: {(int)response.StatusCode}, expected {(int)expected}");
-        }
+        Assert.HasCount(1, failures, string.Join(Environment.NewLine, failures));
+        StringAssert.Contains(failures[0], "GET /probe");
+        StringAssert.Contains(failures[0], "scope Unrelated.Permission, user role Probe.Auditor");
+        StringAssert.Contains(failures[0], "204, expected 403");
     }
 
-    private sealed class PermissiveDefaultPolicyApi : ApiFactory
+    private sealed class PermissiveDefaultPolicyApi(bool addProbe = false) : ApiFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
-            builder.ConfigureTestServices(services => services.PostConfigure<AuthorizationOptions>(options =>
-                options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAssertion(_ => true).Build()));
+            builder.ConfigureTestServices(services =>
+            {
+                services.PostConfigure<AuthorizationOptions>(options =>
+                    options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAssertion(_ => true).Build());
+                if (addProbe)
+                {
+                    services.AddSingleton<IStartupFilter, RoleOnlyEndpoint>();
+                }
+            });
         }
+    }
+
+    private sealed class RoleOnlyEndpoint : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            app.UseEndpoints(endpoints => endpoints.MapGet("/probe", () => Results.NoContent())
+                .WithMetadata(new RequiredPermissionMetadata("Probe.Read", "Probe.Auditor"))
+                .RequireAuthorization(policy => policy.RequireRole("Probe.Auditor")));
+        };
     }
 }

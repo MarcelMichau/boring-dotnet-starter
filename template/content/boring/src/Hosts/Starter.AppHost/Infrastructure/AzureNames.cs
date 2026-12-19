@@ -12,7 +12,7 @@ internal sealed class AzureNames
 {
     public const string ShortName = "azure-short-name";
 
-    public const int SuffixLength = 4;
+    private const int SuffixLength = 4;
 
     private static readonly Dictionary<string, AzureNameRule> s_rules = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -101,8 +101,9 @@ internal sealed class AzureNames
             parts.Add(Slug(component!));
         }
 
-        var suffixLength = rule.Global ? SuffixLength + separator.Length : 0;
-        var fixedLength = parts.Sum(part => Normalize(part, hyphens).Length) + (separator.Length * (parts.Count - 1)) + suffixLength;
+        var suffixLength = rule.Global ? SuffixLength : 0;
+        var fixedLength = parts.Sum(part => Normalize(part, hyphens).Length)
+            + separator.Length * (rule.Global ? parts.Count : parts.Count - 1) + suffixLength;
         var budget = requirements.MaxLength - fixedLength;
         if (budget < 2)
         {
@@ -118,13 +119,13 @@ internal sealed class AzureNames
         }
 
         parts[1] = application;
-        var prefix = string.Join(separator, parts.Select(part => Normalize(part, hyphens)));
+        var prefix = string.Join(separator, parts.Select(part => Normalize(part, hyphens))) + (rule.Global ? separator : "");
         if (prefix.Length + suffixLength < requirements.MinLength)
         {
             throw new InvalidOperationException($"The Azure name '{prefix}' is shorter than the {requirements.MinLength} characters '{resourceType}' needs.");
         }
 
-        return new AzureName(rule.Global ? prefix + separator : prefix, rule.Global);
+        return new AzureName(prefix, suffixLength);
     }
 
     public AzureName Issue(string resourceType, string owner, ResourceNameRequirements requirements, string? component = null)
@@ -199,9 +200,9 @@ internal sealed class AzureNames
     }
 }
 
-internal sealed record AzureName(string Prefix, bool HasSuffix)
+internal sealed record AzureName(string Prefix, int SuffixLength)
 {
-    public BicepValue<string> ToBicep() => HasSuffix
-        ? BicepFunction.Interpolate($"{Prefix}{BicepFunction.Take(BicepFunction.GetUniqueString(BicepFunction.GetResourceGroup().Id), AzureNames.SuffixLength)}")
+    public BicepValue<string> ToBicep() => SuffixLength > 0
+        ? BicepFunction.Interpolate($"{Prefix}{BicepFunction.Take(BicepFunction.GetUniqueString(BicepFunction.GetResourceGroup().Id), SuffixLength)}")
         : Prefix;
 }

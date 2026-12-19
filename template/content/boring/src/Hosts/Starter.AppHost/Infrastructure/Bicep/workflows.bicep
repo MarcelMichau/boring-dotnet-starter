@@ -4,6 +4,9 @@ param location string = resourceGroup().location
 @description('The scheduler name before its resource-group suffix, from the AppHost\'s naming convention.')
 param schedulerNamePrefix string
 
+@description('How many characters of uniqueString(resourceGroup().id) end the scheduler name, from the same convention. A string: Aspire passes template parameters as strings.')
+param schedulerSuffixLength string
+
 param privateEndpointName string
 
 @description('The task hub the Worker connects to.')
@@ -22,7 +25,7 @@ param vnetId string
 param privateEndpointSubnetId string
 
 resource scheduler 'Microsoft.DurableTask/schedulers@2026-02-01' = {
-  name: '${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), 4)}'
+  name: '${schedulerNamePrefix}${take(uniqueString(resourceGroup().id), int(schedulerSuffixLength))}'
   location: location
   properties: {
     sku: units == 0 ? { name: 'Consumption' } : { name: 'Dedicated', capacity: units }

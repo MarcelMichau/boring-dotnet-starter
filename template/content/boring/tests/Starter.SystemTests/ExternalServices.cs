@@ -9,8 +9,6 @@ namespace Starter.SystemTests;
 
 public static partial class AppFixture
 {
-    private static readonly List<WebApplication> s_stubs = [];
-
     static partial void ConfigureStubs(IDictionary<string, RequestDelegate> stubs);
 
     private static async Task ReplaceExternalServicesAsync(IDistributedApplicationTestingBuilder builder, CancellationToken ct)
@@ -28,7 +26,7 @@ public static partial class AppFixture
             var web = WebApplication.CreateSlimBuilder();
             web.WebHost.UseUrls("http://127.0.0.1:0");
             var stub = web.Build();
-            s_stubs.Add(stub);
+            s_resources.Add(stub);
             stub.Run(handler);
             await stub.StartAsync(ct);
             overrides.Add(service.Name, stub.Urls.Single());
@@ -60,15 +58,5 @@ public static partial class AppFixture
                 }
             });
         }
-    }
-
-    private static async Task StopStubsAsync()
-    {
-        foreach (var stub in s_stubs)
-        {
-            await stub.DisposeAsync();
-        }
-
-        s_stubs.Clear();
     }
 }

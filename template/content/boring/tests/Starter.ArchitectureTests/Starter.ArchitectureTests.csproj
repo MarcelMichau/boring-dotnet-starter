@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hosts\Starter.Api\Starter.Api.csproj" />
+    <ProjectReference Include="..\..\src\Hosts\Starter.AppHost\Starter.AppHost.csproj" />
     <ProjectReference Include="..\..\src\Hosts\Starter.Worker\Starter.Worker.csproj" />
     <ProjectReference Include="..\..\src\Hosts\Starter.MigrationService\Starter.MigrationService.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Starter.Messaging\Starter.Messaging.csproj" />

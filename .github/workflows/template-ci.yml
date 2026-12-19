@@ -69,13 +69,26 @@ jobs:
           path: template/content/boring/artifacts/inspectcode.html
           if-no-files-found: error
 
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.cases.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: template/content/boring/global.json
+      - id: cases
+        run: dotnet eng/verify-template.cs -- --matrix-output "$GITHUB_OUTPUT"
+
   verify:
+    needs: discover
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        case: [default, no-sample, no-workflows, no-ci, minimal, skip-restore, modules, orders-modules]
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.1.0

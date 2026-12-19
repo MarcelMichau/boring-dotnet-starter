@@ -11,6 +11,7 @@ namespace Starter.SystemTests;
 [TestClass]
 public static partial class AppFixture
 {
+    private static readonly List<IAsyncDisposable> s_resources = [];
     private static DistributedApplication? s_app;
 
     public static DistributedApplication App => s_app ?? throw new InvalidOperationException("The assembly fixture didn't start.");
@@ -19,25 +20,14 @@ public static partial class AppFixture
     public static async Task StartAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        try
-        {
-            s_app = await StartupDiagnostics.StartWithOneRetryAsync("The AppHost", _ => StartOnceAsync(context.CancellationToken));
-        }
-        catch
-        {
-            await StopStubsAsync();
-            throw;
-        }
+        s_app = await StartupDiagnostics.StartAsync("The AppHost", TimeSpan.FromMinutes(10),
+            BuildAsync, WaitForHostsAsync, context.CancellationToken, s_resources);
     }
 
-    private static async Task<DistributedApplication> StartOnceAsync(CancellationToken cancellationToken)
+    private static async Task<DistributedApplication> BuildAsync(CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(10));   // first run pulls SQL Server and the emulator
-
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<ApplicationHost>(timeout.Token);
-        await StopStubsAsync();
-        await ReplaceExternalServicesAsync(builder, timeout.Token);
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<ApplicationHost>(cancellationToken);
+        await ReplaceExternalServicesAsync(builder, cancellationToken);
         foreach (var container in builder.Resources.OfType<ContainerResource>())
         {
             // Fresh state per run, and no clash with a developer's local data volumes.
@@ -62,42 +52,26 @@ public static partial class AppFixture
         builder.CreateResourceBuilder(replay).WithEnvironment("DeadLetterReplay__Subscription", "orders/orders");
 
         //#endif
-        var app = await builder.BuildAsync(timeout.Token);
-        try
-        {
-            await app.StartAsync(timeout.Token);
-            await app.ResourceNotifications.WaitForResourceHealthyAsync("api", timeout.Token);
-            await app.ResourceNotifications.WaitForResourceAsync("worker", KnownResourceStates.Running, timeout.Token);
-            return app;
-        }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-        {
-            var failure = await StartupDiagnostics.DescribeAsync(app, "The AppHost", error);
-            await app.DisposeAsync();
-            throw failure;
-        }
-        catch
-        {
-            await app.DisposeAsync();
-            throw;
-        }
+        return await builder.BuildAsync(cancellationToken);
+    }
+
+    private static async Task<DistributedApplication> WaitForHostsAsync(DistributedApplication app, CancellationToken cancellationToken)
+    {
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);
+        await app.ResourceNotifications.WaitForResourceAsync("worker", KnownResourceStates.Running, cancellationToken);
+        return app;
     }
 
     [AssemblyCleanup]
     public static async Task StopAsync()
     {
-        try
+        if (s_app is not null)
         {
-            if (s_app is not null)
-            {
-                await s_app.DisposeAsync();
-                s_app = null;
-            }
+            s_resources.Insert(0, s_app);
+            s_app = null;
         }
-        finally
-        {
-            await StopStubsAsync();
-        }
+
+        await StartupDiagnostics.DisposeAllAsync(s_resources);
     }
 
     public static async Task StopWorkerAsync(CancellationToken cancellationToken)

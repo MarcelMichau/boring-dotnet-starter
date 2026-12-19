@@ -20,6 +20,9 @@ public sealed class TemplateSnapshotTests
     [DataRow("no-sample", "--sample-module", "false")]
     [DataRow("no-workflows", "--workflows", "false")]
     [DataRow("no-ci", "--ci", "none")]
+    [DataRow("no-sample-no-workflows", "--sample-module", "false", "--workflows", "false")]
+    [DataRow("no-sample-no-ci", "--sample-module", "false", "--ci", "none")]
+    [DataRow("no-workflows-no-ci", "--workflows", "false", "--ci", "none")]
     [DataRow("minimal", "--sample-module", "false", "--workflows", "false", "--ci", "none")]
     public async Task Boring_SwitchCombination_MatchesItsSnapshot(string scenario, params string[] switches)
     {
@@ -47,7 +50,7 @@ public sealed class TemplateSnapshotTests
         }
     }
 
-    private static string FindTestsRoot()
+    internal static string FindTestsRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

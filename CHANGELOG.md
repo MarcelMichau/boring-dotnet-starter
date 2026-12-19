@@ -10,6 +10,44 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### `AzureNames` owns the Azure name suffix length
+
+**Breaking** for custom AppHost code that reads `AzureNames.SuffixLength` or `AzureName.HasSuffix`. The constant is
+now private, and `AzureName` carries a `SuffixLength` instead, which is zero for names without a suffix. Azure
+resource names are unchanged.
+
+`workflows.bicep` receives the scheduler's suffix length through a new `schedulerSuffixLength` parameter instead of
+repeating `4`. `AzureNamesTests` in the architecture tests cover the naming rules without starting the AppHost.
+
+**Migration** — update `AzureNames.cs`, `Workflows.cs` and `workflows.bicep` together, keeping your solution's
+namespaces and the value of `AzureNames.ShortName`. In custom code, test `SuffixLength > 0` in place of `HasSuffix`.
+To add the tests, copy `AzureNamesTests.cs`, reference the AppHost from the architecture tests and add an
+`InternalsVisibleTo` entry for them in the AppHost project.
+
+### Aspire test fixtures share startup and cleanup
+
+**Breaking** for custom test fixtures that call `StartupDiagnostics.StartWithOneRetryAsync` or
+`StartupDiagnostics.DescribeAsync`. Both helpers have been replaced by `StartupDiagnostics.StartAsync`.
+The SQL and system test fixtures keep their existing entry points.
+
+**Migration** — update `StartupDiagnostics.cs`, `SqlServerFixture.cs` and the `InternalsVisibleTo` entries in the
+Testing project together with `AppFixture.cs`, `ExternalServices.cs` and `StartupDiagnosticsTests.cs`. Keep your
+solution's namespaces, stub handlers and AppHost configuration.
+
+For a custom fixture, call `StartupDiagnostics.StartAsync(what, attemptTimeout, build, ready, cancellationToken)`.
+Move construction into `build`, which receives the attempt token and returns a fresh, unstarted AppHost.
+Move readiness checks into `ready`, which receives the running app and the same token and returns the fixture.
+Add anything else `build` creates for an attempt, such as stubs, to a mutable `attemptResources` collection: a failed
+start disposes it, and after a successful start the fixture disposes it at cleanup.
+Remove the old retry, diagnostics and failed-start disposal logic. The fixture still disposes a successful app
+at assembly cleanup. See [fixture startup](docs/reference/tests.md#fixture-startup).
+
+### Authorization tests share denial cases
+
+The permissive-default architecture test now checks that a user with the required role and an unrelated scope gets
+403. To adopt this check, update `AuthorizationMatrix.cs` and `AuthorizationPolicyTests.cs` together, keeping your
+solution's namespaces. Existing module tests and production authorization policies are unchanged.
+
 ### Azure resources use Cloud Adoption Framework names
 
 The AppHost names Azure resources `{abbreviation}-{app}-{env}[-{component}]` instead of Aspire's

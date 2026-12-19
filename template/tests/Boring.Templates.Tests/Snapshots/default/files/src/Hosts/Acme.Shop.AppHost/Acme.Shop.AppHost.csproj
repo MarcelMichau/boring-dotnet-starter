@@ -5,6 +5,7 @@
     <NoWarn>$(NoWarn);ASPIREAZURE001;ASPIREAZURE003;ASPIREPIPELINES001;ASPIREPROBES001;AZPROVISION001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Acme.Shop.ArchitectureTests" />
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.Azure.AppConfiguration" />
