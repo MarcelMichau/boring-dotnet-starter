@@ -10,6 +10,23 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Aspire test fixtures share startup and cleanup
+
+**Breaking** for custom test fixtures that call `StartupDiagnostics.StartWithOneRetryAsync` or
+`StartupDiagnostics.DescribeAsync`. Both helpers have been replaced by `StartupDiagnostics.StartAsync`.
+The SQL and system test fixtures keep their existing entry points.
+
+**Migration** — update `StartupDiagnostics.cs`, `SqlServerFixture.cs` and the `InternalsVisibleTo` entries in the
+Testing project together with `AppFixture.cs`, `ExternalServices.cs` and `StartupDiagnosticsTests.cs`. Keep your
+solution's namespaces, stub handlers and AppHost configuration.
+
+For a custom fixture, call `StartupDiagnostics.StartAsync(what, attemptTimeout, build, ready, cancellationToken)`.
+Move construction into `build`, which receives the attempt token and returns a fresh, unstarted AppHost.
+Move readiness checks into `ready`, which receives the running app and the same token and returns the fixture.
+Pass anything else `build` creates for an attempt, such as stubs, as `attemptResources`.
+Remove the old retry, diagnostics and failed-start disposal logic. The fixture still disposes a successful app
+at assembly cleanup. See [fixture startup](docs/reference/tests.md#fixture-startup).
+
 ### Authorization tests share denial cases
 
 The permissive-default architecture test now checks that a user with the required role and an unrelated scope gets

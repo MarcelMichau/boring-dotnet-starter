@@ -42,7 +42,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 
 **Host**: the real `Starter.Api` in-process via `WebApplicationFactory<Program>` (Microsoft.AspNetCore.Mvc.Testing), environment `Testing`:
 
-- A SQL-only test AppHost starts one SQL container (the Azure SQL Database image) per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup. If the container or its database doesn't start, the fixture (like the system tests' `AppFixture`) retries once with a fresh AppHost and otherwise fails with a `StartupFailedException` that lists every resource's state and the end of its log (`StartupDiagnostics`), because the test platform hides standard error during assembly setup. Aspire opens a single connection to create the database right after the server reports healthy, and CI saw that start fail intermittently while several SQL containers started at once.
+- A SQL-only test AppHost starts one SQL container (the Azure SQL Database image) per test assembly via `DistributedApplicationTestingBuilder.CreateAsync<TEntryPoint>()`. The assembly fixture applies module migrations before the tests run and disposes the AppHost at assembly cleanup. The SQL and system test fixtures share [startup and failure handling](#fixture-startup).
 - **Real JWT bearer validation** with a test signing key — tests mint tokens via `Starter.Testing` (`api.CreateUserClient(OrdersPermissions.Write)`, `api.CreateServiceClient(...)`, or `api.CreateClient(TestCaller.User(...) with { UserRoles = [...], Claims = [...] })` for any other caller). Authorization policies run for real; no fake auth handler.
 - HybridCache in memory (as everywhere); no Worker, so outbox rows stay in the table where tests can inspect them.
 - Feature flags set through test configuration (`feature_management:feature_flags`), so flag-dependent behaviour is tested with the flag on and off.
@@ -90,3 +90,11 @@ Poison messages and settlement decisions are covered by `SettlementPolicy`'s uni
 Waits use Aspire's resource-state notifications and polling with timeouts — never fixed sleeps.
 
 Every declared external HTTP service must have a loopback handler in `AppFixture.ConfigureStubs`. AppHost tests replace provider addresses and disable the development provider-key source before starting processes. SQL and the broker remain real local dependencies.
+
+## Fixture startup
+
+`StartupDiagnostics.StartAsync` gives each attempt six minutes for `SqlServerFixture` or ten minutes for `AppFixture`. The timeout covers building the AppHost, starting it and waiting for readiness. SQL must be healthy and supply a connection string. System tests wait for a healthy API and a running Worker.
+
+If the build fails, the fixture stops there. After a successful build, a startup or readiness failure, including an attempt timeout, allows one retry with a fresh AppHost. For example, SQL can report healthy just before the database connection is ready. The fixture collects diagnostics while the app is still running, then disposes the app and everything in `attemptResources`, where `AppFixture` keeps its loopback stubs. Caller cancellation or a disposal failure prevents a retry.
+
+If startup ultimately fails, read the `StartupFailedException` summary first. It lists the attempts and any diagnostic or cleanup failures before the resource states and the last 40 log lines per resource. The inner exception identifies the final startup error. If log collection fails, cleanup still runs.
