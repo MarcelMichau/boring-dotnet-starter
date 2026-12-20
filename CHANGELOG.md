@@ -10,6 +10,13 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Aspire 17.0.2
+
+Update the Aspire package versions in `Directory.Packages.props` and the Aspire CLI in
+`.config/dotnet-tools.json` to 17.0.2. Run `dotnet restore Starter.slnx --force-evaluate`
+to refresh your lock files, then run `dotnet scripts/restore-tools.cs`.
+See the [Aspire security advisory](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-118740).
+
 ### `AzureNames` owns the Azure name suffix length
 
 **Breaking** for custom AppHost code that reads `AzureNames.SuffixLength` or `AzureName.HasSuffix`. The constant is
