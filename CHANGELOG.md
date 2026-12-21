@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Azure Login 3.1.1
+
+In `.github/workflows/deploy-environment.yml`, update `azure/login` to `v3.1.1` to keep
+OIDC tokens out of Azure CLI process arguments. See the
+[Azure Login release notes](https://github.com/Azure/login/releases/tag/v3.1.1).
+
 ### Aspire 17.0.2
 
 Update the Aspire package versions in `Directory.Packages.props` and the Aspire CLI in
