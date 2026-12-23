@@ -10,6 +10,13 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### YamlDotNet 18.1.2
+
+**Migration** — add `<PackageVersion Include="YamlDotNet" Version="18.1.2" />` to the
+`Security` item group in `Directory.Packages.props` to update the transitive Aspire
+dependency. Run `dotnet restore --force-evaluate` from the solution root and commit
+the updated lock files. See the [YamlDotNet security advisory](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
+
 ### Azure Login 3.1.1
 
 In `.github/workflows/deploy-environment.yml`, update `azure/login` to `v3.1.1` to keep

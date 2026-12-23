@@ -1,6 +1,6 @@
 #!/usr/bin/env -S dotnet --
 #:package System.CommandLine@3.0.1
-#:package YamlDotNet@18.1.1
+#:package YamlDotNet@18.1.2
 #:include $(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll
 #:include $(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll
 #:include ../shared/Shell.cs
