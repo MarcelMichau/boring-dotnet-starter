@@ -125,6 +125,10 @@ public sealed class ConfigurationRuleTests
     [DataRow(true, "--dry-run", "--max", "5")]
     [DataRow(true, "--dry-run", "true")]
     [DataRow(true, "--dry-run=true")]
+    [DataRow(true, "--Dry-Run")]
+    [DataRow(true, "/dry-run")]
+    [DataRow(true, "-dry-run", "true")]
+    [DataRow(true, "--DeadLetterReplay:DryRun")]
     [DataRow(false, "--dry-run", "false")]
     [DataRow(false)]
     public void DeadLetterReplay_DryRunFlag_IsNeverIgnored(bool expected, params string[] flags)

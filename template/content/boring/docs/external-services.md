@@ -92,8 +92,9 @@ and Key Vault in Azure override those sources. Reserve the store for provider ke
 Remove duplicate entries and rotate the value in that store. Never pass credentials on the command line
 or through environment variables.
 
-1. Set `RequiresSecrets: true` in the service declaration. Bind `Rates:ApiKey` to a module option with a required
-   validator and `ValidateOnStart` only where the client is registered. Supply the key via the provider's
+1. Set `RequiresSecrets: true` in the service declaration. Bind `Rates:ApiKey` to a module option with
+   `ValidateOnStart` only where the client is registered. Require the key only when `ExternalSecrets:Enabled` is true:
+   `dotnet build` also starts the API, to write `openapi/v1.json`, and has no key. Supply the key via the provider's
    authentication header. Do not log it or place it in the resource URL, AppHost settings, CI or deploy state.
 2. In Development prefer the stub. For a real development key, use `dotnet user-secrets set` targeting
    `src/Hosts/Starter.ServiceDefaults` with the key `Rates:ApiKey`. Use the command's JSON stdin support to keep

@@ -1,5 +1,6 @@
 using Azure.Messaging.ServiceBus;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Starter.Messaging;
 
@@ -8,6 +9,8 @@ namespace Starter.BuildingBlocks.Tests;
 [TestClass]
 public sealed class DeadLetterReplayTests
 {
+    private readonly FakeLogger<DeadLetterReplay> _logger = new();
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -39,8 +42,50 @@ public sealed class DeadLetterReplayTests
         Assert.HasCount(5, queue.Available);
     }
 
+    [TestMethod]
+    public async Task Replay_OtherMessagesReturnDuringALongRun_StillReplaysEveryMatch()
+    {
+        var queue = new DeadLetterQueue([.. Enumerable.Repeat("orders.other.v1", 5), .. Enumerable.Repeat("orders.order-placed.v1", 10)])
+        {
+            LocksExpireOnReceive = true,
+            BatchLimit = 6,
+        };
+
+        var replayed = await RunAsync(queue, new() { Subscription = "orders/billing", Subject = "orders.order-placed.v1" });
+
+        Assert.AreEqual(10, replayed);
+        Assert.HasCount(5, queue.Available);
+    }
+
+    [TestMethod]
+    public async Task Replay_ReleaseFails_ReturnsAndLogsTheResult()
+    {
+        var queue = new DeadLetterQueue(["orders.other.v1", "orders.order-placed.v1"]) { ReleaseFails = true };
+
+        var replayed = await RunAsync(queue, new() { Subscription = "orders/billing", Subject = "orders.order-placed.v1" });
+
+        Assert.AreEqual(1, replayed);
+        AssertLogged(LogLevel.Information, "replayed 1 message(s)");
+        AssertLogged(LogLevel.Warning, "Could not release");
+    }
+
+    [TestMethod]
+    public async Task Replay_SendFails_LogsWhatWasReplayedAndSurfacesTheFailure()
+    {
+        var queue = new DeadLetterQueue(["orders.other.v1", "orders.order-placed.v1", "orders.order-placed.v1"]) { ReleaseFails = true, SendLimit = 1 };
+
+        var failure = await Assert.ThrowsExactlyAsync<ServiceBusException>(
+            () => RunAsync(queue, new() { Subscription = "orders/billing", Subject = "orders.order-placed.v1" }));
+
+        Assert.AreEqual(ServiceBusFailureReason.QuotaExceeded, failure.Reason);
+        AssertLogged(LogLevel.Information, "replayed 1 message(s)");
+    }
+
+    private void AssertLogged(LogLevel level, string text) =>
+        Assert.IsTrue(_logger.Collector.GetSnapshot().Any(entry => entry.Level == level && entry.Message.Contains(text, StringComparison.Ordinal)));
+
     private Task<int> RunAsync(DeadLetterQueue queue, DeadLetterReplayOptions options) =>
-        new DeadLetterReplay(new FakeClient(queue), Options.Create(options), NullLogger<DeadLetterReplay>.Instance).RunAsync(TestContext.CancellationToken);
+        new DeadLetterReplay(new FakeClient(queue), Options.Create(options), _logger).RunAsync(TestContext.CancellationToken);
 
     private sealed class DeadLetterQueue
     {
@@ -55,6 +100,14 @@ public sealed class DeadLetterReplayTests
 
         public bool LocksExpireAtOnce { get; init; }
 
+        public bool LocksExpireOnReceive { get; init; }
+
+        public int BatchLimit { get; init; } = int.MaxValue;
+
+        public int SendLimit { get; init; } = int.MaxValue;
+
+        public bool ReleaseFails { get; init; }
+
         public SortedDictionary<long, ServiceBusReceivedMessage> Available { get; } = [];
 
         public Dictionary<long, ServiceBusReceivedMessage> Locked { get; } = [];
@@ -63,7 +116,17 @@ public sealed class DeadLetterReplayTests
 
         public List<ServiceBusReceivedMessage> Receive(int count)
         {
-            var batch = Available.Values.Take(count).ToList();
+            if (LocksExpireOnReceive)
+            {
+                foreach (var (number, message) in Locked)
+                {
+                    Available.Add(number, message);
+                }
+
+                Locked.Clear();
+            }
+
+            var batch = Available.Values.Take(Math.Min(count, BatchLimit)).ToList();
             foreach (var message in batch.Where(_ => !LocksExpireAtOnce))
             {
                 Available.Remove(message.SequenceNumber);
@@ -75,6 +138,11 @@ public sealed class DeadLetterReplayTests
 
         public void Settle(ServiceBusReceivedMessage message, bool release)
         {
+            if (release && ReleaseFails)
+            {
+                throw new ServiceBusException("The connection failed.", ServiceBusFailureReason.ServiceCommunicationProblem);
+            }
+
             if (!Locked.Remove(message.SequenceNumber))
             {
                 throw new ServiceBusException("The lock expired.", ServiceBusFailureReason.MessageLockLost);
@@ -98,6 +166,11 @@ public sealed class DeadLetterReplayTests
     {
         public override Task SendMessageAsync(ServiceBusMessage message, CancellationToken cancellationToken = default)
         {
+            if (queue.Sent.Count >= queue.SendLimit)
+            {
+                throw new ServiceBusException("The topic is full.", ServiceBusFailureReason.QuotaExceeded);
+            }
+
             queue.Sent.Add(message);
             return Task.CompletedTask;
         }

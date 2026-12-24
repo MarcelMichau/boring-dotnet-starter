@@ -28,9 +28,9 @@ public static class PlatformJobs
 
     public static string[] ExpandFlags(IReadOnlyList<string> args) =>
     [
-        .. args.Select((arg, index) => arg == DeadLetterReplayOptions.DryRunSwitch && !bool.TryParse(args.ElementAtOrDefault(index + 1), out _)
-            ? $"{arg}=true"
-            : arg),
+        .. args.Select((arg, index) => !DeadLetterReplayOptions.IsDryRunSwitch(arg) ? arg
+            : bool.TryParse(args.ElementAtOrDefault(index + 1), out _) ? DeadLetterReplayOptions.DryRunSwitch
+            : $"{DeadLetterReplayOptions.DryRunSwitch}=true"),
     ];
 
     public static IReadOnlyDictionary<string, WorkerJob> Compose(IEnumerable<IModule> modules)

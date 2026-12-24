@@ -20,6 +20,15 @@ public sealed class DeadLetterReplayOptions
         [DryRunSwitch] = $"{SectionName}:{nameof(DryRun)}",
     };
 
+    public static bool IsDryRunSwitch(string arg)
+    {
+        ArgumentNullException.ThrowIfNull(arg);
+        var name = arg.TrimStart('-', '/');
+        return name.Length < arg.Length
+            && (name.Equals(DryRunSwitch.TrimStart('-'), StringComparison.OrdinalIgnoreCase)
+                || name.Equals(SwitchMappings[DryRunSwitch], StringComparison.OrdinalIgnoreCase));
+    }
+
     [Required]
     [RegularExpression(@"^[^/\s]+/[^/\s]+$", ErrorMessage = "Use --subscription <topic>/<subscription>.")]
     public string? Subscription { get; set; }
@@ -115,35 +124,41 @@ public sealed partial class DeadLetterReplay(ServiceBusClient client, IOptions<D
                     await sender.SendMessageAsync(TargetedCopy.For(message, settings.SubscriptionName), cancellationToken);
                     await receiver.CompleteMessageAsync(message, cancellationToken);
                     total++;
+                    repeats = 0;
                     replayed[message.Subject ?? ""] = replayed.GetValueOrDefault(message.Subject ?? "") + 1;
                 }
             }
         }
         finally
         {
-            foreach (var message in held.Values)
+            foreach (var (subject, count) in replayed)
             {
-                await ReleaseAsync(receiver, message);
+                LogReplayedSubject(logger, count, subject, settings.Subscription!);
             }
+
+            LogDone(logger, "replayed", total, settings.Subscription!);
+            await ReleaseAsync(receiver, held.Values);
         }
 
-        foreach (var (subject, count) in replayed)
-        {
-            LogReplayedSubject(logger, count, subject, settings.Subscription!);
-        }
-
-        LogDone(logger, "replayed", total, settings.Subscription!);
         return total;
     }
 
-    private static async Task ReleaseAsync(ServiceBusReceiver receiver, ServiceBusReceivedMessage message)
+    private async Task ReleaseAsync(ServiceBusReceiver receiver, IEnumerable<ServiceBusReceivedMessage> messages)
     {
-        try
+        foreach (var message in messages)
         {
-            await receiver.AbandonMessageAsync(message, cancellationToken: CancellationToken.None);
-        }
-        catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessageLockLost)
-        {
+            try
+            {
+                await receiver.AbandonMessageAsync(message, cancellationToken: CancellationToken.None);
+            }
+            catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessageLockLost)
+            {
+            }
+            catch (Exception exception)
+            {
+                LogReleaseStopped(logger, exception);
+                return;
+            }
         }
     }
 
@@ -159,4 +174,7 @@ public sealed partial class DeadLetterReplay(ServiceBusClient client, IOptions<D
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Dead-letter replay {Outcome} {Count} message(s) for {Subscription}.")]
     private static partial void LogDone(ILogger logger, string outcome, int count, string subscription);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not release every dead letter this run left alone. The rest become available when their locks expire.")]
+    private static partial void LogReleaseStopped(ILogger logger, Exception exception);
 }

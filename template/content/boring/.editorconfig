@@ -11,6 +11,9 @@ trim_trailing_whitespace = true
 [*.{json,jsonc,yml,yaml,props,targets,csproj,slnx,xml,bicep}]
 indent_size = 2
 
+[openapi/*.json]
+insert_final_newline = false
+
 [*.md]
 trim_trailing_whitespace = false
 

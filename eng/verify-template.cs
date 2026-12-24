@@ -205,11 +205,6 @@ static class Verify
 
         var build = Must("build.log", "dotnet", ["build", $"{Name}.slnx", "-warnaserror", "-v", "q"], Errors(" error | warning "));
         Console.WriteLine(Summary(Text.Grep(build, @"Warning\(s\)|Error\(s\)")));
-        if (modules.Length == 0 && Shell.Capture("git", ["status", "--porcelain", "--", "openapi"]).Output is { Length: > 0 } rewritten)
-        {
-            throw new CaseFailure($"--- the build rewrote the template's OpenAPI document:\n{rewritten}");
-        }
-
         var test = Must("test.log", "dotnet", ["test", "--no-build"], output =>
         {
             var lines = Text.Lines(output).Where(line => !Regex.IsMatch(line, @"^\s+at ")).ToList();
@@ -221,6 +216,10 @@ static class Verify
         if (modules.Length > 0)
         {
             CheckMissingRegistration(modules[0].Name);
+        }
+        else
+        {
+            CheckGeneratedOpenApi();
         }
 
         foreach (var script in Directory.GetFiles("scripts", "*.cs").Order(StringComparer.Ordinal))
@@ -267,6 +266,17 @@ static class Verify
                 CheckShortName(Path.Combine(work, $"{name}-short-name"));
             }
         }
+    }
+
+    static void CheckGeneratedOpenApi()
+    {
+        Must("openapi.log", "dotnet", ["build", $"src/Hosts/{Name}.Api", "-p:CI=false", "-v", "q"], Errors(" error "));
+        if (Shell.Capture("git", ["status", "--porcelain", "--", "openapi"]).Output is { Length: > 0 } rewritten)
+        {
+            throw new CaseFailure($"--- the build rewrote the template's OpenAPI document:\n{rewritten}");
+        }
+
+        Console.WriteLine("--- the build leaves the template's OpenAPI document unchanged");
     }
 
     static void CommitGenerated()
