@@ -111,9 +111,12 @@ Unit, architecture and contract tests need nothing else. Integration and system 
 so they need an Aspire container runtime. Each integration assembly owns a SQL container. On a constrained
 machine try `dotnet test --max-parallel-test-modules 2` to limit concurrent starts.
 
-The contract tests compare the API's OpenAPI document with `openapi/v1.json`, and each integration event's JSON Schema
-with `contracts/<subject>.schema.json`. When an API or event change is intended, update the snapshots and commit them
-with the change, so review sees it:
+`dotnet build` writes the API's OpenAPI document to `openapi/v1.json`. Commit it with the API change, so review sees it.
+With `CI=true` the build leaves the file alone, and the contract tests fail if it doesn't match the API. If your CI
+system doesn't set that variable, set it yourself: it also makes restore check the lock files.
+
+The contract tests also compare each integration event's JSON Schema with `contracts/<subject>.schema.json`. When an
+event change is intended, update the snapshots and commit them too:
 
 ```
 UPDATE_SNAPSHOTS=1 dotnet test --project tests/Starter.ContractTests
@@ -177,9 +180,9 @@ The template adds four projects to the solution, references the module from the 
 Add the line it prints to `ModuleCatalog.All` in `src/Modules/Starter.Modules/ModuleCatalog.cs`.
 
 The catalog is the one list of modules: the API, the Worker, the MigrationService and the AppHost loop over it. The
-architecture tests fail, naming the missing line, until the module is listed. Then accept the new
-OpenAPI document as above, and commit the new projects with the hosts' and tests' updated `packages.lock.json` files:
-CI restores in locked mode.
+architecture tests fail, naming the missing line, until the module is listed. Then build, and commit the new projects
+with the updated `openapi/v1.json` and the hosts' and tests' updated `packages.lock.json` files: CI restores in locked
+mode.
 
 `--allow-scripts yes` lets it run `dotnet sln add`. Without it, `dotnet new` asks first, and `--allow-scripts no` prints
 the command instead. Run it from the repository root: it adds the project references by searching upwards from there.
@@ -257,7 +260,8 @@ dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location 
 dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> --dev-allowed-ips <your-ip>/32
 dotnet scripts/bootstrap.cs -- --environment prod --subscription <id> --location <region> --prod-reviewers <user-or-org/team>
 <!--#else -->
-dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> --oidc-subject <subject>
+dotnet scripts/bootstrap.cs -- --environment dev --subscription <id> --location <region> \
+  --oidc-issuer <issuer> --oidc-subject <subject>
 <!--#endif -->
 ```
 
@@ -265,6 +269,11 @@ The script creates the resource group, a deploy identity with a federated creden
 and its role assignments. Role Based Access Control Administrator is limited to the roles the AppHost grants, which the
 script reads from `aspire publish`. Rerun it when the AppHost starts granting a new role. It is safe to rerun at any
 time.
+<!--#if (ci == "none") -->
+
+`--oidc-issuer` and `--oidc-subject` must match the token's `iss` and `sub` claims exactly, including any trailing slash.
+The issuer defaults to GitHub Actions.
+<!--#endif -->
 <!--#if (ci == "github") -->
 
 It also creates the GitHub Environment and its variables: the deploy identity's client ID, the tenant, subscription,

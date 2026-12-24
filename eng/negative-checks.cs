@@ -250,7 +250,8 @@ static class Checks
         using (var guard = new FileGuard())
         {
             Edit(guard, "openapi/v1.json", text => Files.Replace(text, "\"version\": \"1.0.0\"", "\"version\": \"0.9.0\"", firstOnly: true));
-            Text.Show(ContractTests(), "failed OpenApi|differs from the committed|failed:", 3);
+            var drift = Shell.Capture("dotnet", ["test", "--project", $"tests/{ns}.ContractTests"], new Dictionary<string, string> { ["CI"] = "true" }).Output;
+            Text.Show(drift, "failed OpenApi|differs from the committed|failed:", 3);
         }
 
         if (Directory.Exists("src/Modules/Orders"))

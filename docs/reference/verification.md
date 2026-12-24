@@ -4,7 +4,7 @@ These checks cover API and event contracts, startup, infrastructure and the depl
 
 ## Layer 5 — Contract tests (`Starter.ContractTests`)
 
-- **OpenAPI drift**: the build-time `openapi/v1.json` must match the committed file.
+- **OpenAPI drift**: the document the API serves must match the committed `openapi/v1.json`, apart from `servers`, which comes from the request. A local build [rewrites the file](api.md#openapi--scalar); with `CI=true` it doesn't, so the test fails on an uncommitted change.
 - **Integration-event schemas**: for every `.Contracts` event type, generate a JSON Schema with `System.Text.Json`'s `JsonSchemaExporter` and compare with the committed `contracts/<subject>.schema.json`.
   - Any difference fails until the snapshot is updated in the PR (visible in review).
   - A compatibility checker fails outright on breaking changes to an existing version: removed properties, changed types, newly required properties. Breaking changes must go into a new `V2` type.

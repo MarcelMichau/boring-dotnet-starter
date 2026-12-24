@@ -205,6 +205,11 @@ static class Verify
 
         var build = Must("build.log", "dotnet", ["build", $"{Name}.slnx", "-warnaserror", "-v", "q"], Errors(" error | warning "));
         Console.WriteLine(Summary(Text.Grep(build, @"Warning\(s\)|Error\(s\)")));
+        if (modules.Length == 0 && Shell.Capture("git", ["status", "--porcelain", "--", "openapi"]).Output is { Length: > 0 } rewritten)
+        {
+            throw new CaseFailure($"--- the build rewrote the template's OpenAPI document:\n{rewritten}");
+        }
+
         var test = Must("test.log", "dotnet", ["test", "--no-build"], output =>
         {
             var lines = Text.Lines(output).Where(line => !Regex.IsMatch(line, @"^\s+at ")).ToList();
@@ -239,8 +244,16 @@ static class Verify
         Console.WriteLine();
         string[] fake = ["--subscription", "00000000-0000-0000-0000-000000000001", "--tenant", "00000000-0000-0000-0000-000000000002"];
         Must("tools.log", "dotnet", ["scripts/restore-tools.cs"], All);
+        var (issuer, issuerOption) = item.Switches.GitHubCi
+            ? ("https://token.actions.githubusercontent.com", Array.Empty<string>())
+            : ("https://gitlab.com", ["--oidc-issuer", "https://gitlab.com"]);
         var bootstrap = Must("bootstrap.log", "dotnet",
-            ["scripts/bootstrap.cs", "--", "--environment", "dev", .. fake, "--location", "westeurope", "--oidc-subject", "repo:acme/shop:environment:dev", "--what-if"], All);
+            ["scripts/bootstrap.cs", "--", "--environment", "dev", .. fake, "--location", "westeurope", "--oidc-subject", "repo:acme/shop:environment:dev", .. issuerOption, "--what-if"], All);
+        if (!bootstrap.Contains($"for repo:acme/shop:environment:dev from {issuer}", StringComparison.Ordinal))
+        {
+            throw new CaseFailure($"--- the bootstrap plan lacks the federated credential from {issuer}\n{bootstrap}");
+        }
+
         Text.Print(Text.Grep(bootstrap, "roles the AppHost grants|What-if").Select(line => line.Length > 90 ? line[..90] : line));
         Text.Print(Text.Grep(Must("teardown.log", "dotnet", ["scripts/teardown.cs", "--", "--environment", "prod", .. fake, "--what-if"], All), "What-if"));
         var token = Must("dev-token.log", "dotnet", ["scripts/dev-token.cs", "--", "--role", "Orders.Read.All", "--what-if"], All);
@@ -368,7 +381,7 @@ static class Verify
                 "-o", "Persistence/Migrations"], Tail(20));
         }
 
-        Must("module-build.log", "dotnet", ["build", $"{Name}.slnx", "-v", "q"], Errors(" error "));
+        Must("module-build.log", "dotnet", ["build", $"{Name}.slnx", "-p:CI=false", "-v", "q"], Errors(" error "));
         Must("module-contracts.log", "dotnet", ["test", "--project", $"tests/{Name}.ContractTests", "--no-build"], Tail(30),
             new Dictionary<string, string> { ["UPDATE_SNAPSHOTS"] = "1" });
     }

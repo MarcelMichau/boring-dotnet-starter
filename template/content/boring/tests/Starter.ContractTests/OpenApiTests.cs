@@ -26,6 +26,7 @@ public sealed class OpenApiTests
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var document = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.CancellationToken))!;
-        Snapshots.AssertMatches("openapi/v1.json", document, "OpenAPI document");
+        document.AsObject().Remove("servers");
+        Snapshots.AssertGenerated("openapi/v1.json", document, "OpenAPI document");
     }
 }

@@ -3,6 +3,15 @@
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
     <UserSecretsId>4b0f7c2e-9a51-4e3d-8c26-1f5e7a9d0b34</UserSecretsId>
   </PropertyGroup>
+  <PropertyGroup>
+    <OpenApiGenerateDocuments Condition="'$(CI)' == 'true' Or '$(_IsPublishing)' == 'true' Or '$(RuntimeIdentifier)' != ''">false</OpenApiGenerateDocuments>
+    <OpenApiDocumentsDirectory>../../../openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name v1</OpenApiGenerateDocumentsOptions>
+    <OpenApiGenerationEnvironment>Production</OpenApiGenerationEnvironment>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Starter.ServiceDefaults\Starter.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Starter.Modularity\Starter.Modularity.csproj" />
@@ -14,4 +23,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Starter.ArchitectureTests" />
   </ItemGroup>
+  <Target Name="InvalidateOpenApiDocuments" BeforeTargets="GenerateOpenApiDocuments"
+          Inputs="@(ReferenceCopyLocalPaths);$(OpenApiDocumentsDirectory)/v1.json;appsettings.json;$(MSBuildProjectFullPath)" Outputs="$(_OpenApiDocumentsCache)">
+    <Delete Files="$(_OpenApiDocumentsCache)" />
+  </Target>
 </Project>

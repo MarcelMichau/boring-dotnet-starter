@@ -98,7 +98,7 @@
       "description": "List the module in the module catalog. The architecture tests fail until it is.",
       "manualInstructions": [
         {
-          "text": "List ModuleName in the module catalog (the architecture tests fail until you do). In src/Modules/Acme.Shop.Modules/ModuleCatalog.cs, add to ModuleCatalog.All:\n        new Acme.Shop.ModuleName.ModuleNameModule(),\nIf removing an example, follow README.md before changing any migration or snapshot.\nThen accept the new OpenAPI document: UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests"
+          "text": "List ModuleName in the module catalog (the architecture tests fail until you do). In src/Modules/Acme.Shop.Modules/ModuleCatalog.cs, add to ModuleCatalog.All:\n        new Acme.Shop.ModuleName.ModuleNameModule(),\nIf removing an example, follow README.md before changing any migration or snapshot.\nThen run dotnet build and commit the updated openapi/v1.json."
         }
       ],
       "actionId": "<guid>",

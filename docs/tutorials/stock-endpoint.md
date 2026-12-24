@@ -88,4 +88,4 @@ dotnet test --project tests/Modules/Inventory/Acme.Shop.Inventory.IntegrationTes
 
 Expect 200 and 100 units of `SKU-1`. The generated authorisation matrix also exercises access to the new route. If SQL reports a missing table, check that the migration belongs to `InventoryDbContext`. The fixture starts a fresh database independently of the development AppHost.
 
-The OpenAPI snapshot will change. You’ll review it alongside the [new event contract](stock-event.md).
+The build updates `openapi/v1.json`. You’ll review it alongside the [new event contract](stock-event.md).

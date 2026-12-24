@@ -10,6 +10,35 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### The build writes the OpenAPI document
+
+`dotnet build` now writes `openapi/v1.json` with `Microsoft.Extensions.ApiDescription.Server`, so you no longer accept
+API changes with `UPDATE_SNAPSHOTS=1`. With `CI=true` the build leaves the file alone and the contract test fails on
+drift. The document no longer has a `servers` entry, which only described the test client.
+
+**Migration**
+
+1. Add `<PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.1" />` to
+   `Directory.Packages.props`.
+2. Copy the `OpenApi…` property group, the package reference and the `InvalidateOpenApiDocuments` target from
+   `Starter.Api.csproj`.
+3. Copy `OpenApiTests.cs` and `Snapshots.cs` from the contract tests.
+4. Run `dotnet restore --force-evaluate` and `dotnet build`, then commit the lock files and `openapi/v1.json`.
+5. If your CI system doesn't set `CI=true`, set it.
+
+### Bootstrap accepts another CI system's OIDC issuer
+
+`scripts/bootstrap.cs` always trusted GitHub Actions' issuer, so with `--ci none` another CI system couldn't sign in.
+`--oidc-issuer` sets the issuer and defaults to GitHub Actions. To adopt it, copy `bootstrap.cs` and rerun it with your
+issuer and subject: it updates the existing federated credential.
+
+### Unit prices have at most two decimal places
+
+In the Orders sample, SQL rounded a more precise `unitPrice` after the API had returned the order and published its
+total. `POST /v1/orders` now returns 400 for it.
+
+**Breaking** for clients that send more than two decimal places. If you kept the sample, copy `PlaceOrderRequest.cs`.
+
 ### Dead-letter replay honours `--dry-run` and its filters
 
 - A bare `--dry-run` was ignored, so the Worker's documented `job dlq-replay --subscription … --dry-run` replayed the
