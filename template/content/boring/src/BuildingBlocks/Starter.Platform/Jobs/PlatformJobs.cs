@@ -26,6 +26,13 @@ public static class PlatformJobs
     public static IDictionary<string, string> SwitchMappings { get; } =
         DeadLetterReplayOptions.SwitchMappings.Concat(AuditEraseOptions.SwitchMappings).ToDictionary(StringComparer.Ordinal);
 
+    public static string[] ExpandFlags(IReadOnlyList<string> args) =>
+    [
+        .. args.Select((arg, index) => !DeadLetterReplayOptions.IsDryRunSwitch(arg) ? arg
+            : bool.TryParse(args.ElementAtOrDefault(index + 1), out _) ? DeadLetterReplayOptions.DryRunSwitch
+            : $"{DeadLetterReplayOptions.DryRunSwitch}=true"),
+    ];
+
     public static IReadOnlyDictionary<string, WorkerJob> Compose(IEnumerable<IModule> modules)
     {
         var jobs = new Dictionary<string, WorkerJob>(StringComparer.Ordinal);

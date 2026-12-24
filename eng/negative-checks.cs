@@ -45,9 +45,9 @@ static class Checks
         string ArchitectureTests() => Dotnet("test", "--project", $"tests/{ns}.ArchitectureTests");
         string ContractTests() => Dotnet("test", "--project", $"tests/{ns}.ContractTests");
 
-        Console.WriteLine("### 1. Banned API (DateTime.UtcNow) in a building block");
+        Console.WriteLine("### 1. Banned APIs (DateTime.UtcNow, Task.Wait and Task.WaitAll overloads) in a building block");
         using (new FileGuard().Write($"src/BuildingBlocks/{ns}.SharedKernel/Probe.cs",
-            $"namespace {ns}.SharedKernel;\ninternal static class Probe {{ public static System.DateTime Now() => System.DateTime.UtcNow; }}\n"))
+            $"namespace {ns}.SharedKernel;\ninternal static class Probe {{ public static System.DateTime Now() => System.DateTime.UtcNow; public static void Block(Task task) {{ task.Wait(1); Task.WaitAll(task, task); }} }}\n"))
         {
             FirstErrors(Dotnet("build", $"src/BuildingBlocks/{ns}.SharedKernel"));
         }
@@ -250,7 +250,8 @@ static class Checks
         using (var guard = new FileGuard())
         {
             Edit(guard, "openapi/v1.json", text => Files.Replace(text, "\"version\": \"1.0.0\"", "\"version\": \"0.9.0\"", firstOnly: true));
-            Text.Show(ContractTests(), "failed OpenApi|differs from the committed|failed:", 3);
+            var drift = Shell.Capture("dotnet", ["test", "--project", $"tests/{ns}.ContractTests"], new Dictionary<string, string> { ["CI"] = "true" }).Output;
+            Text.Show(drift, "failed OpenApi|differs from the committed|failed:", 3);
         }
 
         if (Directory.Exists("src/Modules/Orders"))

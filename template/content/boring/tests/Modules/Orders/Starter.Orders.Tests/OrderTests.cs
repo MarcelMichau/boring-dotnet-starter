@@ -172,5 +172,29 @@ public sealed class OrderTests
         Assert.AreEqual(expectedCode, Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
         Assert.HasCount(raised, order.DomainEvents);
     }
+
+    [TestMethod]
+    public void Cancel_WhenShipped_ReturnsConflictAndRaisesNothing()
+    {
+        var order = OrderBuilder.Shipped().Build();
+
+        var outcome = order.Cancel("changed my mind", _clock.GetUtcNow());
+
+        Assert.AreEqual("orders.already-shipped", Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
+        Assert.AreEqual(OrderStatus.Shipped, order.Status);
+        Assert.IsEmpty(order.DomainEvents);
+    }
+
+    [TestMethod]
+    public void Expedite_WhenShipped_ReturnsConflictAndRaisesNothing()
+    {
+        var order = OrderBuilder.Shipped().Build();
+
+        var outcome = order.Expedite(_clock.GetUtcNow());
+
+        Assert.AreEqual("orders.already-shipped", Assert.IsInstanceOfType<ConflictError>(outcome.Value).Code);
+        Assert.IsFalse(order.IsExpress);
+        Assert.IsEmpty(order.DomainEvents);
+    }
     //#endif
 }

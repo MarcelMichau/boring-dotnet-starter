@@ -152,7 +152,6 @@ internal static class Compute
                 job.Configuration.ReplicaRetryLimit = 0;
             });
 
-
         List<DatabasePrincipal> principals =
         [
             new(apiIdentity, AppRuntimeRole.Name),

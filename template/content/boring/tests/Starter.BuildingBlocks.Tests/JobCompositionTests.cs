@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Polly.CircuitBreaker;
 using Starter.Messaging;
 using Starter.Modularity;
 using Starter.Modularity.Jobs;
@@ -11,6 +14,8 @@ namespace Starter.BuildingBlocks.Tests;
 [TestClass]
 public sealed class JobCompositionTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     [DataRow("smoke-test", "platform")]
     [DataRow("send-invoices", "billing")]
@@ -53,6 +58,35 @@ public sealed class JobCompositionTests
         var error = Assert.ThrowsExactly<InvalidOperationException>(() => ExternalServices.Origin("rates", url));
         StringAssert.Contains(error.Message, "ExternalServices:rates:Url");
         Assert.DoesNotContain("example.org", error.Message);
+    }
+
+    [TestMethod]
+    public async Task SmokeTest_ClientRejectsTheRequest_FailsTheChecksInsteadOfThrowing()
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Testing" });
+        builder.Configuration["Smoke:ApiBaseAddress"] = "http://api";
+        builder.Configuration["Smoke:ProtectedPath"] = "/v1/orders";
+        PlatformJobs.Smoke.Register(builder);
+        var handler = new RejectingHandler();
+        builder.Services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => handler));
+        using var host = builder.Build();
+        await using var scope = host.Services.CreateAsyncScope();
+
+        var exitCode = await scope.ServiceProvider.GetRequiredService<IJob>().RunAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(1, exitCode);
+        Assert.AreEqual(2, handler.Requests);
+    }
+
+    private sealed class RejectingHandler : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            throw new BrokenCircuitException();
+        }
     }
 
     private sealed class ExampleJob : IJob

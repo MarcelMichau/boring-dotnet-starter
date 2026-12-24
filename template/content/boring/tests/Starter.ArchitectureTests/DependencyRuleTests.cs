@@ -131,9 +131,6 @@ public sealed class DependencyRuleTests
     public void DomainTypes_UseInfrastructureTypes_NeverHappens()
     {
         var rule = Types().That().ResideInNamespaceMatching(@".*\.Domain(\..*)?$")
-            // NotDependOnAnyTypesThat filters the dependency targets themselves. NotDependOnAny(Types()...) would only
-            // match types in the loaded architecture, and EF Core, ASP.NET Core and Azure SDK assemblies aren't loaded,
-            // so that form passed vacuously (caught by eng/negative-checks.sh).
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^(Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|Azure)(\..*)?$")
             .Because("the domain model stays free of infrastructure (rule 5)")
             .WithoutRequiringPositiveResults();

@@ -1,4 +1,3 @@
-
 param location string = resourceGroup().location
 
 @description('dev or prod: severities, and the prod-only alerts (#3 latency, #8 SQL pressure).')
@@ -46,7 +45,6 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01' existing = {
   }
 }
 
-
 resource sqlAuditLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   name: 'audit'
   scope: sqlServer::master
@@ -65,7 +63,6 @@ resource sqlAuditing 'Microsoft.Sql/servers/auditingSettings@2023-08-01' = {
   }
   dependsOn: [ sqlAuditLogs ]
 }
-
 
 resource actionGroup 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
   name: 'alerts-${environmentName}'
@@ -87,7 +84,6 @@ resource actionGroup 'Microsoft.Insights/actionGroups@2024-10-01-preview' = {
     ] : []
   }
 }
-
 
 var jobFailed = 'ContainerAppSystemLogs_CL | where Reason_s in ("BackoffLimitExceeded", "DeadlineExceeded")'
 
@@ -218,7 +214,6 @@ resource logAlertRules 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [fo
     actions: { actionGroups: [ actionGroup.id ] }
   }
 }]
-
 
 resource deadLetters 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   name: 'dead-letters-${environmentName}'

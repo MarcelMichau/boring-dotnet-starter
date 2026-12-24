@@ -19,9 +19,10 @@ internal sealed class RatesOptions
 In `OrdersModule.cs`, import `Microsoft.Extensions.Options` and `System.Net.Http.Headers`. Replace the existing `AddHttpClient<RatesClient>` registration inside `AddApi` with the following.
 
 ```csharp
+var requireKey = builder.Configuration.GetValue<bool>("ExternalSecrets:Enabled");
 builder.Services.AddOptions<RatesOptions>()
     .BindConfiguration("Rates")
-    .Validate(options => !string.IsNullOrWhiteSpace(options.ApiKey), "Rates:ApiKey is required.")
+    .Validate(options => !requireKey || !string.IsNullOrWhiteSpace(options.ApiKey), "Rates:ApiKey is required.")
     .ValidateOnStart();
 
 builder.Services.AddHttpClient<RatesClient>("rates", (services, http) =>
@@ -32,6 +33,8 @@ builder.Services.AddHttpClient<RatesClient>("rates", (services, http) =>
 });
 ```
 
+The AppHost sets `ExternalSecrets:Enabled` for the hosts that need a provider key. Require the key only then: `dotnet build` also starts the API, to [write the OpenAPI document](../reference/api.md#openapi--scalar), and has no key.
+
 Keep the value out of URLs, logs, source files, workflow variables and deployment state.
 
 ## 2. Separate local and Azure storage
@@ -41,7 +44,7 @@ Keep the value out of URLs, logs, source files, workflow variables and deploymen
 
 ## 3. Check access and rotation
 
-Without a key the API should fail startup with `Rates:ApiKey is required.` Keep tests offline by adding the following entry to both `ApiSettings` in `tests/Acme.Shop.Testing/TestTokens.cs` and `s_fakeWiring` in `tests/Acme.Shop.ArchitectureTests/TestHosts.cs`.
+Without a key the API should fail startup under the AppHost with `Rates:ApiKey is required.` Keep tests offline by adding the following entry to both `ApiSettings` in `tests/Acme.Shop.Testing/TestTokens.cs` and `s_fakeWiring` in `tests/Acme.Shop.ArchitectureTests/TestHosts.cs`.
 
 ```csharp
 ["Rates:ApiKey"] = "stub-only",

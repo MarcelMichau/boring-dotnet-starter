@@ -49,7 +49,6 @@ internal static class Networking
             infra.GetProvisionableResources().OfType<SubnetResource>().Single(subnet => subnet.BicepIdentifier.Contains("private_endpoints", StringComparison.Ordinal))
                 .DefaultOutboundAccess = false);
 
-
         if (profile.NatGateway)
         {
             aca.WithNatGateway(builder.AddNatGateway("nat"));

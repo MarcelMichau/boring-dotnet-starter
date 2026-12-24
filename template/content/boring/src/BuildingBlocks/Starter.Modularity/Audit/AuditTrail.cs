@@ -100,6 +100,7 @@ public sealed record AuditCursor(DateTimeOffset OccurredAt, Guid Id)
             var parts = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(value)).Split('|');
             if (parts.Length == 2
                 && long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
+                && ticks <= DateTimeOffset.MaxValue.Ticks
                 && Guid.TryParse(parts[1], out var id))
             {
                 cursor = new AuditCursor(new DateTimeOffset(ticks, TimeSpan.Zero), id);

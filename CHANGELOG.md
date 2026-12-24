@@ -10,6 +10,86 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### The build writes the OpenAPI document
+
+`dotnet build` now writes `openapi/v1.json` with `Microsoft.Extensions.ApiDescription.Server`, so you no longer accept
+API changes with `UPDATE_SNAPSHOTS=1`. With `CI=true` the build leaves the file alone and the contract test fails on
+drift. The document no longer has a `servers` entry, which only described the test client.
+
+**Breaking** for an API that can't start without a provider key: the build starts it with no secrets, so the build fails.
+
+**Migration**
+
+1. Add `<PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.1" />` to
+   `Directory.Packages.props`.
+2. Copy the `OpenApi…` property group, the package reference and the `InvalidateOpenApiDocuments` target from
+   `Starter.Api.csproj`.
+3. If the API validates a provider key at startup, require it only when `ExternalSecrets:Enabled` is true. The AppHost
+   sets that for the hosts that need a key.
+4. Copy `OpenApiTests.cs` and `Snapshots.cs` from the contract tests, and the `[openapi/*.json]` section of
+   `.editorconfig`.
+5. In `templates/module/.template.config/template.json`, replace the instruction to accept the document with
+   `UPDATE_SNAPSHOTS=1` by `Then run dotnet build and commit the updated openapi/v1.json.` Update the same advice in your
+   `README.md`.
+6. Run `dotnet restore --force-evaluate` and `dotnet build`, then commit the lock files and `openapi/v1.json`.
+7. If your CI system doesn't set `CI=true`, set it.
+
+### Bootstrap accepts another CI system's OIDC issuer
+
+`scripts/bootstrap.cs` always trusted GitHub Actions' issuer, so with `--ci none` another CI system couldn't sign in.
+`--oidc-issuer` sets the issuer and defaults to GitHub Actions. To adopt it, copy `bootstrap.cs` and rerun it with your
+issuer and subject: it updates the existing federated credential.
+
+### Unit prices have at most two decimal places
+
+In the Orders sample, SQL rounded a more precise `unitPrice` after the API had returned the order and published its
+total. `POST /v1/orders` now returns 400 for it.
+
+**Breaking** for clients that send more than two decimal places. If you kept the sample, copy `PlaceOrderRequest.cs`.
+
+### Dead-letter replay honours `--dry-run` and its filters
+
+- A bare `--dry-run` was ignored, so the Worker's documented `job dlq-replay --subscription … --dry-run` replayed the
+  messages. Every spelling of the switch now lists them. The runbook's `DeadLetterReplay:DryRun=true` form always worked.
+- `Subject`, `Since` and a small `Max` could end the job before it reached a match, because each dead letter that didn't
+  match was released at once and received again. The job now holds those until it finishes.
+- The job logs what it replayed even when it fails part-way.
+
+**Migration** — copy `DeadLetterReplay.cs`, `PlatformJobs.cs` and `WorkerJobs.cs`, keeping your solution's namespaces and
+jobs. To add the tests, copy `DeadLetterReplayTests.cs`, and `TestHosts.cs` with `ConfigurationRuleTests.cs`.
+
+### Bans on blocking waits and the in-memory EF provider take effect
+
+`BannedSymbols.txt` listed `Task.WaitAll` and `UseInMemoryDatabase` without parameters, which matched no overload, and
+banned only the parameterless `Task.Wait()`. It now lists every overload.
+
+**Breaking** for code that calls `Task.Wait(…)` with arguments, `Task.WaitAll` or `UseInMemoryDatabase`: the build fails
+with `RS0030`.
+
+**Migration** — copy the new `Task` and `InMemoryDbContextOptionsExtensions` lines, then await the tasks and test against
+SQL.
+
+### Shipped orders can't be cancelled or expedited
+
+In the Orders sample with workflows, cancelling or expediting a shipped order now returns 409 with the code
+`orders.already-shipped`. Before, both succeeded.
+
+**Breaking** for clients that cancel or expedite shipped orders. If you kept the sample, copy the `Shipped` checks from
+`Order.cs`.
+
+### Durable Task spans are exported
+
+The Worker didn't subscribe to the `Microsoft.DurableTask` activity source, so orchestrations and activities were missing
+from traces. To adopt the fix, copy the `AddSource` call from `WorkflowsRegistration.cs`.
+
+### Audit cursor, idempotency and smoke-test edge cases
+
+- An audit `cursor` with an out-of-range timestamp returns 400 instead of 500 (`AuditTrail.cs`).
+- A request that loses a race for an idempotency key returns 409 `idempotency.in-progress` instead of 500 when the winner
+  has already released the key (`SqlIdempotencyStore.cs`).
+- The smoke test logs a failed check when the HTTP client times out or its circuit is open, instead of crashing before it
+  runs the remaining checks (`SmokeTest.cs`).
+
 ### YamlDotNet 18.1.2
 
 **Migration** — add `<PackageVersion Include="YamlDotNet" Version="18.1.2" />` to the

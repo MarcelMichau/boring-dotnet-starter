@@ -32,7 +32,7 @@ public void Cancel_WhenShipped_ReturnsConflict()
 {
     var order = OrderBuilder.Shipped().Build();
 
-    var outcome = order.Cancel("changed my mind", Clock.Now);
+    var outcome = order.Cancel("changed my mind", _clock.GetUtcNow());
 
     Assert.IsInstanceOfType<ConflictError>(outcome.Value);
 }
@@ -73,7 +73,7 @@ The module fixture accepts a custom API factory for handwritten doubles. Its con
 
 ## Layer 3 — System tests (`Starter.SystemTests`)
 
-Whole application via `DistributedApplicationTestingBuilder.CreateAsync<Projects.Starter_AppHost>()` with the Local profile: the Azure SQL Database container, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
+Whole application via `DistributedApplicationTestingBuilder.CreateAsync<ApplicationHost>()` with the Local profile: the Azure SQL Database container, Service Bus emulator, Durable Task Scheduler emulator, API, Worker, migration service.
 
 Few, each a business flow across processes:
 

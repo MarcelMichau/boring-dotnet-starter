@@ -34,18 +34,17 @@ The catalogue is the single place where the hosts discover modules. If you skip 
 
 ## Check the contract
 
-Run the architecture and contract tests. The new audit endpoint changes the OpenAPI document, so expect a snapshot difference.
+Run the architecture and contract tests. The build adds the new audit endpoint to `openapi/v1.json`.
 
 ```sh
 dotnet test --project tests/Acme.Shop.ArchitectureTests
 dotnet test --project tests/Acme.Shop.ContractTests
 ```
 
-Review the diff for `GET /v1/inventory/audit` and unexpected changes. Once satisfied, update the snapshot from Bash and run the contract tests again.
+Both suites should pass. Review the diff for `GET /v1/inventory/audit` and unexpected changes.
 
 ```sh
-UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests
-dotnet test --project tests/Acme.Shop.ContractTests
+git diff -- openapi
 ```
 
-Both suites should now pass. Review the generated files and snapshot together before committing. See [why registration is explicit](../adr/0026-add-modules-with-a-generated-item-template.md#decision).
+Commit the generated files and the document together. See [why registration is explicit](../adr/0026-add-modules-with-a-generated-item-template.md#decision).

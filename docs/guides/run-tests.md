@@ -29,7 +29,7 @@ Integration tests use SQL. System tests start the application through Aspire. If
 
 ## 3. Review contract changes
 
-If a contract test fails after an intentional change, start from a clean snapshot directory. In Bash, regenerate the snapshots, inspect the OpenAPI diff and check for new event files.
+A local build rewrites `openapi/v1.json`. Event schemas change only when you accept them. After an intentional change, start from a clean snapshot directory. In Bash, regenerate the schemas, inspect the OpenAPI diff and check for new event files.
 
 ```sh
 UPDATE_SNAPSHOTS=1 dotnet test --project tests/Acme.Shop.ContractTests

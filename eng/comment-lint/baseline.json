@@ -1,7 +1,4 @@
 {
-  "template/content/boring/src/BuildingBlocks/Starter.Messaging/DeadLetterReplay.cs": {
-    "7369e9b7a7501383d344ce3d2500c456784d5a2bc7dcbbac857c1a203519422f": 1
-  },
   "template/content/boring/src/BuildingBlocks/Starter.Messaging/OutboxRelay.cs": {
     "2fb14f9c6fec81a7a001a4920594f6a396f048d82d7b68d1f0fa90f972afb67f": 1
   },
@@ -97,10 +94,7 @@
   },
   "template/content/boring/tests/Starter.ArchitectureTests/DependencyRuleTests.cs": {
     "412764dccfbad3763f8737f1ea826771d1bb4987c43712ef1b2846790c465f0b": 1,
-    "7f8aee16a93bbd5fd6d9c7346e7c81c2fea60b2c759b5e536e0f27f9aeb66dab": 1,
-    "98da960e422e64654632af24296a647c9b417ddcc7115dc04ff9951ea341192e": 1,
-    "bc0bb8bfa79aea4d3348738f756ec537b99d0369044d20567954dbbf6a741c33": 1,
-    "fd58ba1752fa9f6f28501810c05925b7c060f4c455cfff8d811fd91f12c4dc9b": 1
+    "bc0bb8bfa79aea4d3348738f756ec537b99d0369044d20567954dbbf6a741c33": 1
   },
   "template/content/boring/tests/Starter.ArchitectureTests/EndpointRuleTests.cs": {
     "2d84fd4ca406dc14290fe27f94e9c6ce14bb91fd615f372930bbfe2421a73fad": 1

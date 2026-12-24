@@ -42,6 +42,16 @@ internal static class Snapshots
         }
     }
 
+    public static void AssertGenerated(string relativePath, JsonNode actual, string what)
+    {
+        var committed = Read(PathOf(relativePath));
+        if (!JsonNode.DeepEquals(committed, actual))
+        {
+            var difference = committed is null ? string.Empty : FirstDifference(Format(committed), Format(actual));
+            Assert.Fail($"{what} differs from the committed {relativePath}{difference}. Run `dotnet build` without CI=true, which rewrites it, and commit the result.");
+        }
+    }
+
     private static string UpdateHint(string what) =>
         $"If the change to the {what} is intended, run `UPDATE_SNAPSHOTS=1 dotnet test --project tests/{typeof(Snapshots).Assembly.GetName().Name}` and commit the result.";
 

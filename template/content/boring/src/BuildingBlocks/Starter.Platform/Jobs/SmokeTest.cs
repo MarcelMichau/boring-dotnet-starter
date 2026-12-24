@@ -49,7 +49,7 @@ internal sealed partial class SmokeTest(HttpClient http, IOptions<SmokeTestOptio
             LogCheck(logger, path, (int)response.StatusCode, (int)expected, passed ? "passed" : "failed");
             return passed;
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             LogCheckError(logger, exception, path);
             return false;

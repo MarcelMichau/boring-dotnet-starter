@@ -10,7 +10,7 @@ Starter.AppHost/
     Identity.cs                       # AddBicepTemplate("entra", ...) + ("entra-preauth", ...) — dev/prod only
     Bicep/
       entra.bicep                     # API application + service principal; docs client (dev only)
-      entra-preauth.bicep             # dev only: pre-authorises the docs client on the API's scopes
+      entra-preauth.bicep             # pre-authorises the docs client (dev) and configured clients on the API's scopes
 ```
 
 - Each template declares the extension inline — `extension 'br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0'` — so it doesn't depend on Aspire finding a `bicepconfig.json` next to the template.

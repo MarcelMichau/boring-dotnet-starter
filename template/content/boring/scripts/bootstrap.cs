@@ -42,9 +42,22 @@ var devAllowedIps = new Option<string?>("--dev-allowed-ips") { Description = "Co
 var checkRoles = new Option<bool>("--check-roles") { Description = "Only check that the deploy identity may assign every role the AppHost grants; change nothing. CI runs this before each deploy." };
 var oidcSubject = new Option<string?>("--oidc-subject") { Description = "Exact OIDC subject the CI system presents for this environment. Default (GitHub): the repository's effective subject." };
 
+var oidcIssuer = new Option<string>("--oidc-issuer")
+{
+    Description = "OIDC issuer URL of the CI system, exactly as its tokens carry it.",
+    DefaultValueFactory = _ => "https://token.actions.githubusercontent.com",
+};
+oidcIssuer.Validators.Add(result =>
+{
+    if (!Uri.TryCreate(result.GetValueOrDefault<string>(), UriKind.Absolute, out var issuer) || issuer.Scheme != Uri.UriSchemeHttps)
+    {
+        result.AddError("--oidc-issuer must be an absolute https URL, e.g. https://gitlab.com.");
+    }
+});
+
 var root = new RootCommand("One-time Azure and GitHub setup for an environment.")
 {
-    environment, subscription, location, tenant, whatIf, checkRoles, oidcSubject,
+    environment, subscription, location, tenant, whatIf, checkRoles, oidcSubject, oidcIssuer,
 //#if (ci == "github")
     repository, prodReviewers, devAllowedIps,
 //#endif
@@ -79,7 +92,8 @@ root.SetAction(async (parse, cancellationToken) =>
         return 1;
     }
 
-    Out.Detail($"OIDC subject {subject}");
+    var issuer = parse.GetValue(oidcIssuer)!;
+    Out.Detail($"OIDC subject {subject}, issuer {issuer}");
     var published = AspireRoles.Published(env);
     var roles = published.Roles;
     var whatIfOnly = parse.GetValue(whatIf);
@@ -88,7 +102,7 @@ root.SetAction(async (parse, cancellationToken) =>
     var roleName = whatIfOnly ? Plan.RoleName : await Arm.RoleNamesAsync(arm, subscriptionId, roles, cancellationToken);
     Out.Detail($"roles the AppHost grants ({roles.Count}): {string.Join(", ", roles.Select(roleName))}");
     Out.Detail($"resource providers it needs ({published.ResourceProviders.Count}): {string.Join(", ", published.ResourceProviders)}");
-    plan.Print(subject, roles);
+    plan.Print(issuer, subject, roles);
     if (whatIfOnly)
     {
         Out.Step("What-if: nothing was changed.");
@@ -105,7 +119,7 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Step($"2. Deploy identity {plan.IdentityName} and its federated credential");
     var identity = (await group.GetUserAssignedIdentities().CreateOrUpdateAsync(WaitUntil.Completed, plan.IdentityName,
         new UserAssignedIdentityData(new AzureLocation(plan.Location)), cancellationToken)).Value;
-    await Arm.PutFederatedCredentialAsync(credential, identity.Id, subject, cancellationToken);
+    await Arm.PutFederatedCredentialAsync(credential, identity.Id, issuer, subject, cancellationToken);
     var principalId = identity.Data.PrincipalId!.Value;
     var clientId = identity.Data.ClientId!.Value;
     Out.Detail($"client ID {clientId}, principal ID {principalId}");
@@ -238,11 +252,11 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
         ["Azure__ResourceGroup"] = ResourceGroup,
     };
 
-    public void Print(string subject, IReadOnlyCollection<string> roles)
+    public void Print(string issuer, string subject, IReadOnlyCollection<string> roles)
     {
         Out.Step($"Plan for {Environment}");
         Out.Detail($"1. the resource providers above, registered on subscription {Subscription}; resource group {ResourceGroup} in {Location}");
-        Out.Detail($"2. managed identity {IdentityName}; federated credential 'github' for {subject}");
+        Out.Detail($"2. managed identity {IdentityName}; federated credential 'github' for {subject} from {issuer}");
         Out.Detail($"3. Contributor and Role Based Access Control Administrator on {ResourceGroup}; the latter may assign/delete only the {roles.Count} roles above");
         Out.Detail("4. Microsoft Graph Application.ReadWrite.OwnedBy for the identity (needs an admin)");
         Out.Detail($"5. deploy variables {string.Join(", ", Variables(Guid.Empty, Guid.Empty).Keys)}");
@@ -342,9 +356,7 @@ static class Arm
         }
     }
 
-    public const string GitHubIssuer = "https://token.actions.githubusercontent.com";
-
-    public static async Task PutFederatedCredentialAsync(TokenCredential credential, ResourceIdentifier identity, string subject, CancellationToken cancellationToken)
+    public static async Task PutFederatedCredentialAsync(TokenCredential credential, ResourceIdentifier identity, string issuer, string subject, CancellationToken cancellationToken)
     {
         var token = await credential.GetTokenAsync(new TokenRequestContext(["https://management.azure.com/.default"]), cancellationToken);
         using var http = new HttpClient();
@@ -353,7 +365,7 @@ static class Arm
         request.Headers.Authorization = new("Bearer", token.Token);
         request.Content = new StringContent(JsonSerializer.Serialize(new
         {
-            properties = new { issuer = GitHubIssuer, subject, audiences = new[] { "api://AzureADTokenExchange" } },
+            properties = new { issuer, subject, audiences = new[] { "api://AzureADTokenExchange" } },
         }), Encoding.UTF8, "application/json");
         using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)

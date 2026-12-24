@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -105,6 +106,26 @@ public sealed class PlaceOrderTests
         var errors = problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToList();
         Assert.IsTrue(errors.Any(e => e.Contains("CustomerReference", StringComparison.OrdinalIgnoreCase)), string.Join(", ", errors));
         Assert.IsTrue(errors.Any(e => e.Contains("Quantity", StringComparison.OrdinalIgnoreCase)), string.Join(", ", errors));
+    }
+
+    [TestMethod]
+    [DataRow("9.999", HttpStatusCode.BadRequest)]
+    [DataRow("9.990", HttpStatusCode.Created)]
+    public async Task PlaceOrder_UnitPrice_AllowsTwoDecimalPlaces(string unitPrice, HttpStatusCode expected)
+    {
+        using var client = OrdersApi.Api.CreateUserClient(OrdersPermissions.Write);
+        var price = decimal.Parse(unitPrice, CultureInfo.InvariantCulture);
+        var body = new { customerReference = "CUST-1", deliveryAddress = "x", lines = new[] { new { sku = "SKU-1", quantity = 1, unitPrice = price } } };
+
+        using var response = await client.PlaceAsync(body, ct: TestContext.CancellationToken);
+
+        Assert.AreEqual(expected, response.StatusCode);
+        if (expected == HttpStatusCode.BadRequest)
+        {
+            var problem = await HttpAssert.ProblemAsync(expected, code: null, response);
+            var error = problem.GetProperty("errors").EnumerateObject().Single();
+            StringAssert.EndsWith(error.Name, "UnitPrice", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [TestMethod]

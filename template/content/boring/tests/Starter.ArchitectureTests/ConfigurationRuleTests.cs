@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Caching.Hybrid;
+using Starter.Messaging;
 using Starter.Modularity.Configuration;
 using Starter.Modularity.Jobs;
 using Starter.Modules;
@@ -117,6 +118,24 @@ public sealed class ConfigurationRuleTests
         }
 
         await built.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow(true, "--dry-run")]
+    [DataRow(true, "--dry-run", "--max", "5")]
+    [DataRow(true, "--dry-run", "true")]
+    [DataRow(true, "--dry-run=true")]
+    [DataRow(true, "--Dry-Run")]
+    [DataRow(true, "/dry-run")]
+    [DataRow(true, "-dry-run", "true")]
+    [DataRow(true, "--DeadLetterReplay:DryRun")]
+    [DataRow(false, "--dry-run", "false")]
+    [DataRow(false)]
+    public void DeadLetterReplay_DryRunFlag_IsNeverIgnored(bool expected, params string[] flags)
+    {
+        using var built = TestHosts.Build("Worker", job: "dlq-replay", jobArguments: flags);
+
+        Assert.AreEqual(expected, built.Services.GetRequiredService<IOptions<DeadLetterReplayOptions>>().Value.DryRun);
     }
 
     [TestMethod]

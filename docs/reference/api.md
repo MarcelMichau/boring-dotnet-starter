@@ -13,7 +13,11 @@ Use this reference when calling an endpoint or defining a new one. See [request 
 - `Microsoft.AspNetCore.OpenApi` uses `AddOpenApiCore()` and an `IAdditionalOpenApiDocumentNameResolver` that reads version groups from Asp.Versioning's `IApiVersionDescriptionProvider`. Runtime and build-time generation use the same document names, one per API version.
 - Use .NET 11's **OpenAPI 3.2** default. Scalar renders it and completes the authorization-code flow with PKCE ([ADR 0018](../adr/0018-generate-versioned-openapi-with-aspnet-core.md)).
 - Transformers add: OAuth2 security scheme (Entra auth code + PKCE), per-operation security from the endpoint's permission, ProblemDetails responses for documented errors, `Idempotency-Key` / `If-Match` headers where required.
-- **Build-time generation** (`Microsoft.Extensions.ApiDescription.Server`) writes `openapi/v1.json` into the repo; CI fails if it differs from the committed file.
+- **Build-time generation** (`Microsoft.Extensions.ApiDescription.Server`) writes `openapi/v1.json` into the repo; CI fails if it differs from the committed file. The settings are in the API's project file:
+  - The build runs the API's startup in the `Production` environment with a mock server. It needs no database or Azure connection. An API that throws at startup fails the build.
+  - It is off when `CI=true`, so a CI build can't hide drift, and for publishes and builds for a specific runtime. Those can target another architecture, whose output the generator can't load.
+  - Gap filled: the package regenerates only when the API's own assembly changes. The `InvalidateOpenApiDocuments` target also covers the referenced module and building-block assemblies, `appsettings.json` and the document itself.
+  - The package names a second version's file `v1_v2.json`.
 - **Scalar** and `/openapi` are mapped only when `Api:Docs:Enabled` (local + dev on, prod off). In dev, Scalar signs in via the docs client with PKCE `S256` and the configured `/scalar/` callback. The authority defaults to `AzureAd:Instance` plus `AzureAd:TenantId`; `Api:Docs:OAuth:Authority` (an absolute `https` URL such as `https://contoso.ciamlogin.com/<tenant-id>`) overrides it for a docs client in another tenant.
 
 ## Validation

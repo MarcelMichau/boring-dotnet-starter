@@ -42,7 +42,7 @@ internal static class WorkerJobs
     private static HostApplicationBuilder CreateBuilder(WorkerJob registration, string[] args)
     {
         var builder = Host.CreateApplicationBuilder(args);
-        builder.Configuration.AddCommandLine(args, PlatformJobs.SwitchMappings);
+        builder.Configuration.AddCommandLine(PlatformJobs.ExpandFlags(args), PlatformJobs.SwitchMappings);
         builder.AddExternalSecrets(builder.Environment.IsDevelopment());
         builder.AddServiceDefaults();
         if (registration.ModuleName is not null)

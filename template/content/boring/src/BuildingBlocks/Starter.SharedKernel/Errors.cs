@@ -1,6 +1,5 @@
 namespace Starter.SharedKernel;
 
-
 public sealed record NotFoundError(string Resource, string Id);
 
 public sealed record UnavailableError(string Code, string Detail, TimeSpan? RetryAfter = null);

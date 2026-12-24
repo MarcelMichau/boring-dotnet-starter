@@ -60,7 +60,7 @@ The helper waits for the first inbox entry, stops the Worker, sends a targeted c
 
 ## 4. Review the contracts and run the tests
 
-From the solution root, run the contract suite. Expect differences for the new routes and event. Regenerate the snapshots in Bash.
+From the solution root, run the contract suite. Expect a difference for the new event. The build has already added the new routes to the OpenAPI document. Regenerate the event schemas in Bash.
 
 ```sh
 dotnet test --project tests/Acme.Shop.ContractTests

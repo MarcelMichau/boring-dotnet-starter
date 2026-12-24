@@ -36,7 +36,9 @@ internal sealed class SqlIdempotencyStore(PlatformDbContext db, TimeProvider clo
             catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2627 or 2601 })
             {
                 db.Entry(record).State = EntityState.Detached;
-                return Held((await db.IdempotencyRecords.FindAsync([callerId, key], cancellationToken))!);
+                return await db.IdempotencyRecords.FindAsync([callerId, key], cancellationToken) is { } winner
+                    ? Held(winner)
+                    : new IdempotencyClaim(Claimed: false, requestHash, Response: null);
             }
         }
 

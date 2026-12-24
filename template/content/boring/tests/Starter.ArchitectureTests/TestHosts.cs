@@ -26,7 +26,7 @@ internal static class TestHosts
     };
 
     public static IHost Build(string host, string environment = ApiFactory.TestingEnvironment, string? job = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null, IReadOnlyList<string>? jobArguments = null)
     {
         var project = $"{SolutionAssemblies.RootNamespace}.{host}";
         var contentRoot = Path.Combine(SolutionAssemblies.RepositoryRoot.FullName, "src", "Hosts", project);
@@ -41,6 +41,7 @@ internal static class TestHosts
                 "dlq-replay" => new[] { "--subscription=unused/unused" },
                 _ => Array.Empty<string>(),
             },
+            .. jobArguments ?? [],
         ];
 
         if (host == "Api")

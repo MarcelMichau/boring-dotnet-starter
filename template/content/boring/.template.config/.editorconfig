@@ -1,0 +1,2 @@
+[variants/openapi-*.json]
+insert_final_newline = false

@@ -86,6 +86,13 @@ internal sealed class Order : AggregateRoot
         {
             return AlreadyCancelled();
         }
+        //#if (workflows)
+
+        if (Status == OrderStatus.Shipped)
+        {
+            return AlreadyShipped();
+        }
+        //#endif
 
         Status = OrderStatus.Cancelled;
         CancelledAt = now;
@@ -126,6 +133,13 @@ internal sealed class Order : AggregateRoot
         {
             return AlreadyCancelled();
         }
+        //#if (workflows)
+
+        if (Status == OrderStatus.Shipped)
+        {
+            return AlreadyShipped();
+        }
+        //#endif
 
         if (IsExpress)
         {
@@ -146,7 +160,7 @@ internal sealed class Order : AggregateRoot
             case OrderStatus.Cancelled:
                 return AlreadyCancelled();
             case OrderStatus.Shipped:
-                return new ConflictError("orders.already-shipped", $"Order '{Id}' is already shipped.");
+                return AlreadyShipped();
             case OrderStatus.Placed:
                 return new ConflictError(NotConfirmedCode, $"Order '{Id}' isn't confirmed yet.");
             case OrderStatus.Confirmed:
@@ -161,6 +175,8 @@ internal sealed class Order : AggregateRoot
 
     /// <summary>Shipping before confirmation is refused with this code; the workflow retries it.</summary>
     public const string NotConfirmedCode = "orders.not-confirmed";
+
+    private ConflictError AlreadyShipped() => new("orders.already-shipped", $"Order '{Id}' is already shipped.");
 
     //#endif
     private ConflictError AlreadyCancelled() => new("orders.already-cancelled", $"Order '{Id}' is already cancelled.");
