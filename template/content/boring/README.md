@@ -364,7 +364,7 @@ dotnet scripts/teardown.cs -- --environment dev --subscription <id> --what-if
 dotnet scripts/teardown.cs -- --environment dev --subscription <id>
 ```
 
-Every script takes `--what-if`, which prints the plan and changes nothing, and `--help`.
+`bootstrap.cs`, `teardown.cs` and `dev-token.cs` take `--what-if`, which prints the plan and changes nothing, and `--help`.
 
 ## Template provenance
 

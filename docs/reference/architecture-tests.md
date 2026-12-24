@@ -43,4 +43,4 @@ The same project also runs the health-endpoint, authorization-policy, authentica
 
 Two layout rules are reviewed rather than tested: each module's DbContext uses its own schema with no cross-schema foreign keys or queries, and building blocks hold no business concepts.
 
-API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyzers**: `DateTime.Now/UtcNow` (use `TimeProvider`), `Task.Result`/`.Wait()`, EF `UseInMemoryDatabase`, and `IsDevelopment()`/`IsProduction()`/`IsEnvironment()` outside Hosts. Logging analyzers CA1848/CA2254 as errors.
+API bans enforced at compile time with **Microsoft.CodeAnalysis.BannedApiAnalyzers**: `DateTime.Now/UtcNow` (use `TimeProvider`), `Task.Result`, every `Task.Wait` and `Task.WaitAll` overload, EF `UseInMemoryDatabase`, and `IsDevelopment()`/`IsProduction()`/`IsEnvironment()` outside Hosts. Logging analyzers CA1848/CA2254 as errors.

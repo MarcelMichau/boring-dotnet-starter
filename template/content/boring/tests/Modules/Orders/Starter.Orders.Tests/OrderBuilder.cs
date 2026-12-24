@@ -14,6 +14,10 @@ internal sealed class OrderBuilder
 
     public static OrderBuilder Confirmed() => new OrderBuilder().Then(order => order.Confirm(s_placedAt.AddMinutes(1)).Value);
 
+    //#if (workflows)
+    public static OrderBuilder Shipped() => Confirmed().Then(order => order.Ship(s_placedAt.AddMinutes(2)).Value);
+
+    //#endif
     public static OrderBuilder Expedited() => new OrderBuilder().Then(order => order.Expedite(s_placedAt.AddMinutes(1)).Value);
 
     public Order Build()

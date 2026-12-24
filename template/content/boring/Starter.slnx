@@ -10,6 +10,7 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/docs/">
+    <File Path="docs/data-handling.md" />
     <File Path="docs/external-services.md" />
     <File Path="docs/runbooks.md" />
   </Folder>

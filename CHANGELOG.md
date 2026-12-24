@@ -10,6 +10,45 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Dead-letter replay honours `--dry-run` and its filters
+
+- A bare `--dry-run` was ignored, so the Worker's documented `job dlq-replay --subscription … --dry-run` replayed the
+  messages. It now lists them. The runbook's `DeadLetterReplay:DryRun=true` form always worked.
+- `Subject`, `Since` and a small `Max` could end the job before it reached a match, because each dead letter that didn't
+  match was released at once and received again. The job now holds those until it finishes.
+
+**Migration** — copy `DeadLetterReplay.cs`, `PlatformJobs.cs` and `WorkerJobs.cs`, keeping your solution's namespaces and
+jobs. To add the tests, copy `DeadLetterReplayTests.cs`, and `TestHosts.cs` with `ConfigurationRuleTests.cs`.
+
+### Bans on blocking waits and the in-memory EF provider take effect
+
+`BannedSymbols.txt` listed `Task.WaitAll` and `UseInMemoryDatabase` without parameters, which matched no overload, and
+banned only the parameterless `Task.Wait()`. It now lists every overload.
+
+**Breaking** for code that calls `Task.Wait(…)` with arguments, `Task.WaitAll` or `UseInMemoryDatabase`: the build fails
+with `RS0030`.
+
+**Migration** — copy the new `Task` and `InMemoryDbContextOptionsExtensions` lines, then await the tasks and test against
+SQL.
+
+### Shipped orders can't be cancelled or expedited
+
+In the Orders sample with workflows, cancelling or expediting a shipped order now returns 409 with the code
+`orders.already-shipped`. Before, both succeeded. If you kept the sample, copy the `Shipped` checks from `Order.cs`.
+
+### Durable Task spans are exported
+
+The Worker didn't subscribe to the `Microsoft.DurableTask` activity source, so orchestrations and activities were missing
+from traces. To adopt the fix, copy the `AddSource` call from `WorkflowsRegistration.cs`.
+
+### Audit cursor, idempotency and smoke-test edge cases
+
+- An audit `cursor` with an out-of-range timestamp returns 400 instead of 500 (`AuditTrail.cs`).
+- A request that loses a race for an idempotency key returns 409 `idempotency.in-progress` instead of 500 when the winner
+  has already released the key (`SqlIdempotencyStore.cs`).
+- The smoke test logs a failed check when the HTTP client times out or its circuit is open, instead of crashing before it
+  runs the remaining checks (`SmokeTest.cs`).
+
 ### YamlDotNet 18.1.2
 
 **Migration** — add `<PackageVersion Include="YamlDotNet" Version="18.1.2" />` to the

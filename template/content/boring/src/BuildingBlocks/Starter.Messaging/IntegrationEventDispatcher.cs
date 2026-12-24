@@ -4,9 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Starter.SharedKernel;
 
 namespace Starter.Messaging;
@@ -14,8 +12,6 @@ namespace Starter.Messaging;
 public sealed class IntegrationEventDispatcher(
     IntegrationEventRegistry registry,
     IServiceScopeFactory scopes,
-    IHostEnvironment environment,
-    IOptions<MessagingOptions> options,
     TimeProvider clock,
     ILogger<IntegrationEventDispatcher> logger)
 {
@@ -58,8 +54,6 @@ public sealed class IntegrationEventDispatcher(
         return outcome;
     }
 
-    private string ActorId => string.IsNullOrWhiteSpace(options.Value.ActorId) ? environment.ApplicationName : options.Value.ActorId;
-
     private async Task<DispatchOutcome> DispatchCoreAsync(string module, IncomingMessage message, CancellationToken cancellationToken)
     {
         var registration = registry.HandlerFor(module, message.Subject);
@@ -85,8 +79,7 @@ public sealed class IntegrationEventDispatcher(
 
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        services.GetRequiredService<IActorContext>().Use(
-            new Actor(ActorId, ActorType.Service, OnBehalfOfId: message.InitiatedBy));
+        services.GetRequiredService<IActorContext>().Use(WorkerActor.OnBehalfOf(services, message.InitiatedBy));
 
         var db = (DbContext)services.GetRequiredService(registration.DbContextType);
         var key = message.InboxKey;

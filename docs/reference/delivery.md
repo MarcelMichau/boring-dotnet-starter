@@ -23,6 +23,7 @@ Check the subscription’s ordering mode first. It determines whether a failed d
 
 - Manual-trigger Container Apps Job built from the Worker project: `job dlq-replay --subscription orders/billing [--subject …] [--since …] [--max 100] [--dry-run]`.
 - For each dead-lettered message: sends a targeted copy (`TargetedCopy.For`, shared with delayed redelivery) to the topic with a **new** `MessageId`, `DeliverTo = billing`, `OriginalMessageId = <original>`, same body/Subject/SessionId/`initiated-by`, and **no** `RedeliveryCount`, so it gets the full redelivery schedule again; then completes the dead letter. Only the target subscription receives it.
+- `--subject` and `--since` narrow the selection. The job reads past dead letters that don't match and releases them when it finishes.
 - `--dry-run` lists what would be replayed without changing anything.
 - Every replay is logged (job execution ID, counts per subject).
 - Permissions: Service Bus Data Sender and Data Receiver on the namespace, like the Worker (Aspire assigns the roles at namespace scope).

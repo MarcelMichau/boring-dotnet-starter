@@ -45,9 +45,9 @@ static class Checks
         string ArchitectureTests() => Dotnet("test", "--project", $"tests/{ns}.ArchitectureTests");
         string ContractTests() => Dotnet("test", "--project", $"tests/{ns}.ContractTests");
 
-        Console.WriteLine("### 1. Banned API (DateTime.UtcNow) in a building block");
+        Console.WriteLine("### 1. Banned APIs (DateTime.UtcNow, Task.Wait and Task.WaitAll overloads) in a building block");
         using (new FileGuard().Write($"src/BuildingBlocks/{ns}.SharedKernel/Probe.cs",
-            $"namespace {ns}.SharedKernel;\ninternal static class Probe {{ public static System.DateTime Now() => System.DateTime.UtcNow; }}\n"))
+            $"namespace {ns}.SharedKernel;\ninternal static class Probe {{ public static System.DateTime Now() => System.DateTime.UtcNow; public static void Block(Task task) {{ task.Wait(1); Task.WaitAll(task, task); }} }}\n"))
         {
             FirstErrors(Dotnet("build", $"src/BuildingBlocks/{ns}.SharedKernel"));
         }

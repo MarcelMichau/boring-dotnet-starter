@@ -5,5 +5,16 @@ P:System.DateTimeOffset.Now;Use TimeProvider (inject it; FakeTimeProvider in tes
 P:System.DateTimeOffset.UtcNow;Use TimeProvider (inject it; FakeTimeProvider in tests)
 P:System.Threading.Tasks.Task`1.Result;Await the task instead of blocking
 M:System.Threading.Tasks.Task.Wait;Await the task instead of blocking
-M:System.Threading.Tasks.Task.WaitAll;Await Task.WhenAll instead of blocking
-M:Microsoft.EntityFrameworkCore.InMemoryDbContextOptionsExtensions.UseInMemoryDatabase;Test against the real SQL engine; the in-memory provider is not used
+M:System.Threading.Tasks.Task.Wait(System.Int32);Await the task instead of blocking
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Await the task instead of blocking
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Await the task instead of blocking
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Await the task instead of blocking
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);Await the task instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.ReadOnlySpan{System.Threading.Tasks.Task});Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Collections.Generic.IEnumerable{System.Threading.Tasks.Task},System.Threading.CancellationToken);Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Await Task.WhenAll instead of blocking
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Await Task.WhenAll instead of blocking
+T:Microsoft.EntityFrameworkCore.InMemoryDbContextOptionsExtensions;Test against the real SQL engine; the in-memory provider is not used

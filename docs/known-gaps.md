@@ -43,4 +43,3 @@ These were reviewed on 2026-12-12 and are worth doing alongside related work. Ea
 | Concurrency | Decode `If-Match` once, combining the comparison with setting the original value. | 428 for a missing header, 412 before domain logic, and EF's concurrency check for races after loading. |
 | Runtime options | Replace the six-method activator with `AddActivatedSingleton`. | Activation before every hosted service starts, if that matters, plus last-valid-value handling and rejection metrics. |
 | Generated CI | Factor the repeated restore and build into a local composite action. | Job names, the initial build gate, test isolation, coverage summaries and the contract baseline. |
-| Test fixtures | The smoke system test can use `RunJobAsync` like its neighbours. | Startup diagnostics on failure. |

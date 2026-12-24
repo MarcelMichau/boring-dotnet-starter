@@ -4,6 +4,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+//#if (workflows)
+using OpenTelemetry.Trace;
+//#endif
 using Starter.Messaging;
 using Starter.Modules;
 using Starter.SharedKernel;
@@ -182,6 +185,18 @@ public sealed partial class ConventionRuleTests
         DependencyRuleTests.AssertNoViolations(violations, "Telemetry names are under the root namespace (rule 18).");
     }
 
+    //#if (workflows)
+    [TestMethod]
+    public void Worker_DurableTaskSpans_AreTraced()
+    {
+        using var worker = TestHosts.Build("Worker");
+        _ = worker.Services.GetRequiredService<TracerProvider>();
+        using var source = new ActivitySource("Microsoft.DurableTask");
+
+        Assert.IsTrue(source.HasListeners());
+    }
+
+    //#endif
     [TestMethod]
     public void FeatureFlags_HaveAnOwnerAndAnUnexpiredRemovalDate()
     {

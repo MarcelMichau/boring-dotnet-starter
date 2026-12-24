@@ -1,4 +1,3 @@
-
 param location string = resourceGroup().location
 param environmentName string
 param definition string

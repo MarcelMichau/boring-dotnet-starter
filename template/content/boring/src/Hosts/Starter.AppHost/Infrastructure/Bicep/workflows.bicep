@@ -1,4 +1,3 @@
-
 param location string = resourceGroup().location
 
 @description('The scheduler name before its resource-group suffix, from the AppHost\'s naming convention.')

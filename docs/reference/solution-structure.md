@@ -10,7 +10,7 @@ global.json                  # pins .NET 11 SDK; dotnet test in Microsoft.Testin
 Directory.Build.props        # net11.0, C# 15, nullable, warnings-as-errors, analyzers (incl. BannedApiAnalyzers)
 Directory.Packages.props     # Central Package Management (shared with scripts/)
 NuGet.config                 # nuget.org only, package source mapping for every package
-BannedSymbols.txt            # DateTime.Now/UtcNow, Task.Result, UseInMemoryDatabase, …
+BannedSymbols.txt            # DateTime.Now/UtcNow, Task.Result/Wait/WaitAll, UseInMemoryDatabase, …
 BannedSymbols.EnvironmentChecks.txt # IsDevelopment()/IsEnvironment() etc., banned outside Hosts
 ps-rule.yaml                 # PSRule for Azure options
 .ps-rule/                    # analyse.ps1 + justified, environment-scoped suppressions
@@ -34,7 +34,7 @@ src/
                              # (scheduled jobs, dlq-replay, smoke-test, audit-retention, audit-erase)
     Starter.MigrationService/# applies every module's EF migrations, then exits
   BuildingBlocks/
-    Starter.SharedKernel/    # Entity, AggregateRoot, IDomainEvent, typed-ID helpers, shared error cases,
+    Starter.SharedKernel/    # AggregateRoot, IDomainEvent, shared error cases, audit and personal-data attributes,
                              # ICurrentActor/IActorContext interfaces, IIntegrationEvent
     Starter.Messaging/       # outbox/inbox entities + EF config, relay, processors, dispatcher
     Starter.Modularity/      # what module code uses: IModule, permissions, error -> ProblemDetails mapping, idempotency +

@@ -22,17 +22,7 @@ public sealed class PlatformTests
     }
 
     [TestMethod]
-    public async Task SmokeTest_Started_ExitsWithSuccess()
-    {
-        var result = await AppFixture.App.ResourceCommands.ExecuteCommandAsync("smoke-test", KnownResourceCommands.StartCommand, TestContext.CancellationToken);
-        Assert.IsTrue(result.Success, result.Message);
-
-        var smokeTest = await AppFixture.App.ResourceNotifications.WaitForResourceAsync(
-            "smoke-test", e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text), TestContext.CancellationToken);
-        Assert.AreEqual(0, smokeTest.Snapshot.ExitCode);
-    }
-
-    [TestMethod]
+    [DataRow("smoke-test")]
     [DataRow("housekeeping")]
     [DataRow("audit-retention")]
     public async Task ScheduledJob_Started_ExitsWithSuccess(string job) =>
