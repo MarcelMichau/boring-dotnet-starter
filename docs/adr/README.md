@@ -21,6 +21,8 @@ Each record explains why the template makes a particular choice. For current beh
 - [0019. Scale the Worker with KEDA Service Bus rules and managed identity](0019-scale-the-worker-with-keda-and-managed-identity.md)
 - [0022. Run long workflows on a private Durable Task Scheduler](0022-run-workflows-on-durable-task-scheduler.md)
 - [0028. Build messaging on the Service Bus SDK, not MassTransit](0028-build-messaging-on-the-service-bus-sdk.md)
+- [0031. Number outbox rows with EF Core's HiLo generator](0031-number-outbox-rows-with-ef-core-hilo.md)
+- [0032. Use one duplicate detection window locally and in Azure](0032-use-one-duplicate-detection-window.md)
 
 ### API and identity
 

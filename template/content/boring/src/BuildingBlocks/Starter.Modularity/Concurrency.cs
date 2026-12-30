@@ -75,8 +75,8 @@ public static class ConcurrencyEndpoints
                     "Send the resource's current ETag in the If-Match header.",
                     "concurrency.if-match-required")
                 : await next(context));
-        builder.WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status428PreconditionRequired, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));
-        builder.WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status412PreconditionFailed, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));
+        builder.ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        builder.ProducesProblem(StatusCodes.Status412PreconditionFailed);
         return builder;
     }
 

@@ -7,12 +7,6 @@
         "requested": "[3.0.1, )",
         "resolved": "3.0.1",
         "contentHash": "lkqtQZGPFAeKvizrKh+j8VXebU3eKAPLx/Va1mgWuljZ5960DzoaqSoX6rSLxANFAboA0J2Le0Y0We1gXh1Lyw=="
-      },
-      "YamlDotNet": {
-        "type": "Direct",
-        "requested": "[18.1.2, )",
-        "resolved": "18.1.2",
-        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

@@ -3,6 +3,9 @@
     <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Acme.Shop.ServiceDefaults\Acme.Shop.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Modularity\Acme.Shop.Modularity.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Acme.Shop.Platform\Acme.Shop.Platform.csproj" />

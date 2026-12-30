@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07, revised 2026-12-10
-- **Related:** [Messaging](../concepts/reliable-messaging.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md), [ADR 0028](0028-build-messaging-on-the-service-bus-sdk.md)
+- **Related:** [Messaging](../concepts/reliable-messaging.md), [ADR 0016](0016-test-messaging-against-the-service-bus-emulator.md), [ADR 0028](0028-build-messaging-on-the-service-bus-sdk.md), [ADR 0031](0031-number-outbox-rows-with-ef-core-hilo.md) (changes how the sequence is read)
 
 ## Context
 

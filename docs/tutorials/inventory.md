@@ -83,6 +83,6 @@ The SKU length matches the Orders input limit. SQL Server changes `Version` on e
 dotnet ef migrations add AddStockItems -p src/Modules/Inventory/Acme.Shop.Inventory -c InventoryDbContext -o Persistence/Migrations
 ```
 
-Open the new `AddStockItems` migration under `Persistence/Migrations/`. Its `Up` method should create `inventory.StockItems` and insert two rows with 100 units each. If EF cannot find the context, check the project path and run `dotnet build` to see compilation errors.
+Open the new `AddStockItems` migration under `Persistence/Migrations/`. Its `Up` method should create `inventory.StockItems` and insert two rows with 100 units each. If EF cannot find the context, check the project path, check that `ModuleCatalog.All` lists the module, and run `dotnet build` to see compilation errors.
 
 Next, [read the opening balances through the API](stock-endpoint.md).

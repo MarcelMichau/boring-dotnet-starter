@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Starter.Messaging;
 using Starter.Modularity.Persistence;
 //-:cnd:noEmit
@@ -39,12 +38,4 @@ internal sealed class ModuleNameDbContext(DbContextOptions<ModuleNameDbContext> 
         modelBuilder.AddOutbox().AddInbox().AddAuditEntries();
         modelBuilder.MapAggregateRowVersions();
     }
-}
-
-internal sealed class ModuleNameDbContextDesignTimeFactory : IDesignTimeDbContextFactory<ModuleNameDbContext>
-{
-    public ModuleNameDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<ModuleNameDbContext>()
-            .UseSqlServer("Server=design-time-only", sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", ModuleNameDbContext.Schema))
-            .Options);
 }

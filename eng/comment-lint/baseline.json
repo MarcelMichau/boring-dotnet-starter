@@ -11,9 +11,6 @@
   "template/content/boring/src/BuildingBlocks/Starter.Platform/Jobs/SmokeTest.cs": {
     "ccedfad38e0965d3c06b83e7bc35f93951a5e336c7d3ff29e85f2047571a2218": 1
   },
-  "template/content/boring/src/BuildingBlocks/Starter.Platform/Starter.Platform.csproj": {
-    "da3e5f6e039ad106a100791feb2d876415c73a03a198aa700531614cda0f707a": 1
-  },
   "template/content/boring/src/BuildingBlocks/Starter.SharedKernel/Errors.cs": {
     "c5f3c4731068ad065cfceed738970fc6902e6bcf9c8bf11956d0f0e7204c5a8d": 1
   },
@@ -53,14 +50,8 @@
   "template/content/boring/src/Modules/Orders/Starter.Orders/Jobs/ExpireUnpaidOrdersJob.cs": {
     "7ed6f004a50fa2e85b09d3536e6594e4ae66a736afd872c1967b87867763f4cf": 1
   },
-  "template/content/boring/src/Modules/Orders/Starter.Orders/Starter.Orders.csproj": {
-    "470dc92ad102f86d9d7f01cc04e4ec92ffd2bb080fb129b688234c9516f65501": 1
-  },
   "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/ModuleNameOptions.cs": {
     "22159039e437ad6489f1f62d1270a5e6a7f4770258109d21184ef5a42d2c6b0d": 1
-  },
-  "template/content/boring/templates/module/src/Modules/ModuleName/Starter.ModuleName/Starter.ModuleName.csproj": {
-    "4b9e0c3e0e6a5a5d87e9b66478c6c85a9ecaa09ac1cd0fe4878eefe67d405fb1": 1
   },
   "template/content/boring/tests/Modules/Orders/Starter.Orders.IntegrationTests/ApiPlatformTests.cs": {
     "2531c9884284ce0b68cb4c5ceed8fd28a512f16ceb2bdc08be86ec9c2be5a85c": 1,

@@ -13,7 +13,7 @@ public static class MessagingModel
         {
             outbox.ToTable("OutboxMessages");
             outbox.HasKey(m => m.SequenceNumber);
-            outbox.Property(m => m.SequenceNumber).ValueGeneratedNever();
+            outbox.Property(m => m.SequenceNumber).UseHiLo(OutboxMessage.SequenceName);
             outbox.Property(m => m.Id).ValueGeneratedNever();
             outbox.HasIndex(m => m.Id).IsUnique();
             outbox.Property(m => m.Type).HasMaxLength(OutboxMessage.MaxTypeLength);

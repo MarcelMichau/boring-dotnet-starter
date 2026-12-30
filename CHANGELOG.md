@@ -10,6 +10,51 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### The outbox takes its sequence numbers from EF Core
+
+`OutboxMessage.SequenceNumber` uses EF Core's HiLo generator on the existing sequence, so adding a row with `AddAsync`
+numbers it. The schema and the send order are unchanged, and no migration is needed.
+
+**Breaking** for code that calls `Outbox.NextSequenceNumberAsync`, which is gone: leave `SequenceNumber` unset and add the
+row with `AddAsync`.
+
+**Migration** — copy `MessagingModel.cs` and the `Outbox` class in `IntegrationEventRegistry.cs`. If you kept the sample,
+copy `OutboxRelayTests.cs` too. Keep the sequence's increment at 1, because a larger one breaks the send order.
+
+### `dotnet ef` runs through the MigrationService
+
+`.config/dotnet-ef.json` makes the MigrationService the startup project, so modules no longer need a design-time factory.
+`dotnet ef` now finds a module's context only when `ModuleCatalog.All` lists the module, and always needs `-c <context>`,
+because it sees every module's context. Existing factories keep working.
+
+**Migration** (optional)
+
+1. Copy `.config/dotnet-ef.json`, and move the `Microsoft.EntityFrameworkCore.Design` reference from the modules and
+   `Starter.Platform` to `Starter.MigrationService.csproj`.
+2. Delete each `…DesignTimeFactory` class, including the one in `templates/module`.
+3. Run `dotnet restore --force-evaluate` and commit the lock files.
+
+### Topics detect duplicates for 5 minutes
+
+The window was 10 minutes in Azure and 5 in the emulator, and is now 5 in both. The next deploy changes existing topics in
+place. The inbox still discards a duplicate that arrives later. To adopt it, copy `Messaging.cs` from the AppHost. To keep
+10 minutes in Azure, set `DuplicateDetectionHistoryTimeWindow` by run mode, because the emulator rejects more than 5.
+
+### CI runs tests with `dotnet test --test-modules`
+
+`scripts/test.cs` is gone. SDK 11 can select test assemblies by pattern and collect coverage for each.
+
+**Migration** (optional) — copy the three *Tests* steps from `ci.yml`, then delete `scripts/test.cs` and its line in the
+solution file. If your test projects build in another configuration, change `Debug` in the patterns.
+
+### Library methods replace feature-gate and ProblemDetails code
+
+`RequireFeature` calls `WithFeatureGate` from `Microsoft.FeatureManagement.AspNetCore`, and the `If-Match`, idempotency and
+feature filters declare their responses with `ProducesProblem`. Behaviour and the OpenAPI document are unchanged. The
+AppHost no longer suppresses `ASPIREAZURE001`, `ASPIREPIPELINES001` and `ASPIREPROBES001`, which Aspire 17 retired. To
+adopt it, copy `FeatureFlags.cs`, `Concurrency.cs` and `IdempotencyEndpoints.cs`, and reference
+`Microsoft.FeatureManagement.AspNetCore` instead of `Microsoft.FeatureManagement` in `Starter.Modularity.csproj`.
+
 ### The build writes the OpenAPI document
 
 `dotnet build` now writes `openapi/v1.json` with `Microsoft.Extensions.ApiDescription.Server`, so you no longer accept

@@ -19,7 +19,7 @@ ps-rule.yaml                 # PSRule for Azure options
 .github/workflows/           # ci.yml, deploy.yml + deploy-environment.yml (aspire deploy: dev, prod), codeql.yml
 openapi/                     # committed, build-generated OpenAPI documents (v1.json)
 contracts/                   # committed integration-event JSON Schemas
-scripts/                     # .NET file-based apps: bootstrap.cs, teardown.cs, dev-token.cs, restore-tools.cs, test.cs
+scripts/                     # .NET file-based apps: bootstrap.cs, teardown.cs, dev-token.cs, restore-tools.cs
   shared/                    # C# helpers included by the script entry points with #:include
 templates/module/            # the boring-module item template, names already substituted
 docs/                        # runbooks.md, data-handling.md, external-services.md

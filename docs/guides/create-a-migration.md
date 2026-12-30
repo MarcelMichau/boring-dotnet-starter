@@ -15,7 +15,7 @@ builder.HasIndex(order => order.CustomerReference);
 
 ## 2. Generate a new migration
 
-From the solution root, select the module's project and context explicitly. Its design-time factory can build the model without a running database.
+From the solution root, select the module's project and context explicitly. `.config/dotnet-ef.json` makes the MigrationService the startup project, so EF finds the context of every module listed in `ModuleCatalog.All`. Neither command needs a running database.
 
 ```sh
 dotnet ef migrations add IndexOrderCustomerReference -p src/Modules/Orders/Acme.Shop.Orders -c OrdersDbContext

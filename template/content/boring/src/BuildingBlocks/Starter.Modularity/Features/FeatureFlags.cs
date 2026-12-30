@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.FeatureManagement;
+using Microsoft.FeatureManagement.AspNetCore;
 
 namespace Starter.Modularity.Features;
 
@@ -22,14 +21,8 @@ public static class FeatureFlags
         ArgumentException.ThrowIfNullOrWhiteSpace(feature);
 
         builder.WithMetadata(new RequiredFeatureMetadata(feature));
-        builder.WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status404NotFound, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));
-        builder.AddEndpointFilter(async (context, next) =>
-        {
-            var features = context.HttpContext.RequestServices.GetRequiredService<IVariantFeatureManagerSnapshot>();
-            return await features.IsEnabledAsync(feature, context.HttpContext.RequestAborted)
-                ? await next(context)
-                : TypedResults.NotFound();
-        });
+        builder.ProducesProblem(StatusCodes.Status404NotFound);
+        builder.WithFeatureGate(feature);
         return builder;
     }
 }

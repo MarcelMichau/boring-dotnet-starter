@@ -52,7 +52,11 @@ jobs:
           git archive "origin/$GITHUB_BASE_REF" contracts 2>/dev/null | tar -x -C "$baseline" --strip-components 1 || echo "The base branch has no contracts/ yet."
           echo "CONTRACTS_BASELINE=$baseline" >> "$GITHUB_ENV"
       - name: Tests
-        run: dotnet scripts/test.cs -- tests/Starter.ArchitectureTests tests/Starter.BuildingBlocks.Tests tests/Starter.ContractTests 'tests/Modules/*/*.Tests'
+        run: >-
+          dotnet test --test-modules
+          "tests/*.ArchitectureTests/bin/Debug/*/*.ArchitectureTests.dll;tests/*.ContractTests/bin/Debug/*/*.ContractTests.dll;tests/**/*.Tests/bin/Debug/*/*.Tests.dll"
+          --max-parallel-test-modules 1 --coverage --coverage-output-format cobertura
+          --results-directory artifacts/coverage --no-artifact-post-processing
       - name: Scripts build
         run: for script in scripts/*.cs; do dotnet build "$script"; done
       - name: Coverage summary
@@ -75,7 +79,12 @@ jobs:
         run: dotnet scripts/restore-tools.cs
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
-        run: dotnet scripts/test.cs -- 'tests/Modules/*/*.IntegrationTests'
+        if: hashFiles('tests/Modules/*/*.IntegrationTests/*.csproj') != ''
+        run: >-
+          dotnet test --test-modules
+          "tests/Modules/*/*.IntegrationTests/bin/Debug/*/*.IntegrationTests.dll"
+          --max-parallel-test-modules 1 --coverage --coverage-output-format cobertura
+          --results-directory artifacts/coverage --no-artifact-post-processing
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('artifacts/coverage/**/*.cobertura.xml') != '' }}
         run: |
@@ -96,7 +105,11 @@ jobs:
         run: dotnet scripts/restore-tools.cs
       - run: dotnet restore --locked-mode && dotnet build --no-restore
       - name: Tests
-        run: dotnet scripts/test.cs -- tests/Starter.SystemTests
+        run: >-
+          dotnet test --test-modules
+          "tests/*.SystemTests/bin/Debug/*/*.SystemTests.dll"
+          --max-parallel-test-modules 1 --coverage --coverage-output-format cobertura
+          --results-directory artifacts/coverage --no-artifact-post-processing
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('artifacts/coverage/**/*.cobertura.xml') != '' }}
         run: |
