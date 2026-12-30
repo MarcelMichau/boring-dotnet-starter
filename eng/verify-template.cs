@@ -271,7 +271,8 @@ static class Verify
     static void CheckGeneratedOpenApi()
     {
         Must("openapi.log", "dotnet", ["build", $"src/Hosts/{Name}.Api", "-p:CI=false", "-v", "q"], Errors(" error "));
-        if (Shell.Capture("git", ["status", "--porcelain", "--", "openapi"]).Output is { Length: > 0 } rewritten)
+        Must("openapi-add.log", "git", ["add", "openapi"], All);
+        if (Shell.Capture("git", ["diff", "--cached", "--name-only", "--", "openapi"]).Output is { Length: > 0 } rewritten)
         {
             throw new CaseFailure($"--- the build rewrote the template's OpenAPI document:\n{rewritten}");
         }
