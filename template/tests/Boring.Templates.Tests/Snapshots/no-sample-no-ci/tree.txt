@@ -1,4 +1,5 @@
 .boring.json
+.config/dotnet-ef.json
 .config/dotnet-tools.json
 .editorconfig
 .gitattributes

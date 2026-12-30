@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Starter.Modularity.Idempotency;
 
 namespace Starter.Platform.Idempotency;
@@ -56,12 +55,4 @@ internal sealed class IdempotencyRecord
     public byte[]? ResponseBody { get; set; }
 
     public byte[] Version { get; set; } = [];
-}
-
-internal sealed class PlatformDbContextDesignTimeFactory : IDesignTimeDbContextFactory<PlatformDbContext>
-{
-    public PlatformDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<PlatformDbContext>()
-            .UseSqlServer("Server=design-time-only", sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", PlatformDbContext.Schema))
-            .Options);
 }

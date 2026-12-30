@@ -422,14 +422,14 @@ static class Verify
 
         Files.Edit($"{project}/Persistence/Configurations/BillingItemConfiguration.cs",
             source => Files.Replace(source, "ToTable(\"Items\")", "ToTable(\"Replacements\")"));
-        Must("ef-add.log", "dotnet", ["ef", "migrations", "add", "Replacement", "-p", project, "-o", "Persistence/Migrations"], Tail(20));
+        Must("ef-add.log", "dotnet", ["ef", "migrations", "add", "Replacement", "-p", project, "-c", "BillingDbContext", "-o", "Persistence/Migrations"], Tail(20));
         var replacement = File.ReadAllText(Directory.GetFiles(migrations, "*_Replacement.cs").Single());
         if (!replacement.Contains("CreateTable(") || !replacement.Contains("\"Replacements\"") || replacement.Contains("\"Items\""))
         {
             throw new CaseFailure("Expected a fresh replacement table without a reference to the removed Items table.");
         }
 
-        Must("ef-check.log", "dotnet", ["ef", "migrations", "has-pending-model-changes", "-p", project], Tail(20));
+        Must("ef-check.log", "dotnet", ["ef", "migrations", "has-pending-model-changes", "-p", project, "-c", "BillingDbContext"], Tail(20));
         Console.WriteLine("--- removed the unapplied example and scaffolded a replacement for the fresh SQL tests");
     }
 

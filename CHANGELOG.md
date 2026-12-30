@@ -10,6 +10,19 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### `dotnet ef` runs through the MigrationService
+
+`.config/dotnet-ef.json` makes the MigrationService the startup project, so modules no longer need a design-time factory.
+`dotnet ef` now finds a module's context only when `ModuleCatalog.All` lists the module, and always needs `-c <context>`,
+because it sees every module's context. Existing factories keep working.
+
+**Migration** (optional)
+
+1. Copy `.config/dotnet-ef.json`, and move the `Microsoft.EntityFrameworkCore.Design` reference from the modules and
+   `Starter.Platform` to `Starter.MigrationService.csproj`.
+2. Delete each `…DesignTimeFactory` class, including the one in `templates/module`.
+3. Run `dotnet restore --force-evaluate` and commit the lock files.
+
 ### The outbox takes its sequence numbers from EF Core
 
 `OutboxMessage.SequenceNumber` uses EF Core's HiLo generator on the existing sequence, so adding a row with `AddAsync`

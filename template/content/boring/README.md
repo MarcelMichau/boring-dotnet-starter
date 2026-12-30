@@ -184,6 +184,13 @@ architecture tests fail, naming the missing line, until the module is listed. Th
 with the updated `openapi/v1.json` and the hosts' and tests' updated `packages.lock.json` files: CI restores in locked
 mode.
 
+`dotnet ef` runs through the MigrationService (`.config/dotnet-ef.json`), so it finds a module's context once the module
+is in the catalog. To change the schema:
+
+```
+dotnet ef migrations add <Name> -p src/Modules/Billing/Starter.Billing -c BillingDbContext
+```
+
 `--allow-scripts yes` lets it run `dotnet sln add`. Without it, `dotnet new` asks first, and `--allow-scripts no` prints
 the command instead. Run it from the repository root: it adds the project references by searching upwards from there.
 
