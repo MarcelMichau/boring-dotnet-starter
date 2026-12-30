@@ -38,7 +38,6 @@ These were reviewed on 2026-12-12 and are worth doing alongside related work. Ea
 | Area | Smaller implementation | Preserve |
 |---|---|---|
 | Job registration | Register the smoke job's HTTP client as a keyed client (`AddAsKeyed`), and register every job with `AddScoped<IJob, TJob>()`. | The client name and resilience settings. Removing the public factory parameter affects custom jobs in generated projects. |
-| Teardown | Purge soft-deleted Key Vaults with `Azure.ResourceManager.KeyVault` (`GetDeletedKeyVaultAsync`, `PurgeDeletedAsync`) instead of REST calls. | The lookup-only 404 handling, the protection check, the scheduled date and cancellation. |
 | SQL maintenance | Put the outbox and idempotency cleanup loops together in Platform and reuse `ModuleTables`. | Explicit predicates and retention periods, especially the exclusion of unsent outbox rows. No reverse dependency from Messaging to Platform. |
 | Concurrency | Decode `If-Match` once, combining the comparison with setting the original value. | 428 for a missing header, 412 before domain logic, and EF's concurrency check for races after loading. |
 | Runtime options | Replace the six-method activator with `AddActivatedSingleton`. | Activation before every hosted service starts, if that matters, plus last-valid-value handling and rejection metrics. |

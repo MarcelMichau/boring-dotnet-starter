@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Scripts use the Azure SDK instead of REST calls
+
+`bootstrap.cs` creates the federated credential and `teardown.cs` purges Key Vaults through the Azure SDK. Behaviour is
+unchanged. To adopt it, copy both scripts and add
+`<PackageVersion Include="Azure.ResourceManager.KeyVault" Version="1.5.0" />` to `Directory.Packages.props`.
+
 ### The outbox takes its sequence numbers from EF Core
 
 `OutboxMessage.SequenceNumber` uses EF Core's HiLo generator on the existing sequence, so adding a row with `AddAsync`
