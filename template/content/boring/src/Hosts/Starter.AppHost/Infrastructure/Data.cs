@@ -1,21 +1,12 @@
 using Aspire.Hosting.Azure;
-using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.Roles;
 using Azure.Provisioning.Sql;
-using Azure.Provisioning.Storage;
 
 namespace Starter.AppHost.Infrastructure;
 
 internal static class Data
 {
     private const string DatabaseName = "app-db";
-
-    internal static ContainerAppEnvironmentVariable RuntimeDatabaseVariable(AzureResourceInfrastructure infra, IResourceBuilder<AzureSqlDatabaseResource> database) =>
-        new()
-        {
-            Name = $"ConnectionStrings__{database.Resource.Name}",
-            Value = database.Resource.ConnectionStringExpression.AsProvisioningParameter(infra, "appDatabase"),
-        };
 
     public static IResourceBuilder<AzureSqlDatabaseResource> AddData(this IDistributedApplicationBuilder builder, EnvironmentProfile profile, Network? network)
     {
@@ -28,17 +19,7 @@ internal static class Data
 
         if (network is not null)
         {
-            sql.WithAdminDeploymentScriptSubnet(network.DeploymentScripts);
             network.PrivateEndpoints.AddPrivateEndpoint(sql);
-
-            var scriptStorage = builder.AddAzureStorage("sqlstore")
-                .ConfigureInfrastructure(infra =>
-                {
-                    var account = infra.GetProvisionableResources().OfType<StorageAccount>().Single();
-                    account.AllowBlobPublicAccess = false;
-                    account.PublicNetworkAccess = StoragePublicNetworkAccess.Disabled;
-                });
-            sql.WithAdminDeploymentScriptStorage(scriptStorage);
         }
 
         sql.ConfigureInfrastructure(infra =>
@@ -61,14 +42,26 @@ internal static class Data
             }
 
             db.IsZoneRedundant = profile.ZoneRedundant;
-
-            if (profile.AzureNames is { } names)
-            {
-                var admin = infra.GetProvisionableResources().OfType<UserAssignedIdentity>().Single();
-                admin.Name = names.Issue(admin.ResourceType, admin.BicepIdentifier, admin.GetResourceNameRequirements(), "sql-admin").ToBicep();
-            }
         });
 
         return database;
+    }
+
+    public static void WithAdministrator(
+        this IResourceBuilder<AzureSqlDatabaseResource> database, IResourceBuilder<AzureUserAssignedIdentityResource> identity)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        database.ApplicationBuilder.CreateResourceBuilder(database.Resource.Parent)
+            .ClearDefaultRoleAssignments()
+            .ConfigureInfrastructure(infra =>
+            {
+                var server = infra.GetProvisionableResources().OfType<SqlServer>().Single();
+                infra.Remove(infra.GetProvisionableResources().OfType<UserAssignedIdentity>().Single());
+
+                server.Administrators.Login = identity.Resource.PrincipalName.AsProvisioningParameter(infra);
+                server.Administrators.Sid = identity.Resource.PrincipalId.AsProvisioningParameter(infra);
+            });
     }
 }

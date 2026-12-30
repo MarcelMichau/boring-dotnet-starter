@@ -46,6 +46,7 @@ Each record explains why the template makes a particular choice. For current beh
 - [0020. Zone redundancy in prod, and Durable Task Scheduler on Consumption](0020-zone-redundancy-in-prod.md)
 - [0025. Run smoke tests as one scheduled job inside the environment](0025-run-smoke-tests-as-one-scheduled-job.md)
 - [0030. Name Azure resources with Cloud Adoption Framework abbreviations](0030-name-azure-resources-with-caf-abbreviations.md)
+- [0033. Make the migrations identity the SQL administrator](0033-make-the-migrations-identity-the-sql-administrator.md)
 - [0034. Run the smoke test as a deploy pipeline step](0034-run-the-smoke-test-as-a-pipeline-step.md)
 
 ### Observability

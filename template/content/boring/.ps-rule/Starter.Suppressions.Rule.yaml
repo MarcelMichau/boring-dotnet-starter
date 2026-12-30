@@ -56,21 +56,6 @@ spec:
     exists: true
 
 ---
-# Synopsis: Aspire's storage account for the SQL admin deployment script holds only that script's transient files, behind a private endpoint. Its container instance mounts the file share with the account key, so shared-key access stays on.
-apiVersion: github.com/microsoft/PSRule/v1
-kind: SuppressionGroup
-metadata:
-  name: Starter.SqlDeploymentScriptStorage
-spec:
-  rule:
-    - Azure.Storage.LocalAuth
-    - Azure.Storage.SoftDelete
-    - Azure.Storage.ContainerSoftDelete
-  if:
-    field: tags.aspire-resource-name
-    equals: sqlstore
-
----
 # Synopsis: Documented dev differences: an external environment with IP allow rules on the API, no zone redundancy, scale to zero, the Developer App Configuration tier, and no purge protection, so teardown can purge.
 apiVersion: github.com/microsoft/PSRule/v1
 kind: SuppressionGroup

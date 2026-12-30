@@ -10,6 +10,40 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### The migrations identity is the SQL administrator
+
+Aspire's SQL deployment script is gone, with its administrator identity, storage account, `file` private endpoint, DNS
+zone and `deployment-scripts` subnet. The migrations identity is now the SQL server's Entra administrator, and apps and
+jobs reference the database with `WithReference(database)`. See
+[ADR 0033](docs/adr/0033-make-the-migrations-identity-the-sql-administrator.md).
+
+**Breaking** for AppHost code that uses `Network.DeploymentScripts`, `Data.RuntimeDatabaseVariable` or
+`WithRuntimeDatabase`.
+
+**Migration**
+
+1. Copy `Data.cs`, `Networking.cs`, `Jobs.cs` and `Compute.cs` from the AppHost, keeping your own changes, and remove the
+   `SqlDeploymentScriptStorage` group from `.ps-rule/`.
+2. Deploy. The administrator changes in place.
+3. Delete what the deploy no longer uses. Check each name first: these use the default names, with `<app>-<env>` as in
+   your resource group.
+
+   ```bash
+   rg=rg-<app>-<env>
+   az deployment-scripts list -g $rg --query '[].name' -o tsv          # then, for each:
+   az deployment-scripts delete -g $rg --name <script> --yes
+   az network private-endpoint delete -g $rg -n pep-<app>-<env>-files
+   az storage account list -g $rg --query '[].name' -o tsv             # st<app><env> and four characters
+   az storage account delete -g $rg -n <storage account> --yes
+   az network private-dns link vnet delete -g $rg -z privatelink.file.core.windows.net -n vnet-link --yes
+   az network private-dns zone delete -g $rg -n privatelink.file.core.windows.net --yes
+   az network vnet subnet delete -g $rg --vnet-name vnet-<app>-<env> -n deployment-scripts
+   az network nsg delete -g $rg -n nsg-<app>-<env>-deployment-scripts
+   az identity delete -g $rg -n id-<app>-<env>-sql-admin
+   ```
+
+4. Optionally rerun `scripts/bootstrap.cs`, so the deploy identity can no longer assign the storage role.
+
 ### `aspire deploy` runs the smoke test
 
 A `run-smoke-test` pipeline step starts the `smoke-test` job after the API and Worker roll out, and fails the deploy if

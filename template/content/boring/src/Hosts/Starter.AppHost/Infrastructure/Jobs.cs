@@ -68,6 +68,7 @@ internal static class Jobs
 
             if (usesDatabase)
             {
+                job.WithReference(dependencies.Database);
                 principals.Add(new DatabasePrincipal(identity, description.Access switch
                 {
                     JobAccess.AuditRetention => AppRuntimeRole.AuditRetention,
@@ -76,17 +77,16 @@ internal static class Jobs
                 }));
             }
 
-            var database = usesDatabase ? dependencies.Database : null;
             if (description.Schedule is { } schedule)
             {
-                job.PublishAsScheduledAzureContainerAppJob(schedule, (infra, containerAppJob) => Configure(infra, containerAppJob, database));
+                job.PublishAsScheduledAzureContainerAppJob(schedule, (_, containerAppJob) => Configure(containerAppJob));
             }
             else
             {
-                job.PublishAsAzureContainerAppJob((infra, containerAppJob) =>
+                job.PublishAsAzureContainerAppJob((_, containerAppJob) =>
                 {
                     containerAppJob.Configuration.TriggerType = ContainerAppJobTriggerType.Manual;
-                    Configure(infra, containerAppJob, database);
+                    Configure(containerAppJob);
                 });
             }
         }
@@ -94,13 +94,9 @@ internal static class Jobs
         return principals;
     }
 
-    private static void Configure(AzureResourceInfrastructure infra, ContainerAppJob job, IResourceBuilder<AzureSqlDatabaseResource>? database)
+    private static void Configure(ContainerAppJob job)
     {
         job.Configuration.ReplicaTimeout = ReplicaTimeoutSeconds;
         job.Configuration.ReplicaRetryLimit = 0;
-        if (database is not null)
-        {
-            job.Template.Containers.Single().Value!.Env.Add(Data.RuntimeDatabaseVariable(infra, database));
-        }
     }
 }
