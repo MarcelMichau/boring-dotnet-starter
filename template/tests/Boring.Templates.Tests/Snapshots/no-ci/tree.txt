@@ -113,11 +113,11 @@ src/Hosts/Acme.Shop.AppHost/Infrastructure/Compute.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Configuration.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Dashboards/overview.json
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Data.cs
+src/Hosts/Acme.Shop.AppHost/Infrastructure/DeployJobs.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/ExternalReferences.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Identity.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Jobs.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Messaging.cs
-src/Hosts/Acme.Shop.AppHost/Infrastructure/Migrations.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Networking.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/Observability.cs
 src/Hosts/Acme.Shop.AppHost/Infrastructure/SqlContainerImage.cs

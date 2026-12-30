@@ -26,9 +26,6 @@
   "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Messaging.cs": {
     "a7a2444ad46870d4d1c08fb846c53cc6284d14033cd1e479c6a73c3a9a180155": 1
   },
-  "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Networking.cs": {
-    "9b6c91e8ed4927025a00ac7c2e089c0888fd951131b32430db206e6e3b1d7b2f": 1
-  },
   "template/content/boring/src/Hosts/Starter.AppHost/Infrastructure/Observability.cs": {
     "4a199c44a4fc21adeced8b3a22d412f8b4728da7e804903ec51f917a1feb57f9": 1
   },

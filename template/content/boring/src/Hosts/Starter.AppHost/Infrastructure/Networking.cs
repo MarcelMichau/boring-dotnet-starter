@@ -7,8 +7,7 @@ namespace Starter.AppHost.Infrastructure;
 internal sealed record Network(
     IResourceBuilder<AzureVirtualNetworkResource> VirtualNetwork,
     IResourceBuilder<AzureSubnetResource> ContainerApps,
-    IResourceBuilder<AzureSubnetResource> PrivateEndpoints,
-    IResourceBuilder<AzureSubnetResource> DeploymentScripts);
+    IResourceBuilder<AzureSubnetResource> PrivateEndpoints);
 
 internal static class Networking
 {
@@ -35,11 +34,7 @@ internal static class Networking
             .AllowInbound(port: "5671-5672", from: AzureServiceTags.VirtualNetwork, protocol: SecurityRuleProtocol.Tcp)
             .DenyInbound(from: AzureServiceTags.Internet);
 
-        // Aspire's in-VNet deployment script for SQL behind a private endpoint (delegated by WithAdminDeploymentScriptSubnet).
-        var deploymentScripts = vnet.AddSubnet("deployment-scripts", profile.Subnet("3.0/27"))
-            .DenyInbound(from: AzureServiceTags.Internet);
-
-        foreach (var subnet in new[] { aca, privateEndpoints, deploymentScripts })
+        foreach (var subnet in new[] { aca, privateEndpoints })
         {
             subnet.DenyOutbound(port: "22", to: AzureServiceTags.VirtualNetwork)
                 .DenyOutbound(port: "3389", to: AzureServiceTags.VirtualNetwork);
@@ -54,6 +49,6 @@ internal static class Networking
             aca.WithNatGateway(builder.AddNatGateway("nat"));
         }
 
-        return new Network(vnet, aca, privateEndpoints, deploymentScripts);
+        return new Network(vnet, aca, privateEndpoints);
     }
 }

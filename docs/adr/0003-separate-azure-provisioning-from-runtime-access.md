@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Related:** [Environments](../concepts/azure.md), [ADR 0012](0012-deploy-as-a-managed-identity-with-oidc.md), [ADR 0014](0014-run-migrations-as-a-job-before-rollout.md), [ADR 0025](0025-run-smoke-tests-as-one-scheduled-job.md)
+- **Related:** [Environments](../concepts/azure.md), [ADR 0012](0012-deploy-as-a-managed-identity-with-oidc.md), [ADR 0014](0014-run-migrations-as-a-job-before-rollout.md), [ADR 0025](0025-run-smoke-tests-as-one-scheduled-job.md), [ADR 0033](0033-make-the-migrations-identity-the-sql-administrator.md) (replaces the SQL owner grant and deployment script)
 
 ## Context
 

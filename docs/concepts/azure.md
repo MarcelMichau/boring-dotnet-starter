@@ -47,9 +47,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | VNet | 10.10.0.0/16 | 10.20.0.0/16 | Non-overlapping, so either can be peered to a hub later |
 | `aca` | 10.10.0.0/23 | 10.20.0.0/23 | Delegated to `Microsoft.App/environments`; workload profiles (Consumption profile); can't be resized later |
-| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault, App Configuration (+ Service Bus in prod), and the SQL deployment script's storage account (`file`) |
-| `deployment-scripts` | 10.10.3.0/27 | 10.20.3.0/27 | Aspire's in-VNet deployment script for SQL with a private endpoint — exercised in dev too. Delegated to `Microsoft.ContainerInstance/containerGroups` by `WithAdminDeploymentScriptSubnet` |
-| reserved | 10.10.4.0/22 | 10.20.4.0/22 | Future: gateway, jump host, Application Gateway |
+| `private-endpoints` | 10.10.2.0/24 | 10.20.2.0/24 | SQL, Key Vault and App Configuration (+ Service Bus in prod) |
+| reserved | 10.10.3.0 – 10.10.7.255 | 10.20.3.0 – 10.20.7.255 | Future: gateway, jump host, Application Gateway |
 
 - NSGs on every subnet, same rules in both environments, declared with Aspire's shorthand (`AllowInbound`/`DenyInbound`). Ports are always explicit, because Aspire names each rule after its port and `*` produces a rule name Azure rejects ([ADR 0011](../adr/0011-declare-the-network-in-the-apphost.md)). Azure's default rules already allow AzureLoadBalancer and in-VNet traffic.
 
@@ -57,10 +56,8 @@ flowchart TD
   | --- | --- |
   | `aca` | Allow 443 and 80 from Internet (dev, external); from VirtualNetwork in prod |
   | `private-endpoints` | Allow 443 (Key Vault, App Configuration, Service Bus), 1433 (SQL), 5671-5672 (Service Bus AMQP) from VirtualNetwork; deny Internet |
-  | `deployment-scripts` | Deny Internet |
 
   Every subnet also denies outbound SSH (22) and RDP (3389) to the VirtualNetwork, and the `private-endpoints` subnet has default outbound access turned off.
-- **SQL deployment script extras**: with a private endpoint on SQL, Aspire adds a storage account for the script's file share. It has its own `file` private endpoint and `privatelink.file.core.windows.net` zone, a script identity with Storage File Data Privileged Contributor, and `allowSharedKeyAccess: true`, which deployment scripts require. Public access stays disabled ([ADR 0011](../adr/0011-declare-the-network-in-the-apphost.md)).
 - Private DNS zones for each private-endpoint service, linked to the VNet, in both environments (plus Service Bus in prod). The internal prod environment also gets a private zone for its default domain (`WithInternalLoadBalancer`).
 - No NAT gateway by default; a parameter turns one on for a static egress IP.
 - Still public (managed identity, no keys) in both environments: container registry (GitHub-hosted runners push to it), Application Insights/Log Analytics ingestion.
@@ -86,3 +83,5 @@ flowchart TD
 - [ADR 0020: Zone redundancy in prod, and Durable Task Scheduler on Consumption](../adr/0020-zone-redundancy-in-prod.md)
 - [ADR 0022: Run long workflows on a private Durable Task Scheduler](../adr/0022-run-workflows-on-durable-task-scheduler.md)
 - [ADR 0025: Run smoke tests as one scheduled job inside the environment](../adr/0025-run-smoke-tests-as-one-scheduled-job.md)
+- [ADR 0033: Make the migrations identity the SQL administrator](../adr/0033-make-the-migrations-identity-the-sql-administrator.md)
+- [ADR 0034: Run the smoke test as a deploy pipeline step](../adr/0034-run-the-smoke-test-as-a-pipeline-step.md)

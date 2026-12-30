@@ -21,7 +21,7 @@ Follow the image build, infrastructure changes and migration job. Expect migrati
 
 ## 3. Check readiness before promotion
 
-The workflow starts `smoke-test` inside the environment. Expect `Succeeded`. It checks that `/health/ready` returns 200 and an unauthenticated request to a protected endpoint returns 401.
+After the rollout, `aspire deploy` starts `smoke-test` inside the environment in its `run-smoke-test` step. Expect it to succeed. It checks that `/health/ready` returns 200 and an unauthenticated request to a protected endpoint returns 401.
 
 If it fails, use **Smoke test failed** in the generated `docs/runbooks.md` and [trace the request](investigate-a-request.md). A passing smoke test does not exercise your user roles. Check a real authenticated request from an allowed network too.
 

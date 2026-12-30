@@ -290,8 +290,8 @@ location and resource group. There are no secrets. Pushing to `main` deploys dev
 It also registers the resource providers the AppHost's resources need on the subscription; the deploy identity can't.
 
 Deploys run `aspire deploy --environment <env> --non-interactive` as the deploy identity. They build the images, apply
-the infrastructure, run the migration job, then roll out the API and
-the Worker. After each deploy, and every 5 minutes, the `smoke-test` Container Apps Job checks the API from inside the
+the infrastructure, run the migration job, roll out the API and the Worker, then run the `smoke-test` Container Apps
+Job, which fails the deploy if it fails. The job also runs every 5 minutes. It checks the API from inside the
 environment: `/health/ready` answers 200 and a protected endpoint answers 401 without a token. Locally, start
 `smoke-test` from the Aspire dashboard.
 
@@ -346,7 +346,7 @@ GitHub Actions runs:
   and PSRule for Azure over the dev and prod infrastructure (`ps-rule.yaml`, with justified suppressions in
   `.ps-rule/`). All must pass to merge. Coverage appears in each job's summary.
 - `deploy.yml` on pushes to `main`: dev, then prod after approval. Each checks the deploy identity's role condition
-  (`bootstrap.cs --check-roles`), deploys (retrying once), and runs the smoke test.
+  (`bootstrap.cs --check-roles`), then deploys, smoke test included, retrying once.
 - `codeql.yml`: CodeQL for C#. Code scanning needs a public repository or GitHub Code Security.
 - Dependabot: weekly NuGet, GitHub Actions and .NET SDK updates, at least 14 days old.
 <!--#endif -->

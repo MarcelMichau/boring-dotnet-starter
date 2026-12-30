@@ -119,7 +119,9 @@ root.SetAction(async (parse, cancellationToken) =>
     Out.Step($"2. Deploy identity {plan.IdentityName} and its federated credential");
     var identity = (await group.GetUserAssignedIdentities().CreateOrUpdateAsync(WaitUntil.Completed, plan.IdentityName,
         new UserAssignedIdentityData(new AzureLocation(plan.Location)), cancellationToken)).Value;
-    await Arm.PutFederatedCredentialAsync(credential, identity.Id, issuer, subject, cancellationToken);
+    var federatedCredential = new { issuer, subject, audiences = new[] { "api://AzureADTokenExchange" } };
+    await arm.GetGenericResources().CreateOrUpdateAsync(WaitUntil.Completed, identity.Id.AppendChildResource("federatedIdentityCredentials", "github"),
+        new GenericResourceData(new AzureLocation(plan.Location)) { Properties = BinaryData.FromObjectAsJson(federatedCredential) }, cancellationToken);
     var principalId = identity.Data.PrincipalId!.Value;
     var clientId = identity.Data.ClientId!.Value;
     Out.Detail($"client ID {clientId}, principal ID {principalId}");
@@ -224,7 +226,6 @@ sealed record Plan(string Environment, Guid Subscription, string Location)
         "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0" => "Azure Service Bus Data Receiver",
         "516239f1-63e1-4d78-a4de-a74fb236a071" => "App Configuration Data Reader",
         "5ae67dd6-50cb-40e7-96ff-dc2bfa4b606b" => "App Configuration Data Owner",
-        "69566ab7-960f-475b-8e7c-b3118f30c6bd" => "Storage File Data Privileged Contributor",
         "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39" => "Azure Service Bus Data Sender",
         "7f951dda-4ed3-4680-a7ca-43fe172d538d" => "AcrPull",
         _ => id,
@@ -353,25 +354,6 @@ static class Arm
 
                 await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
             }
-        }
-    }
-
-    public static async Task PutFederatedCredentialAsync(TokenCredential credential, ResourceIdentifier identity, string issuer, string subject, CancellationToken cancellationToken)
-    {
-        var token = await credential.GetTokenAsync(new TokenRequestContext(["https://management.azure.com/.default"]), cancellationToken);
-        using var http = new HttpClient();
-        using var request = new HttpRequestMessage(HttpMethod.Put,
-            $"https://management.azure.com{identity}/federatedIdentityCredentials/github?api-version=2023-01-31");
-        request.Headers.Authorization = new("Bearer", token.Token);
-        request.Content = new StringContent(JsonSerializer.Serialize(new
-        {
-            properties = new { issuer, subject, audiences = new[] { "api://AzureADTokenExchange" } },
-        }), Encoding.UTF8, "application/json");
-        using var response = await http.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException(
-                $"Creating the federated credential failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         }
     }
 

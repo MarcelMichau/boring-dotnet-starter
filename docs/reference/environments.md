@@ -27,7 +27,7 @@ Starter.AppHost/
     Identity.cs              # Entra app registrations via AddBicepTemplate (Azure envs only)
     Data.cs                  # Azure SQL (+ container locally), private endpoint
     SqlContainerImage.cs     # the pinned Azure SQL Database container image (also linked into the test AppHost)
-    Migrations.cs            # MigrationService as a manual Container Apps Job + `run-migrations` pipeline step
+    DeployJobs.cs            # MigrationService as a manual Container Apps Job, `run-migrations` and `run-smoke-test` pipeline steps
     Messaging.cs             # Service Bus namespace (private endpoint only if profile.ServiceBusPrivate), topology
     Configuration.cs         # App Configuration (public access per profile), Key Vault, private endpoints
     ExternalReferences.cs    # declared external HTTP services: Aspire resources, Key Vault grants

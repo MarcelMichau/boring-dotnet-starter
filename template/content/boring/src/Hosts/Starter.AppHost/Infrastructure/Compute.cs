@@ -116,6 +116,7 @@ internal static class Compute
         var apiIdentity = builder.AddAzureUserAssignedIdentity("api-identity");
         var workerIdentity = builder.AddAzureUserAssignedIdentity("worker-identity");
         var migrationsIdentity = builder.AddAzureUserAssignedIdentity("migrations-identity");
+        database.WithAdministrator(migrationsIdentity);
 
         migrations.WithAzureUserAssignedIdentity(migrationsIdentity)
             .WithTelemetryPublisher(telemetry, migrationsIdentity)
@@ -123,13 +124,13 @@ internal static class Compute
 
         api.WithAzureUserAssignedIdentity(apiIdentity)
             .WithTelemetryPublisher(telemetry, apiIdentity)
-            .WithRuntimeDatabase(database)
+            .WithReference(database)
             .WithReadOnlyConfiguration(configuration)
             .WithScale(profile.ApiMinReplicas, profile.ApiMaxReplicas);
 
         worker.WithAzureUserAssignedIdentity(workerIdentity)
             .WithTelemetryPublisher(telemetry, workerIdentity)
-            .WithRuntimeDatabase(database)
+            .WithReference(database)
             .WithReadOnlyConfiguration(configuration)
             .WithRoleAssignments(serviceBus, ServiceBusBuiltInRole.AzureServiceBusDataSender, ServiceBusBuiltInRole.AzureServiceBusDataReceiver)
             .WithEnvironment("Messaging__ActorId", workerIdentity.Resource.PrincipalId)
@@ -180,7 +181,9 @@ internal static class Compute
             api.WithIngressAllowList(builder.AddParameterFromConfiguration("dev-allowed-ips", "Parameters:dev_allowed_ips"));
         }
 
-        builder.AddRunMigrationsStep(migrations.Resource, [api.Resource, worker.Resource]);
+        IResource[] apps = [api.Resource, worker.Resource];
+        builder.AddRunMigrationsStep(migrations.Resource, apps);
+        builder.AddRunSmokeTestStep(smokeTest.Resource, apps);
     }
 
     internal static IResourceBuilder<T> WithSharedSettings<T>(this IResourceBuilder<T> app, IReadOnlyList<KeyValuePair<string, string>> settings)
@@ -193,11 +196,6 @@ internal static class Compute
 
         return app;
     }
-
-    private static IResourceBuilder<DotnetProjectResource> WithRuntimeDatabase(
-        this IResourceBuilder<DotnetProjectResource> app, IResourceBuilder<AzureSqlDatabaseResource> database) =>
-        app.PublishAsAzureContainerApp((infra, containerApp) =>
-            containerApp.Template.Containers.Single().Value!.Env.Add(Data.RuntimeDatabaseVariable(infra, database)));
 
     private static IResourceBuilder<T> WithReadOnlyConfiguration<T>(this IResourceBuilder<T> app, ConfigurationStores stores)
         where T : IResourceWithEnvironment

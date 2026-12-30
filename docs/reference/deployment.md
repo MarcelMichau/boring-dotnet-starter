@@ -7,7 +7,7 @@ Review the [setup scripts](scripts.md) before the first deployment. The [environ
 - One **user-assigned managed identity per compute resource** (api, worker, each job), created by the AppHost.
 - Explicit least-privilege role assignments (`WithRoleAssignments`): API gets SQL + App Configuration Data Reader + Monitoring Metrics Publisher; Worker additionally gets Service Bus Data Sender/Receiver and **Durable Task Data Contributor** on its task hub (it starts and runs orchestrations; the *Durable Task Worker* role can't schedule them, [ADR 0022](../adr/0022-run-workflows-on-durable-task-scheduler.md)). Every job identity gets Monitoring Metrics Publisher. Declared jobs (all but `smoke-test`) also get App Configuration Data Reader, plus Service Bus Data Sender/Receiver or a database role only when their `JobAccess` asks (`dlq-replay`: Service Bus, no database). `smoke-test` gets nothing else: it calls the API over HTTP. Service Bus roles are assigned on the namespace. The API has no Service Bus role. API, Worker and individual module jobs receive Key Vault Secrets User only when a declared external service needs it. The migration job has no App Configuration access.
 - People who toggle flags or change runtime settings get **App Configuration Data Owner** on the store (dev: the team; prod: a small ops group). Access keys are disabled on both stores.
-- SQL: Entra authentication only (SQL auth disabled); audit tables insert-only for app identities (see [Audit](../concepts/audit.md)).
+- SQL: Entra authentication only (SQL auth disabled). The MigrationService's identity is the server's Entra administrator, and it gives every other identity one database role ([ADR 0033](../adr/0033-make-the-migrations-identity-the-sql-administrator.md)); audit tables insert-only for app identities (see [Audit](../concepts/audit.md)).
 - Container registry: admin user off, pulls via managed identity.
 - **Container images**: built by the .NET SDK's container publishing under `aspire deploy`, with no Dockerfiles. Hosts set `ContainerFamily` to `resolute-chiseled-extra` for the .NET 11 images on Ubuntu 26.04. Chiseled images omit the shell and package manager. The `-extra` variant keeps ICU and time zone data for SqlClient and `TimeProvider`/`DateTimeOffset` work. Images run as the SDK's default non-root `app` user. Aspire's container build honours the property, and the apps, jobs and probes work on the chiseled image. [Microsoft's .NET 11 ASP.NET image tags](https://github.com/dotnet/dotnet-docker/blob/main/README.aspnet.md#full-tag-listing)
 - **Deploying identity** — a **user-assigned managed identity per environment**, created by `scripts/bootstrap.cs`, with an OIDC **federated credential** that trusts the CI system's issuer (GitHub Actions unless `--oidc-issuer` names another) and matches its exact subject:
@@ -27,8 +27,7 @@ codeql.yml   (pull_request, push to main, weekly)
 deploy.yml   (push to main, manual) → deploy-environment.yml, once per environment
   deploy-dev  ── GitHub Environment "dev"
      azure/login (OIDC → dev deploy identity)
-     aspire deploy --environment dev --non-interactive   (one retry after a short wait on failure)
-     smoke test (Container Apps Job)
+     aspire deploy --environment dev --non-interactive   (runs the migrations and the smoke test; one retry after a short wait on failure)
   deploy-prod ── GitHub Environment "prod", required reviewers (manual approval)
      same steps with --environment prod
 ```
@@ -40,7 +39,7 @@ deploy.yml   (push to main, manual) → deploy-environment.yml, once per environ
 - **A local `aspire deploy` does save state**, in `~/.aspire/deployments/<AppHost hash>/<env>.json` with a `.migration` sidecar. Later deploys from that machine reuse it and skip provisioning steps it records as done. `scripts/teardown.cs` deletes the environment's state on the machine that runs it ([tear down an environment](../guides/tear-down.md)).
 - **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.
 - **Smoke test runs inside the environment** after each deploy (and every 5 minutes): `/health/ready` + protected endpoint returns 401 without a token. GitHub-hosted runners can't reach the internal prod API.
-  - One scheduled `smoke-test` job ([ADR 0025](../adr/0025-run-smoke-tests-as-one-scheduled-job.md)): the deploy workflow starts it with `az containerapp job start` and waits for the execution's result.
+  - One scheduled `smoke-test` job ([ADR 0025](../adr/0025-run-smoke-tests-as-one-scheduled-job.md)): `aspire deploy` starts it in a `run-smoke-test` pipeline step once the API and Worker have rolled out, and fails if it does. The new revisions are already serving by then. In CI a failure also triggers the one retry of `aspire deploy` ([ADR 0034](../adr/0034-run-the-smoke-test-as-a-pipeline-step.md)).
   - It calls the API at `http://<api>`, the in-environment app name, set by the AppHost in Azure. Dev's ingress IP allow list blocks the environment FQDN even from inside the environment; app-name calls skip it, so the allow list stays exactly the developers' addresses.
   - The protected path is the Worker setting `Smoke:ProtectedPath` (one of a module's GET endpoints). With no module there is no protected endpoint, and the 401 check is skipped with a warning.
   - Cost: every 5 minutes keeps one dev API replica warm, though dev's API minimum is 0.

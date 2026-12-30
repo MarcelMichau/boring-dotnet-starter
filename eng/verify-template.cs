@@ -522,42 +522,17 @@ static class Verify
         Must("missing-rebuild.log", "dotnet", ["build", $"{Name}.slnx", "-v", "q"], Tail(20));
     }
 
-    static void CheckSqlOwner(string root)
+    static void CheckSqlAdministrator(string root)
     {
-        var owners = Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories)
-            .Where(file => File.ReadAllText(file).Contains("db_owner", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (owners.Count != 1)
+        if (Directory.GetFiles(root, "*.bicep", SearchOption.AllDirectories)
+            .FirstOrDefault(file => File.ReadAllText(file).Contains("db_owner", StringComparison.OrdinalIgnoreCase)) is { } owner)
         {
-            throw new CaseFailure(owners.Count == 0
-                ? $"--- cannot find a db_owner grant under {root}"
-                : $"--- multiple db_owner modules under {root}: {string.Join(' ', owners)}");
+            throw new CaseFailure($"--- {owner} grants db_owner");
         }
 
-        var path = $"'{Path.GetRelativePath(root, owners[0]).Replace('\\', '/')}'";
-        var (references, migrations, selected) = (0, 0, false);
-        foreach (var fields in File.ReadLines(Path.Combine(root, "main.bicep"))
-            .Select(line => line.TrimEnd('\r').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+        if (!File.ReadAllText(Path.Combine(root, "sql", "sql.bicep")).Contains("sid: migrations_identity_outputs_principalid", StringComparison.Ordinal))
         {
-            if (fields is ["module", _, var source, ..])
-            {
-                selected = source == path;
-                references += selected ? 1 : 0;
-            }
-            else if (fields is ["module", ..])
-            {
-                selected = false;
-            }
-
-            if (selected && fields is ["principalId:", "migrations_identity.outputs.principalId", ..])
-            {
-                migrations++;
-            }
-        }
-
-        if (references != 1 || migrations != 1)
-        {
-            throw new CaseFailure($"--- cannot verify that {owners[0]} is bound only to the migrations identity in {root}/main.bicep");
+            throw new CaseFailure($"--- the migrations identity isn't the SQL administrator in {root}");
         }
     }
 
@@ -602,7 +577,7 @@ static class Verify
     static readonly string[] GloballyUniqueTypes =
     [
         "Microsoft.KeyVault/vaults", "Microsoft.ServiceBus/namespaces", "Microsoft.Sql/servers", "Microsoft.AppConfiguration/configurationStores",
-        "Microsoft.Storage/storageAccounts", "Microsoft.ContainerRegistry/registries", Scheduler,
+        "Microsoft.ContainerRegistry/registries", Scheduler,
     ];
 
     static void CheckAzureNames(string root, string environment, string segment, bool workflows)
@@ -695,7 +670,7 @@ static class Verify
             Must($"publish-{environment}.log", "dotnet",
                 ["aspire", "publish", "--environment", environment, "--output-path", $"artifacts/publish/{environment}", "--non-interactive"],
                 Tail(20), environment == "prod" ? client : null);
-            CheckSqlOwner($"artifacts/publish/{environment}");
+            CheckSqlAdministrator($"artifacts/publish/{environment}");
             CheckExternalReferences($"artifacts/publish/{environment}");
             CheckAzureNames($"artifacts/publish/{environment}", environment, segment, workflows);
         }

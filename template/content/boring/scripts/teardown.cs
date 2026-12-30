@@ -5,6 +5,7 @@
 #:package System.CommandLine
 #:package Azure.Identity
 #:package Azure.ResourceManager.AppContainers
+#:package Azure.ResourceManager.KeyVault
 #:package Azure.ResourceManager.Resources
 #:package Microsoft.Graph
 
@@ -18,6 +19,7 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.ResourceManager;
 using Azure.ResourceManager.AppContainers;
+using Azure.ResourceManager.KeyVault;
 using Azure.ResourceManager.Resources;
 using Microsoft.Graph;
 using Microsoft.Graph.Models.ODataErrors;
@@ -106,10 +108,10 @@ root.SetAction(async (parse, cancellationToken) =>
             await DeleteEnvironmentAsync(group, managedEnvironment.Data.Name, cancellationToken);
         }
 
-        var vaults = new List<(string Name, string Location)>();
+        var vaults = new List<(string Name, AzureLocation Location)>();
         await foreach (var vault in group.GetGenericResourcesAsync("resourceType eq 'Microsoft.KeyVault/vaults'", cancellationToken: cancellationToken))
         {
-            vaults.Add((vault.Data.Name, vault.Data.Location.Name));
+            vaults.Add((vault.Data.Name, vault.Data.Location));
         }
 
         Out.Step($"3. Resource group {resourceGroup}");
@@ -118,7 +120,7 @@ root.SetAction(async (parse, cancellationToken) =>
 
         foreach (var (name, location) in vaults)
         {
-            await PurgeVaultAsync(credential, subscriptionId, name, location, cancellationToken);
+            await PurgeVaultAsync(sub, name, location, cancellationToken);
         }
     }
 
@@ -214,30 +216,26 @@ static async Task DeleteEnvironmentAsync(ResourceGroupResource group, string nam
     throw new TimeoutException($"Container Apps environment {name} still exists after 60 minutes; rerun the teardown.");
 }
 
-static async Task PurgeVaultAsync(TokenCredential credential, Guid subscription, string name, string location, CancellationToken cancellationToken)
+static async Task PurgeVaultAsync(SubscriptionResource subscription, string name, AzureLocation location, CancellationToken cancellationToken)
 {
-    var token = await credential.GetTokenAsync(new TokenRequestContext(["https://management.azure.com/.default"]), cancellationToken);
-    using var http = new HttpClient();
-    http.DefaultRequestHeaders.Authorization = new("Bearer", token.Token);
-    var deleted = $"https://management.azure.com/subscriptions/{subscription}/providers/Microsoft.KeyVault/locations/{location}/deletedVaults/{name}";
-    using var read = await http.GetAsync($"{deleted}?api-version=2023-07-01", cancellationToken);
-    if (read.StatusCode == HttpStatusCode.NotFound)
+    DeletedKeyVaultResource vault;
+    try
+    {
+        vault = (await subscription.GetDeletedKeyVaultAsync(location, name, cancellationToken)).Value;
+    }
+    catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
     {
         Out.Detail($"Key Vault {name}: not soft-deleted");
         return;
     }
 
-    read.EnsureSuccessStatusCode();
-    using var body = JsonDocument.Parse(await read.Content.ReadAsStringAsync(cancellationToken));
-    var properties = body.RootElement.GetProperty("properties");
-    if (properties.TryGetProperty("purgeProtectionEnabled", out var protection) && protection.ValueKind == JsonValueKind.True)
+    if (vault.Data.Properties.PurgeProtectionEnabled == true)
     {
-        Out.Detail($"Key Vault {name}: soft-deleted with purge protection; its name stays reserved until {properties.GetProperty("scheduledPurgeDate").GetString()}");
+        Out.Detail($"Key Vault {name}: soft-deleted with purge protection; its name stays reserved until {vault.Data.Properties.ScheduledPurgeOn:u}");
         return;
     }
 
-    using var purge = await http.PostAsync($"{deleted}/purge?api-version=2023-07-01", null, cancellationToken);
-    purge.EnsureSuccessStatusCode();
+    await vault.PurgeDeletedAsync(WaitUntil.Started, cancellationToken);
     Out.Detail($"Key Vault {name}: purge requested, so a later deploy can reuse the name");
 }
 

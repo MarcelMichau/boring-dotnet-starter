@@ -19,7 +19,7 @@ Check the linked sources against your SDK and Aspire versions before adapting th
 ### Azure and Aspire hosting
 
 - Aspire models VNets, subnets, NSGs, NAT gateways and private endpoints in the AppHost (`Aspire.Hosting.Azure.Network`, since 13.2). Shorthand NSG rules need explicit ports ([ADR 0011](../adr/0011-declare-the-network-in-the-apphost.md)).
-- With a private endpoint on SQL, Aspire runs its deployment script inside the VNet through Azure Container Instances.
+- With a private endpoint on SQL, Aspire's default database roles need a deployment script inside the VNet, with its own storage account. The template clears them ([ADR 0033](../adr/0033-make-the-migrations-identity-the-sql-administrator.md)).
 - Container Apps Jobs APIs in Aspire are stable since 13.4. `aspire deploy` doesn't run manual jobs or honour `WaitForCompletion` ([ADR 0014](../adr/0014-run-migrations-as-a-job-before-rollout.md)).
 - Aspire's deployment state cache stores prompted values, possibly secrets, in plain text, so it isn't cached in CI.
 - An `EndpointReference` passed to a Bicep template the same resource depends on deadlocks `aspire deploy`. `aspire publish` drops Bicep modules and non-string template parameters ([ADR 0013](../adr/0013-register-entra-applications-as-bicep.md)).
