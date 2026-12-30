@@ -10,6 +10,13 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### CI runs tests with `dotnet test --test-modules`
+
+`scripts/test.cs` is gone. SDK 11 can select test assemblies by pattern and collect coverage for each.
+
+**Migration** (optional) — copy the three *Tests* steps from `ci.yml`, then delete `scripts/test.cs` and its line in the
+solution file. If your test projects build in another configuration, change `Debug` in the patterns.
+
 ### The build writes the OpenAPI document
 
 `dotnet build` now writes `openapi/v1.json` with `Microsoft.Extensions.ApiDescription.Server`, so you no longer accept

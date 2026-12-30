@@ -36,7 +36,7 @@ These checks cover API and event contracts, startup, infrastructure and the depl
 
 - **MSTest 4 on Microsoft.Testing.Platform**, via the `MSTest.Sdk` project SDK; `dotnet test` runs in Microsoft.Testing.Platform mode (configured in `global.json`).
 - MSTest built-in `Assert` / `CollectionAssert` / `StringAssert` only.
-- Code coverage: `Microsoft.Testing.Extensions.CodeCoverage`, Cobertura reports summarised by ReportGenerator in each CI job's summary. Reported, not gated.
+- Code coverage: `Microsoft.Testing.Extensions.CodeCoverage`, Cobertura reports summarised by ReportGenerator in each CI job's summary. Reported, not gated. Each CI job picks its test projects with `dotnet test --test-modules`, whose patterns match the built assemblies.
 - `Microsoft.Extensions.TimeProvider.Testing` (`FakeTimeProvider`), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`); hand-written fakes for anything else, kept in `Starter.Testing` or the module's test project.
 - Test data builders per module (`OrderBuilder`).
 - Parallelism: class-level in integration tests (`MSTestParallelizeScope`); system tests serial (`[assembly: DoNotParallelize]`); unit, architecture and contract tests use MSTest's default (no parallelization within an assembly). `dotnet test` still runs test assemblies in parallel.

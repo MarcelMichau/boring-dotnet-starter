@@ -11,7 +11,6 @@ scripts/
   teardown.cs                # removes what bootstrap created (after `aspire destroy`)
   dev-token.cs               # mints a local dev token with chosen module permissions, user roles and claims (wraps dotnet user-jwts)
   restore-tools.cs           # dotnet tool restore, retried once for dotnet/sdk#53783 (used by CI)
-  test.cs                    # runs test projects with coverage the way CI does
   shared/                    # Repository.cs, Out.cs, Shell.cs and Tenant.cs are #:include files, excluded from script execution
 ```
 

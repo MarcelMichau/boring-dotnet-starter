@@ -33,7 +33,6 @@ scripts/shared/Repository.cs
 scripts/shared/Shell.cs
 scripts/shared/Tenant.cs
 scripts/teardown.cs
-scripts/test.cs
 src/BuildingBlocks/Acme.Shop.Messaging/Acme.Shop.Messaging.csproj
 src/BuildingBlocks/Acme.Shop.Messaging/DeadLetterReplay.cs
 src/BuildingBlocks/Acme.Shop.Messaging/IntegrationEventDispatcher.cs
