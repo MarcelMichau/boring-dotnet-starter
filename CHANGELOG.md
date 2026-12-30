@@ -10,6 +10,12 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### Topics detect duplicates for 5 minutes
+
+The window was 10 minutes in Azure and 5 in the emulator, and is now 5 in both. The next deploy changes existing topics in
+place. The inbox still discards a duplicate that arrives later. To adopt it, copy `Messaging.cs` from the AppHost. To keep
+10 minutes in Azure, set `DuplicateDetectionHistoryTimeWindow` by run mode, because the emulator rejects more than 5.
+
 ### CI runs tests with `dotnet test --test-modules`
 
 `scripts/test.cs` is gone. SDK 11 can select test assemblies by pattern and collect coverage for each.

@@ -25,8 +25,13 @@ internal static class Messaging
                 .WithProperties(topic =>
                 {
                     topic.RequiresDuplicateDetection = true;
-                    topic.DuplicateDetectionHistoryTimeWindow = TimeSpan.FromMinutes(10);
+                    topic.DuplicateDetectionHistoryTimeWindow = TimeSpan.FromMinutes(5);
                 });
+
+            if (builder.ExecutionContext.IsRunMode && subscriptions.All(subscription => subscription.Topic != module.Topic))
+            {
+                topics[module.Topic].AddServiceBusSubscription($"{module.Topic}-{NoSubscribers}", NoSubscribers);
+            }
         }
 
         foreach (var subscription in subscriptions)
@@ -64,49 +69,21 @@ internal static class Messaging
 
         bus.RunAsEmulator(emulator => emulator.WithSqlServer(sql => sql.WithAzureSqlDatabaseImage()).WithConfiguration(config =>
         {
-            foreach (var topic in config["UserConfig"]!["Namespaces"]![0]!["Topics"]?.AsArray() ?? [])
+            foreach (var topic in config["UserConfig"]!["Namespaces"]![0]!["Topics"]!.AsArray())
             {
-                topic!["Properties"]!["DuplicateDetectionHistoryTimeWindow"] = "PT5M";
-
-                if (topic["Subscriptions"] is not JsonArray { Count: > 0 })
+                foreach (var node in topic!["Subscriptions"]!.AsArray())
                 {
-                    topic["Subscriptions"] = new JsonArray(new JsonObject
-                    {
-                        ["Name"] = NoSubscribers,
-                        ["Properties"] = new JsonObject
-                        {
-                            ["DeadLetteringOnMessageExpiration"] = false,
-                            ["DefaultMessageTimeToLive"] = "PT1H",
-                            ["LockDuration"] = "PT1M",
-                            ["MaxDeliveryCount"] = 1,
-                            ["ForwardDeadLetteredMessagesTo"] = "",
-                            ["ForwardTo"] = "",
-                            ["RequiresSession"] = false,
-                        },
-                        ["Rules"] = new JsonArray(new JsonObject
-                        {
-                            ["Name"] = SubscriptionFilterRule,
-                            ["Properties"] = new JsonObject
-                            {
-                                ["FilterType"] = "Sql",
-                                ["SqlFilter"] = new JsonObject { ["SqlExpression"] = "1=0" },
-                            },
-                        }),
-                    });
-                    continue;
-                }
-
-                foreach (var node in topic["Subscriptions"]?.AsArray() ?? [])
-                {
-                    var subscription = subscriptions.Single(s =>
-                        s.Topic == topic["Name"]!.GetValue<string>() && s.Name == node!["Name"]!.GetValue<string>());
-                    node!["Rules"] = new JsonArray(new JsonObject
+                    var name = node!["Name"]!.GetValue<string>();
+                    var filter = name == NoSubscribers
+                        ? "1=0"
+                        : subscriptions.Single(s => s.Topic == topic["Name"]!.GetValue<string>() && s.Name == name).SqlFilter;
+                    node["Rules"] = new JsonArray(new JsonObject
                     {
                         ["Name"] = SubscriptionFilterRule,
                         ["Properties"] = new JsonObject
                         {
                             ["FilterType"] = "Sql",
-                            ["SqlFilter"] = new JsonObject { ["SqlExpression"] = subscription.SqlFilter },
+                            ["SqlFilter"] = new JsonObject { ["SqlExpression"] = filter },
                         },
                     });
                 }
