@@ -10,6 +10,14 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### `aspire deploy` runs the smoke test
+
+A `run-smoke-test` pipeline step starts the `smoke-test` job after the API and Worker roll out, and fails the deploy if
+the job fails. Deploys outside GitHub Actions now get the check too.
+
+**Migration** — rename the AppHost's `Migrations.cs` to `DeployJobs.cs` and copy it, copy the last lines of `AddCompute`
+in `Compute.cs`, and delete the *Smoke test* step from `deploy-environment.yml`.
+
 ### Scripts use the Azure SDK instead of REST calls
 
 `bootstrap.cs` creates the federated credential and `teardown.cs` purges Key Vaults through the Azure SDK. Behaviour is

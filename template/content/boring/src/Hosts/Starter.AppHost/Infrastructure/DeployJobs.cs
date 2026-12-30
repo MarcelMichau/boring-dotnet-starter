@@ -11,10 +11,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Starter.AppHost.Infrastructure;
 
-internal static partial class Migrations
+internal static partial class DeployJobs
 {
-    private const string StepName = "run-migrations";
-
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
     public static void PublishAsMigrationJob(this IResourceBuilder<DotnetProjectResource> migrations) =>
@@ -25,18 +23,23 @@ internal static partial class Migrations
             job.Configuration.ReplicaRetryLimit = 0;
         });
 
-    public static void AddRunMigrationsStep(this IDistributedApplicationBuilder builder, IResource migrations, IEnumerable<IResource> apps)
-    {
+    public static void AddRunMigrationsStep(this IDistributedApplicationBuilder builder, IResource migrations, IEnumerable<IResource> apps) =>
         builder.Pipeline.AddStep(
-            StepName,
-            context => RunAsync(context, migrations.Name),
+            "run-migrations",
+            context => RunAsync(context, migrations.Name, "The rollout stops here and the previous revisions keep serving."),
             dependsOn: new[] { ContainerAppStep(migrations) },
             requiredBy: apps.Select(ContainerAppStep).ToArray());
-    }
+
+    public static void AddRunSmokeTestStep(this IDistributedApplicationBuilder builder, IResource smokeTest, IEnumerable<IResource> apps) =>
+        builder.Pipeline.AddStep(
+            "run-smoke-test",
+            context => RunAsync(context, smokeTest.Name, "The new revisions are already serving. The job's logs are in Log Analytics (ContainerAppConsoleLogs_CL)."),
+            dependsOn: apps.Append(smokeTest).Select(ContainerAppStep).ToArray(),
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
     private static string ContainerAppStep(IResource resource) => $"provision-{resource.Name}-containerapp";
 
-    private static async Task RunAsync(PipelineStepContext context, string jobName)
+    private static async Task RunAsync(PipelineStepContext context, string jobName, string failureConsequence)
     {
         var configuration = context.Services.GetRequiredService<IConfiguration>();
         var subscription = configuration["Azure:SubscriptionId"] ?? throw new InvalidOperationException("Azure:SubscriptionId is not set.");
@@ -47,7 +50,7 @@ internal static partial class Migrations
         var job = arm.GetContainerAppJobResource(ContainerAppJobResource.CreateResourceIdentifier(subscription, resourceGroup, jobName));
         var started = await job.StartAsync(WaitUntil.Completed, cancellationToken: context.CancellationToken);
         var execution = started.Value.Name;
-        LogStarted(context.Logger, execution);
+        LogStarted(context.Logger, jobName, execution);
 
         while (true)
         {
@@ -56,18 +59,18 @@ internal static partial class Migrations
             switch (status)
             {
                 case "Succeeded":
-                    LogSucceeded(context.Logger, execution);
+                    LogSucceeded(context.Logger, jobName, execution);
                     return;
                 case "Failed" or "Stopped" or "Degraded":
                     throw new InvalidOperationException(
-                        $"Migration job execution {execution} ended with status {status}; the rollout stops here and the previous revisions keep serving.");
+                        $"Job {jobName} execution {execution} ended with status {status}. {failureConsequence}");
             }
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Started migration job execution {Execution}.")]
-    private static partial void LogStarted(ILogger logger, string execution);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Started {Job} execution {Execution}.")]
+    private static partial void LogStarted(ILogger logger, string job, string execution);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Migration job execution {Execution} succeeded.")]
-    private static partial void LogSucceeded(ILogger logger, string execution);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Job} execution {Execution} succeeded.")]
+    private static partial void LogSucceeded(ILogger logger, string job, string execution);
 }

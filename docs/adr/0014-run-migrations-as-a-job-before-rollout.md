@@ -11,7 +11,7 @@ New API and Worker revisions must not receive traffic until the schema they expe
 ## Decision
 
 - The MigrationService is published as a manual-trigger Container Apps Job with `ReplicaRetryLimit = 0` and an explicit `ReplicaTimeout`.
-- A custom pipeline step, `run-migrations`, in `Infrastructure/Migrations.cs` depends on `provision-<migrations>-containerapp` and is required by every `provision-<api|worker>-containerapp`. It starts a job execution through ARM, polls it, and fails the deploy if the execution ends `Failed`, `Stopped` or `Degraded`.
+- A custom pipeline step, `run-migrations`, in `Infrastructure/DeployJobs.cs` depends on `provision-<migrations>-containerapp` and is required by every `provision-<api|worker>-containerapp`. It starts a job execution through ARM, polls it, and fails the deploy if the execution ends `Failed`, `Stopped` or `Degraded`.
 - Locally the API keeps `WaitForCompletion(migrations)`.
 - Migrations stay backward compatible (expand, then contract).
 

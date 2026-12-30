@@ -57,19 +57,3 @@ jobs:
             sleep 60
             deploy
           fi
-      - name: Smoke test (inside the environment)
-        run: |
-          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
-          execution=$(az containerapp job start --name smoke-test --resource-group "$Azure__ResourceGroup" --query name -o tsv)
-          echo "Started smoke-test execution $execution"
-          for _ in $(seq 1 60); do
-            status=$(az containerapp job execution show --name smoke-test --resource-group "$Azure__ResourceGroup" \
-              --job-execution-name "$execution" --query properties.status -o tsv)
-            case "$status" in
-              Succeeded) echo "Smoke test passed."; exit 0 ;;
-              Failed|Stopped|Degraded) echo "::error::Smoke test $execution ended $status. Its logs are in Log Analytics (ContainerAppConsoleLogs_CL)."; exit 1 ;;
-            esac
-            sleep 10
-          done
-          echo "::error::Smoke test $execution didn't finish within 10 minutes."
-          exit 1

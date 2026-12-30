@@ -180,7 +180,9 @@ internal static class Compute
             api.WithIngressAllowList(builder.AddParameterFromConfiguration("dev-allowed-ips", "Parameters:dev_allowed_ips"));
         }
 
-        builder.AddRunMigrationsStep(migrations.Resource, [api.Resource, worker.Resource]);
+        IResource[] apps = [api.Resource, worker.Resource];
+        builder.AddRunMigrationsStep(migrations.Resource, apps);
+        builder.AddRunSmokeTestStep(smokeTest.Resource, apps);
     }
 
     internal static IResourceBuilder<T> WithSharedSettings<T>(this IResourceBuilder<T> app, IReadOnlyList<KeyValuePair<string, string>> settings)

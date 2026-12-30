@@ -27,8 +27,7 @@ codeql.yml   (pull_request, push to main, weekly)
 deploy.yml   (push to main, manual) → deploy-environment.yml, once per environment
   deploy-dev  ── GitHub Environment "dev"
      azure/login (OIDC → dev deploy identity)
-     aspire deploy --environment dev --non-interactive   (one retry after a short wait on failure)
-     smoke test (Container Apps Job)
+     aspire deploy --environment dev --non-interactive   (runs the migrations and the smoke test; one retry after a short wait on failure)
   deploy-prod ── GitHub Environment "prod", required reviewers (manual approval)
      same steps with --environment prod
 ```
@@ -40,7 +39,7 @@ deploy.yml   (push to main, manual) → deploy-environment.yml, once per environ
 - **A local `aspire deploy` does save state**, in `~/.aspire/deployments/<AppHost hash>/<env>.json` with a `.migration` sidecar. Later deploys from that machine reuse it and skip provisioning steps it records as done. `scripts/teardown.cs` deletes the environment's state on the machine that runs it ([tear down an environment](../guides/tear-down.md)).
 - **Rebuild per environment from the same commit**; reproducibility from `global.json`, Central Package Management and NuGet lock files.
 - **Smoke test runs inside the environment** after each deploy (and every 5 minutes): `/health/ready` + protected endpoint returns 401 without a token. GitHub-hosted runners can't reach the internal prod API.
-  - One scheduled `smoke-test` job ([ADR 0025](../adr/0025-run-smoke-tests-as-one-scheduled-job.md)): the deploy workflow starts it with `az containerapp job start` and waits for the execution's result.
+  - One scheduled `smoke-test` job ([ADR 0025](../adr/0025-run-smoke-tests-as-one-scheduled-job.md)): `aspire deploy` starts it in a `run-smoke-test` pipeline step once the API and Worker have rolled out, and fails if it does. The new revisions are already serving by then. In CI a failure also triggers the one retry of `aspire deploy` ([ADR 0034](../adr/0034-run-the-smoke-test-as-a-pipeline-step.md)).
   - It calls the API at `http://<api>`, the in-environment app name, set by the AppHost in Azure. Dev's ingress IP allow list blocks the environment FQDN even from inside the environment; app-name calls skip it, so the allow list stays exactly the developers' addresses.
   - The protected path is the Worker setting `Smoke:ProtectedPath` (one of a module's GET endpoints). With no module there is no protected endpoint, and the 401 check is skipped with a warning.
   - Cost: every 5 minutes keeps one dev API replica warm, though dev's API minimum is 0.
