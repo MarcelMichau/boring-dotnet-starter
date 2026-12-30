@@ -28,11 +28,7 @@ public static class IdempotencyEndpoints
     {
         builder.WithMetadata(new RequiresIdempotencyKey());
         builder.AddEndpointFilter(InvokeAsync);
-        foreach (var status in new[] { StatusCodes.Status409Conflict, StatusCodes.Status422UnprocessableEntity })
-        {
-            builder.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(Microsoft.AspNetCore.Mvc.ProblemDetails), ["application/problem+json"]));
-        }
-
+        builder.ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         return builder;
     }
 

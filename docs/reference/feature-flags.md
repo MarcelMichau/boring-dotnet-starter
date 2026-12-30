@@ -4,7 +4,7 @@ The Orders sample uses `Orders.ExpressCheckout`. Check the flag definition, targ
 
 ## Feature flags — built on Microsoft.FeatureManagement
 
-**Packages**: `Microsoft.FeatureManagement` (all hosts), `Microsoft.FeatureManagement.AspNetCore` (API), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware.
+**Packages**: `Microsoft.FeatureManagement.AspNetCore` (all hosts and modules; it brings in `Microsoft.FeatureManagement`), App Configuration provider via Aspire's `Aspire.Microsoft.Extensions.Configuration.AzureAppConfiguration` (managed identity), `Microsoft.Azure.AppConfiguration.AspNetCore` for the refresh middleware.
 
 **Registration** (in `Starter.Platform`, shared by API and Worker; modules use only `RequireFeature` and `[FeatureFlag]` from `Starter.Modularity`)
 
@@ -56,7 +56,7 @@ builder.Services
 
 ### Endpoints
 
-- Gating a whole endpoint on a flag: the library's `[FeatureGate]` / `IDisabledFeaturesHandler` cover MVC and Razor Pages, but no minimal API gate is documented. We add one small endpoint filter, `.RequireFeature(flag)`, that evaluates via `IVariantFeatureManagerSnapshot` and returns 404 when off — same behaviour as the library's default disabled handler.
+- `.RequireFeature(flag)` gates a whole endpoint. It calls the library's `WithFeatureGate`, which evaluates the flag through `IVariantFeatureManagerSnapshot` and returns 404 when it's off. It also declares the 404 in the OpenAPI document.
 
 ### Lifecycle
 
@@ -78,7 +78,6 @@ builder.Services
 ### Gaps we fill (library has no equivalent)
 
 1. `EntraTargetingContextAccessor` — claims mapping (via the library's `WithTargeting<T>()` extension point).
-2. `.RequireFeature(flag)` — minimal API endpoint gate.
-3. `[FeatureFlag(Owner, RemoveBy)]` + architecture test — lifecycle / stale-flag detection.
-4. Worker refresh loop — background refresh trigger (also refreshes runtime settings).
-5. `AddRuntimeOptions<T>` / `IRuntimeOptions<T>` — last-valid-value fallback for runtime settings (see "Runtime settings").
+2. `[FeatureFlag(Owner, RemoveBy)]` + architecture test — lifecycle / stale-flag detection.
+3. Worker refresh loop — background refresh trigger (also refreshes runtime settings).
+4. `AddRuntimeOptions<T>` / `IRuntimeOptions<T>` — last-valid-value fallback for runtime settings (see "Runtime settings").
