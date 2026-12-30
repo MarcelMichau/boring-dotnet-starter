@@ -52,9 +52,9 @@ public sealed class OutboxRelayTests
     public async Task RelayBatch_UnsentRows_SendsThemInCommitOrderWhateverTheirClocksSay()
     {
         var at = TimeProvider.System.GetUtcNow();
-        var first = await RowAsync(at.AddSeconds(5));
-        var second = await RowAsync(at);
-        var third = await RowAsync(at.AddSeconds(-5));
+        var first = Row(at.AddSeconds(5));
+        var second = Row(at);
+        var third = Row(at.AddSeconds(-5));
         await AddAsync(first);
         await AddAsync(second);
         await AddAsync(third);
@@ -97,10 +97,31 @@ public sealed class OutboxRelayTests
     }
 
     [TestMethod]
+    public async Task OutboxAdd_AlternatingReplicas_NumbersThemInTheOrderTheyWereAdded()
+    {
+        await using var firstReplica = Replica();
+        await using var secondReplica = Replica();
+        var rows = new List<OutboxMessage>();
+
+        foreach (var replica in new[] { firstReplica, secondReplica, firstReplica, secondReplica })
+        {
+            var row = Row(TimeProvider.System.GetUtcNow());
+            await replica.OutboxMessages.AddAsync(row, Ct);
+            rows.Add(row);
+        }
+
+        var numbers = rows.Select(row => row.SequenceNumber).ToArray();
+        CollectionAssert.AreEqual(numbers.Order().ToArray(), numbers, "A replica must not reserve a block of sequence numbers.");
+
+        static OrdersDbContext Replica() => new(new DbContextOptionsBuilder<OrdersDbContext>()
+            .UseSqlServer(s_connectionString).EnableServiceProviderCaching(false).Options);
+    }
+
+    [TestMethod]
     public async Task RelayBatch_Row_CarriesThePlainServiceBusProperties()
     {
         const string TraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-        var row = await RowAsync(TimeProvider.System.GetUtcNow(), traceParent: TraceParent);
+        var row = Row(TimeProvider.System.GetUtcNow(), traceParent: TraceParent);
         await AddAsync(row);
         var sender = new RecordingSender();
 
@@ -118,7 +139,7 @@ public sealed class OutboxRelayTests
     [TestMethod]
     public async Task RelayBatch_SendFails_LeavesRowsUnsentWithTheError()
     {
-        var row = await RowAsync(TimeProvider.System.GetUtcNow());
+        var row = Row(TimeProvider.System.GetUtcNow());
         await AddAsync(row);
         var relay = Relay();
 
@@ -136,7 +157,7 @@ public sealed class OutboxRelayTests
     public async Task Relay_SendsFailing_BacksOffDoublingWhileKeepingTheLock()
     {
         var clock = new TimerCountingClock(TimeProvider.System.GetUtcNow());
-        var row = await RowAsync(clock.GetUtcNow());
+        var row = Row(clock.GetUtcNow());
         await AddAsync(row);
         var sender = new RecordingSender(failures: 3);
         var module = new OrdersModule().Name;
@@ -222,20 +243,12 @@ public sealed class OutboxRelayTests
     {
         await using var scope = Worker.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OrdersDbContext>();
-        db.OutboxMessages.AddRange(rows);
+        await db.OutboxMessages.AddRangeAsync(rows, Ct);
         await db.SaveChangesAsync(Ct);
     }
 
-    private async Task<OutboxMessage> RowAsync(DateTimeOffset occurredAt, string? traceParent = null)
+    private static OutboxMessage Row(DateTimeOffset occurredAt, string? traceParent = null) => new()
     {
-        await using var scope = Worker.Services.CreateAsyncScope();
-        var sequenceNumber = await Outbox.NextSequenceNumberAsync(scope.ServiceProvider.GetRequiredService<OrdersDbContext>(), Ct);
-        return Row(sequenceNumber, occurredAt, traceParent);
-    }
-
-    private static OutboxMessage Row(long sequenceNumber, DateTimeOffset occurredAt, string? traceParent) => new()
-    {
-        SequenceNumber = sequenceNumber,
         Id = Guid.CreateVersion7(occurredAt),
         Type = "orders.order-placed.v1",
         Payload = """{"orderId":"8b0d3a4e-1f0a-4b8e-9e1e-2f4a3c5d6e7f"}""",

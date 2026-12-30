@@ -10,6 +10,17 @@ template never edits a migration it has shipped; a schema change comes with a re
 
 ## Unreleased
 
+### The outbox takes its sequence numbers from EF Core
+
+`OutboxMessage.SequenceNumber` uses EF Core's HiLo generator on the existing sequence, so adding a row with `AddAsync`
+numbers it. The schema and the send order are unchanged, and no migration is needed.
+
+**Breaking** for code that calls `Outbox.NextSequenceNumberAsync`, which is gone: leave `SequenceNumber` unset and add the
+row with `AddAsync`.
+
+**Migration** — copy `MessagingModel.cs` and the `Outbox` class in `IntegrationEventRegistry.cs`. If you kept the sample,
+copy `OutboxRelayTests.cs` too. Keep the sequence's increment at 1, because a larger one breaks the send order.
+
 ### Topics detect duplicates for 5 minutes
 
 The window was 10 minutes in Azure and 5 in the emulator, and is now 5 in both. The next deploy changes existing topics in
